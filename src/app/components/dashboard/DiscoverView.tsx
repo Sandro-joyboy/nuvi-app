@@ -483,8 +483,8 @@ function DiscoverCard({
           onClick={onToggleSelect}
           className={`absolute top-2 right-2 z-20 flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-[7px] border transition-all ${
             selected
-              ? "border-[#4EA7EB] bg-[#4EA7EB] text-white shadow-sm"
-              : "border-black/15 bg-white/90 text-transparent shadow-sm hover:border-[#4EA7EB]"
+              ? "border-[#0076E8] bg-[#0076E8] text-white shadow-sm"
+              : "border-[#7B8391] bg-white/90 text-transparent shadow-sm hover:border-[#0076E8]"
           }`}
         >
           <HugeiconsIcon icon={Tick02Icon} size={13} strokeWidth={3} />

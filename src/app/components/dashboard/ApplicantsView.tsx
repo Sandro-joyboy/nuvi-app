@@ -174,7 +174,7 @@ function ApplicantCard({ applicant: a, selected, onSelect }: { applicant: Applic
           aria-label={`Selecionar ${name}`}
           checked={selected}
           onChange={onSelect}
-          className="h-5 w-5 cursor-pointer accent-[#4EA7EB]"
+          className="nuvi-check"
         />
       </label>
 

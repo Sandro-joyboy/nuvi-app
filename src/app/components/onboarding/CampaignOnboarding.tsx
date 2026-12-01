@@ -20,6 +20,13 @@ import {
 import AppIcon, { type AppId } from "@/app/components/AppIcon";
 import { Field, PrimaryButton, secondaryBtn } from "@/app/components/auth/ui";
 import {
+  formFor,
+  readDraft as readBuilderDraft,
+  saveDraft as saveBuilderDraft,
+  withType,
+  type CampaignType,
+} from "@/app/components/campaigns/campaigns";
+import {
   computePlanProjection,
   createCampaign,
   getPresetPostsForBudget,
@@ -51,6 +58,8 @@ const GOALS: { id: Goal; title: string; body: string; image: string }[] = [
   { id: "organico", title: "Conteúdo orgânico", body: "Publicações que geram alcance no TikTok e no Instagram.", image: "/icons/graph.svg" },
   { id: "influenciadores", title: "Publicações de influenciadores", body: "Criadores publicam nas próprias contas.", image: "/icons/profile.svg" },
 ];
+
+const TYPE_OF: Record<Goal, CampaignType> = { anuncios: "anuncios", organico: "ugc", influenciadores: "influencia" };
 
 const EXPERIENCE: { id: Experience; title: string; body: string; image: string }[] = [
   { id: "primeira", title: "É a primeira vez", body: "Guiamos-te em cada passo.", image: "/icons/discovery.svg" },
@@ -144,6 +153,11 @@ function Wizard() {
     }
     if (step === STEPS.length - 1) {
       createCampaign({ ...d, plannedPosts: plan.posts });
+      // Ainda faltam o briefing e os valores: fica como rascunho em Campanhas, sem substituir outro.
+      if (d.goal && !readBuilderDraft()) {
+        const brand = d.brandName.trim();
+        saveBuilderDraft({ ...withType(formFor(brand, d.regions), TYPE_OF[d.goal]), name: `Campanha ${brand}` }, 0);
+      }
       setPhase("creators");
       return;
     }
@@ -314,7 +328,7 @@ function Wizard() {
         )}
 
         {step === 6 && (
-          <Step headingRef={headingRef} title="Tudo pronto. Confirma a tua campanha" subtitle="Podes editar qualquer parte antes de continuar.">
+          <Step headingRef={headingRef} title="Confirma as tuas respostas" subtitle="Guardamos um rascunho em Campanhas para acabares depois.">
             <dl className="lg-surface sq divide-y divide-(--nv-line) rounded-[24px] px-5">
               <Review label="Objetivo" value={GOALS.find((g) => g.id === d.goal)?.title} onEdit={() => goStep(0)} />
               <Review label="Experiência" value={EXPERIENCE.find((x) => x.id === d.experience)?.title} onEdit={() => goStep(1)} />

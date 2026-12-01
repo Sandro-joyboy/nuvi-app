@@ -69,7 +69,7 @@ export default function CampaignsView() {
 }
 
 function CampaignsBody() {
-  const [status, setStatus] = useState<StatusFilter>("ativas");
+  const [pickedStatus, setStatus] = useState<StatusFilter | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -78,6 +78,8 @@ function CampaignsBody() {
   const [deleteFailed, setDeleteFailed] = useState(false);
   const campaigns = useCampaigns();
   const draft = useDraft();
+  // Se só houver um rascunho (ex.: depois do primeiro acesso), mostra-o logo.
+  const status = pickedStatus ?? (draft && campaigns.length === 0 ? "rascunhos" : "ativas");
 
   const q = norm(query.trim());
   const matches = (f: CampaignForm) => !q || norm(`${f.name} ${f.brand} ${f.message}`).includes(q);

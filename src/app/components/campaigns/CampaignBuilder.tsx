@@ -13,18 +13,17 @@ import ConfirmDialog from "./ConfirmDialog";
 import Review from "./Review";
 import { BriefStep, CampaignStep, PaymentStep, RequirementsStep, type StepProps } from "./steps";
 import {
-  PROVINCES,
   REVIEW_STEP,
   STEPS,
   TEMPLATES,
   addCampaign,
   budgetOf,
   clearDraft,
-  emptyForm,
   errorsFor,
   findCampaign,
   firstInvalidStep,
   fmtKz,
+  formFor,
   isoDay,
   readDraft,
   saveDraft,
@@ -63,17 +62,9 @@ function Start({ editId, templateId }: { editId: string | null; templateId: stri
   const [choice, setChoice] = useState<"draft" | "template" | null>(draft && template ? null : draft ? "draft" : "template");
 
   // Aproveita o que a marca já disse no primeiro acesso e nas Definições.
-  const [fresh] = useState(() => (): CampaignForm => {
-    const base = emptyForm();
-    const regions = onboarding?.regions ?? [];
-    const known = regions.filter((r) => PROVINCES.includes(r));
-    return {
-      ...base,
-      brand: settings.companyName || onboarding?.brandName || "",
-      nationwide: known.length === 0 || regions.includes("Todo o país"),
-      provinces: known.length > 0 ? known : base.provinces,
-    };
-  });
+  const [fresh] = useState(
+    () => () => formFor(settings.companyName || onboarding?.brandName || "", onboarding?.regions ?? [])
+  );
 
   if (editId && !saved) {
     return (

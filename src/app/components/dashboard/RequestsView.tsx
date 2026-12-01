@@ -132,7 +132,7 @@ export default function RequestsView() {
                     disabled={shown.length === 0}
                     checked={selection.all}
                     onChange={selection.toggleAll}
-                    className="block h-4 w-4 accent-[#4EA7EB]"
+                    className="nuvi-check"
                   />
                 )}
               </th>
@@ -174,7 +174,7 @@ export default function RequestsView() {
                       aria-label={`Selecionar o pedido de ${r.creator.name}`}
                       checked={picked.includes(r.id)}
                       onChange={() => selection.toggle(r.id)}
-                      className="block h-4 w-4 accent-[#4EA7EB]"
+                      className="nuvi-check"
                     />
                   )}
                 </td>

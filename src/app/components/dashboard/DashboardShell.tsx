@@ -22,6 +22,7 @@ import { DashboardContext } from "./dashboard-context";
 import TrialDialog from "./TrialDialog";
 import { applyTheme, setSidebarOpen, useProfile, useSidebarOpen, useThemePref } from "./prefs";
 import { clearPaymentMethods } from "./payment-methods";
+import { useDraft } from "@/app/components/campaigns/campaigns";
 import { markCampaignSeen, useCampaign } from "@/app/components/onboarding/campaign";
 
 // Novidades do produto (conteúdo local até existir API de notificações).
@@ -103,8 +104,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const sidebarOpen = useSidebarOpen();
   const router = useRouter();
   const campaign = useCampaign();
+  const campaignDraft = useDraft();
 
-  // Confirmação "campanha criada": aparece uma vez e some sozinha.
+  // Confirmação do primeiro acesso: aparece uma vez e some sozinha.
   useEffect(() => {
     if (!campaign?.justCreated) return;
     const t = setTimeout(markCampaignSeen, 6000);
@@ -309,7 +311,18 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           className="nuvi-pop lg-surface sq fixed top-4 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-full py-2 pr-2 pl-3.5"
         >
           <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} strokeWidth={2} className="text-[#34C759]" />
-          <span className="text-[14px] font-semibold text-(--nv-text)">Campanha criada</span>
+          <span className="text-[14px] font-semibold text-(--nv-text)">
+            {campaignDraft ? "Rascunho guardado" : "Tudo pronto"}
+          </span>
+          {campaignDraft && (
+            <Link
+              href="/campanhas/nova"
+              onClick={markCampaignSeen}
+              className="text-[14px] font-semibold text-[#0062C4] hover:underline dark:text-[#60B5FF]"
+            >
+              Continuar
+            </Link>
+          )}
           <button
             type="button"
             onClick={markCampaignSeen}

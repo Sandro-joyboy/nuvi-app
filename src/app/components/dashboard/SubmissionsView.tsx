@@ -186,7 +186,7 @@ function SubmissionItem({
         aria-label={`Selecionar ${s.title}`}
         checked={selected}
         onChange={onSelect}
-        className="h-5 w-5 cursor-pointer accent-[#4EA7EB]"
+        className="nuvi-check"
       />
     </label>
   );

@@ -50,7 +50,7 @@ function write(key: string, value: string) {
 
 function readTheme(): ThemePref {
   const v = read(THEME_KEY);
-  return v === "light" || v === "dark" || v === "system" ? v : "system";
+  return v === "light" || v === "dark" || v === "system" ? v : "light";
 }
 
 /** Aplica o tema resolvido no <html> (mesma lógica do script inline do layout). */
@@ -67,7 +67,7 @@ export function setThemePref(pref: ThemePref) {
 }
 
 export function useThemePref(): ThemePref {
-  return useSyncExternalStore(subscribe, readTheme, () => "system");
+  return useSyncExternalStore(subscribe, readTheme, () => "light");
 }
 
 /* ---------------- Menu lateral (aberto ou fechado) ---------------- */

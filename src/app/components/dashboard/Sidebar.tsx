@@ -95,6 +95,17 @@ function trialLabel(trial: Trial) {
 }
 
 /** Menu lateral: aberto mostra nomes e grupos; fechado mostra só os ícones. */
+/** Nuvem e letras. As letras do ficheiro são pretas: no tema escuro só elas passam a branco. */
+function FullLogo() {
+  const img = { src: "/Logo%20final.svg", width: 167, height: 39, unoptimized: true } as const;
+  return (
+    <span className="relative block h-9 w-[154px] shrink-0">
+      <Image {...img} alt="" priority className="absolute inset-0 h-full w-full [clip-path:inset(0_64%_0_0)]" />
+      <Image {...img} alt="" priority className="absolute inset-0 h-full w-full [clip-path:inset(0_0_0_36%)] dark:invert" />
+    </span>
+  );
+}
+
 export function Sidebar({
   active,
   open,
@@ -147,15 +158,19 @@ export function Sidebar({
           aria-current={active === "inicio" ? "page" : undefined}
           className="flex items-center rounded-2xl"
         >
-          <Image
-            src="/Logo-icon.svg"
-            alt=""
-            width={250}
-            height={167}
-            priority
-            unoptimized
-            className="h-9 w-auto shrink-0"
-          />
+          {open ? (
+            <FullLogo />
+          ) : (
+            <Image
+              src="/Logo-icon.svg"
+              alt=""
+              width={250}
+              height={167}
+              priority
+              unoptimized
+              className="h-9 w-auto shrink-0"
+            />
+          )}
         </Link>
         {toggle}
       </div>

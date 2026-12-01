@@ -2,7 +2,6 @@
 
 // Peças comuns a Candidatos, Pedidos e Entregas.
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { PLATFORMS, useCampaigns } from "@/app/components/campaigns/campaigns";
 import GlassIcon from "./GlassIcon";
 import type { Person } from "./inbox";
@@ -60,7 +59,6 @@ export function InboxEmpty({
   body: string;
   filtered: boolean;
 }) {
-  const campaigns = useCampaigns();
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
       <GlassIcon name={icon} />
@@ -68,11 +66,6 @@ export function InboxEmpty({
       <p className="mt-1.5 max-w-[340px] text-[13.5px] leading-relaxed text-(--nv-text-3)">
         {filtered ? "Experimenta outra pesquisa, separador ou filtro." : body}
       </p>
-      {!filtered && campaigns.length === 0 && (
-        <Link href="/campanhas/nova" className="nuvi-btn-sm sq mt-5">
-          Criar campanha
-        </Link>
-      )}
     </div>
   );
 }

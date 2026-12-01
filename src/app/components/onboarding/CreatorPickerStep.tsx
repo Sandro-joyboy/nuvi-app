@@ -64,9 +64,9 @@ export default function CreatorPickerStep({
               Ainda sem criadores disponíveis
             </h1>
             <p className="mt-2 max-w-[380px] text-[14.5px] leading-relaxed text-(--nv-text-2)">
-              Os primeiros criadores estão a entrar na Nuvi. A campanha da{" "}
-              <strong className="font-semibold text-(--nv-text)">{brandName || "tua marca"}</strong> está criada e podes
-              convidá-los mais tarde, em Descobrir.
+              Os primeiros criadores estão a entrar na Nuvi. Entretanto, acaba a campanha da{" "}
+              <strong className="font-semibold text-(--nv-text)">{brandName || "tua marca"}</strong> no painel, em
+              Campanhas.
             </p>
             <div className="mt-7 w-full sm:w-auto">
               <PrimaryButton type="button" onClick={() => onContinue([])} className="sm:!w-auto sm:!px-8">

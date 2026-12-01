@@ -258,7 +258,7 @@ export default function CreatorsView() {
                     // Não deixa a tabela ordenada por uma coluna que deixou de se ver.
                     if (sort?.key === c.sort) setSort(null);
                   }}
-                  className="h-4 w-4 accent-[#4EA7EB]"
+                  className="nuvi-check"
                 />
                 {c.label}
               </label>
@@ -424,7 +424,7 @@ export default function CreatorsView() {
                     disabled={shown.length === 0}
                     checked={allPicked}
                     onChange={() => setSelected(allPicked ? [] : shown.map((r) => r.creator.id))}
-                    className="block h-4 w-4 accent-[#4EA7EB]"
+                    className="nuvi-check"
                   />
                 </th>
                 <th scope="col" className="min-w-[180px] px-3 py-3 font-medium">
@@ -486,7 +486,7 @@ export default function CreatorsView() {
                         aria-label={`Selecionar ${name}`}
                         checked={selected.includes(id)}
                         onChange={() => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))}
-                        className="block h-4 w-4 accent-[#4EA7EB]"
+                        className="nuvi-check"
                       />
                     </td>
                     <th scope="row" className="px-3 py-3 font-normal">

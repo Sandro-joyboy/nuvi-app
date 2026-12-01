@@ -175,7 +175,7 @@ function FromMessages({ onBack, onDone }: { onBack: () => void; onDone: () => vo
                     type="checkbox"
                     checked={selected.includes(c.id)}
                     onChange={() => setSelected((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]))}
-                    className="h-[18px] w-[18px] shrink-0 accent-[#4EA7EB]"
+                    className="nuvi-check"
                   />
                   <CreatorAvatar name={c.name} size={34} />
                   <span className="min-w-0">

@@ -213,6 +213,18 @@ export function emptyForm(): CampaignForm {
   };
 }
 
+/** Formulário novo com a marca e as províncias que já conhecemos. */
+export function formFor(brand: string, regions: string[]): CampaignForm {
+  const base = emptyForm();
+  const known = regions.filter((r) => PROVINCES.includes(r));
+  return {
+    ...base,
+    brand,
+    nationwide: known.length === 0 || regions.includes("Todo o país"),
+    provinces: known.length > 0 ? known : base.provinces,
+  };
+}
+
 /** Mudar o tipo acerta só o que deixaria de fazer sentido. */
 export function withType(f: CampaignForm, type: CampaignType): CampaignForm {
   const publishes = creatorPublishes(type);

@@ -660,3 +660,82 @@ html[data-theme="dark"] .nuvi-dash .nuvi-scroll::-webkit-scrollbar-thumb {
     transition: none;
   }
 }
+
+/* ============================================================
+   12. Checkbox Nuvi (input nativo: mantém teclado e leitor de ecrã)
+   ============================================================ */
+.nuvi-check {
+  -webkit-appearance: none;
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--nv-text-3);
+  border-radius: 7px;
+  background: var(--nv-solid);
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.nuvi-check::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.8 7.4 5.7 10.2 11.2 4.2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.8 7.4 5.7 10.2 11.2 4.2'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.12s ease;
+}
+
+.nuvi-check:hover:not(:disabled) {
+  border-color: #0076e8;
+}
+
+/* #0076E8: o visto branco lê-se bem (no #4EA7EB ficava fraco) */
+.nuvi-check:checked {
+  border-color: #0076e8;
+  background: #0076e8;
+}
+
+.nuvi-check:checked::before {
+  opacity: 1;
+  transform: none;
+}
+
+.nuvi-check:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nuvi-dash input.nuvi-check:focus-visible,
+.nuvi-ui input.nuvi-check:focus-visible {
+  outline: 2px solid #0076e8;
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] input.nuvi-check:focus-visible {
+  outline-color: #60b5ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nuvi-check,
+  .nuvi-check::before {
+    transition: none;
+  }
+}
+
+/* Alto contraste do sistema: volta ao checkbox nativo */
+@media (forced-colors: active) {
+  .nuvi-check {
+    -webkit-appearance: auto;
+    appearance: auto;
+  }
+  .nuvi-check::before {
+    content: none;
+  }
+}
