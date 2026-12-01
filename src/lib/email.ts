@@ -158,7 +158,7 @@ const WELCOME = {
     title: "A tua marca está na Nuvi",
     lead: "Entraste como marca. Já podes preparar a tua primeira campanha.",
     steps: [
-      ["Prepara a primeira campanha", "Por agora, fica guardada só no browser onde a criares."],
+      ["Prepara a primeira campanha", "Fica guardada na tua conta."],
       ["Em breve: criadores", "Vais poder publicar campanhas e receber candidaturas."],
       ["Em breve: pagamentos", "Vais poder pagar em Kwanzas."],
     ],
@@ -219,4 +219,68 @@ export async function sendWelcomeEmail({
   const c = WELCOME[role];
   const text = `${c.title}\n\n${c.lead}\n\n${c.steps.map(([t, d], i) => `${i + 1}. ${t} — ${d}`).join("\n")}\n\n${c.cta}: ${appUrl}${c.path}\n\nRecebeste este e-mail porque criaste uma conta na Nuvi com este endereço.`;
   return deliver({ to: email, subject: c.title, html: wrapWelcomeEmailHtml(role, appUrl), text }, "E-mail de boas-vindas");
+}
+
+/* ---------------- Resumo do que está à espera ---------------- */
+
+export interface DigestCounts {
+  mensagens: number;
+  candidatos: number;
+  pedidos: number;
+  entregas: number;
+}
+
+const DIGEST: [key: keyof DigestCounts, one: string, many: string][] = [
+  ["mensagens", "mensagem por ler", "mensagens por ler"],
+  ["candidatos", "candidato por decidir", "candidatos por decidir"],
+  ["pedidos", "pedido por aprovar", "pedidos por aprovar"],
+  ["entregas", "entrega por rever", "entregas por rever"],
+];
+
+/**
+ * Resumo para a marca, só com números: nunca leva nomes nem o texto das mensagens.
+ * Ainda não é enviado sozinho. Os números têm de vir da base de dados, nunca do browser.
+ */
+export async function sendDigestEmail({
+  email,
+  counts,
+  appUrl,
+}: {
+  email: string;
+  counts: DigestCounts;
+  appUrl: string;
+}): Promise<SendResult> {
+  const rows = DIGEST.flatMap(([key, one, many]) => {
+    const n = Math.trunc(counts[key]);
+    return n > 0 ? [{ n: n > 99 ? "99+" : String(n), label: n === 1 ? one : many }] : [];
+  });
+  if (rows.length === 0) return { success: false, error: "Não há nada para resumir." };
+
+  const title = "Tens novidades na Nuvi";
+  const lead = "Isto está à tua espera no painel.";
+  const note = "Recebeste este e-mail porque tens uma conta de marca na Nuvi.";
+  const url = `${appUrl}/painel`;
+  const list = rows
+    .map(
+      ({ n, label }) => `
+        <tr>
+          <td style="padding: 10px 0; text-align: left; font-size: 14px; font-weight: 600; color: #111827;">${label.charAt(0).toUpperCase()}${label.slice(1)}</td>
+          <td align="right" style="padding: 10px 0;">
+            <span style="display: inline-block; min-width: 14px; padding: 4px 8px; border-radius: 999px; background-color: #0076E8; color: #FFFFFF; font-size: 13px; font-weight: 700; line-height: 16px; text-align: center;">${n}</span>
+          </td>
+        </tr>`
+    )
+    .join("");
+  const html = layoutHtml(
+    title,
+    `
+      <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: #111827;">${title}</h1>
+      <p style="margin: 0 0 24px 0; font-size: 14px; color: #6B7280; line-height: 1.6;">${lead}</p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F7F9FC; border-radius: 16px; padding: 10px 20px; margin: 0 0 28px 0;">${list}</table>
+      <a href="${url}" style="display: inline-block; background-color: #0076E8; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; padding: 14px 28px; border-radius: 999px;">Abrir painel</a>
+      <p style="margin: 28px 0 0 0; font-size: 12px; color: #6B7280; line-height: 1.5;">${note}</p>
+    `
+  );
+  const text = `${title}\n\n${lead}\n\n${rows.map((r) => `- ${r.n} ${r.label}`).join("\n")}\n\nAbrir painel: ${url}\n\n${note}`;
+  return deliver({ to: email, subject: title, html, text }, "Resumo");
 }

@@ -118,5 +118,17 @@ export function addPaymentMethod(data: Omit<PaymentMethod, "id">): string {
 
 export const removePaymentMethod = (id: string) => write(read().filter((m) => m.id !== id));
 
-/** Ao terminar sessão ou apagar os dados. */
+/** Ao terminar sessão: apaga os métodos de todas as empresas. */
+export function clearAllPaymentMethods() {
+  clearPaymentMethods();
+  try {
+    Object.keys(sessionStorage)
+      .filter((k) => k.startsWith(`${KEY}:`))
+      .forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    /* armazenamento bloqueado: não há nada guardado */
+  }
+}
+
+/** Ao apagar os dados desta empresa. */
 export const clearPaymentMethods = () => write([]);

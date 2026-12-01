@@ -12,7 +12,8 @@ import {
 } from "@hugeicons/core-free-icons";
 import WalletModal from "./WalletModal";
 import { MobileTabBar, NAV_ITEMS, hrefOf, navKeyFromPath, Sidebar, type NavKey } from "./Sidebar";
-import { Avatar } from "./ui";
+import { Avatar, CompanyLogo } from "./ui";
+import { useCompany } from "./companies";
 import CommandPalette, { type CommandId } from "./CommandPalette";
 import NotificationsSheet, { type NotificationItem } from "./NotificationsSheet";
 import AccountMenu from "./AccountMenu";
@@ -20,8 +21,16 @@ import ProfileModal from "./ProfileModal";
 import NewMessageDialog from "./NewMessageDialog";
 import { DashboardContext } from "./dashboard-context";
 import TrialDialog from "./TrialDialog";
+import PlanGate from "./PlanGate";
+import BrandSync from "@/app/components/sync/BrandSync";
+import { readNotifications } from "@/app/components/sync/live";
+import { serverNotifications, useWallet } from "./home-data";
+import { useList } from "./inbox";
+import CompanyDialog from "./CompanyDialog";
+import AiSheet, { AiOrb } from "./AiSheet";
+import { requirePlan } from "./plan-gate";
 import { applyTheme, setSidebarOpen, useProfile, useSidebarOpen, useThemePref } from "./prefs";
-import { clearPaymentMethods } from "./payment-methods";
+import { LogoutDialog } from "@/app/components/auth/Logout";
 import { useDraft } from "@/app/components/campaigns/campaigns";
 import { markCampaignSeen, useCampaign } from "@/app/components/onboarding/campaign";
 
@@ -37,7 +46,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: "boas-vindas",
     title: "Bem-vindo à Nuvi",
-    body: "Cria a tua primeira campanha. Por agora, fica guardada neste browser.",
+    body: "Cria a tua primeira campanha. Fica guardada na tua conta.",
     tag: "Primeiros passos",
     read: false,
   },
@@ -73,10 +82,6 @@ function IconButton({
   );
 }
 
-// Só muda com pagamentos confirmados pela API, que ainda não existe.
-const balance = 0;
-const owed = 0;
-
 /** Uma linha por baixo do título, nas páginas que precisam de explicação. */
 const SUBTITLES: Partial<Record<NavKey, string>> = {
   criadores: "Como está cada um dos teus criadores",
@@ -96,10 +101,16 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const [profileOpen, setProfileOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [trialOpen, setTrialOpen] = useState(false);
+  const [companiesOpen, setCompaniesOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [openConvo, setOpenConvo] = useState<string | null>(null);
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [news, setNews] = useState(INITIAL_NOTIFICATIONS);
+  const notifications = [...useList(serverNotifications), ...news];
+  const { available: balance, owed } = useWallet();
   const unread = notifications.filter((n) => !n.read).length;
   const profile = useProfile();
+  const company = useCompany();
   const themePref = useThemePref();
   const sidebarOpen = useSidebarOpen();
   const router = useRouter();
@@ -155,6 +166,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const closeNotif = useCallback(() => setNotifOpen(false), []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
   const closeProfile = useCallback(() => setProfileOpen(false), []);
+  const closeAi = useCallback(() => setAiOpen(false), []);
   const closeTrial = useCallback(() => setTrialOpen(false), []);
   const closeCompose = useCallback(() => setComposeOpen(false), []);
   const isMessages = active === "mensagens";
@@ -168,30 +180,25 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const ctx = useMemo(
     () => ({
       balance,
-      openWallet: () => setWalletOpen(true),
-      openCompose: () => setComposeOpen(true),
+      openWallet: () => requirePlan(() => setWalletOpen(true)),
+      openCompose: () => requirePlan(() => setComposeOpen(true)),
       openConvo,
       setOpenConvo,
     }),
-    [openConvo]
+    [openConvo, balance]
   );
 
   const runCommand = (id: CommandId) => {
     if (id.startsWith("nav:")) return router.push(hrefOf(id.slice(4) as NavKey));
-    if (id === "create-campaign") return router.push("/campanhas/nova");
+    if (id === "create-campaign") return requirePlan(() => router.push("/campanhas/nova"));
     if (id === "new-message") {
-      router.push("/painel/mensagens");
-      return setComposeOpen(true);
+      return requirePlan(() => {
+        router.push("/painel/mensagens");
+        setComposeOpen(true);
+      });
     }
-    if (id === "add-funds") return setWalletOpen(true);
-    if (id === "logout") {
-      clearPaymentMethods();
-      // Apaga o cookie de sessão no servidor e volta ao ecrã de entrada.
-      // Recarrega a página de propósito: nada da conta fica em memória.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      void fetch("/api/auth/logout", { method: "POST" }).finally(() => window.location.assign("/entrar"));
-      return;
-    }
+    if (id === "add-funds") return requirePlan(() => setWalletOpen(true));
+    if (id === "logout") return setLogoutOpen(true);
   };
 
   return (
@@ -204,8 +211,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           setAccountOpen(false);
           setSidebarOpen(!sidebarOpen);
         }}
-        brand={profile.name || campaign?.brandName || "A tua marca"}
-        avatar={<Avatar profile={profile} size={sidebarOpen ? 32 : 40} />}
+        brand={company.name}
+        avatar={<CompanyLogo {...company} size={sidebarOpen ? 32 : 40} />}
         onTrial={() => setTrialOpen(true)}
         accountOpen={accountOpen}
         onAccount={() => setAccountOpen((v) => !v)}
@@ -253,12 +260,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 </button>
 
                 <div className="ml-auto flex items-center gap-2.5 md:ml-0">
-                  {/* No telemóvel não há "Criar" aqui: cria-se em Campanhas */}
-                  <span className="hidden md:contents">
-                    <Link href="/campanhas/nova" className="nuvi-create-btn">
-                      Criar
-                    </Link>
-                  </span>
+                  {/* No telemóvel não cabe ao lado do título */}
+                  <button
+                    type="button"
+                    onClick={() => setAiOpen(true)}
+                    aria-label="Nuvi IA"
+                    aria-haspopup="dialog"
+                    title="Nuvi IA"
+                    className="hidden shrink-0 cursor-pointer rounded-full transition-transform duration-300 active:scale-95 motion-reduce:transition-none md:block"
+                  >
+                    <AiOrb className="h-11 w-11" />
+                  </button>
                   <IconButton
                     label="Pesquisar"
                     onClick={() => setPaletteOpen(true)}
@@ -339,21 +351,31 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         open={notifOpen}
         items={notifications}
         onClose={closeNotif}
-        onMarkRead={(id) =>
-          setNotifications((list) => list.map((n) => (n.id === id ? { ...n, read: true } : n)))
-        }
-        onMarkAllRead={() => setNotifications((list) => list.map((n) => ({ ...n, read: true })))}
+        onMarkRead={(id) => {
+          readNotifications([id]);
+          setNews((list) => list.map((n) => (n.id === id ? { ...n, read: true } : n)));
+        }}
+        onMarkAllRead={() => {
+          readNotifications(notifications.map((n) => n.id));
+          setNews((list) => list.map((n) => ({ ...n, read: true })));
+        }}
       />
       <AccountMenu
         open={accountOpen}
         sidebarOpen={sidebarOpen}
         onClose={closeAccount}
-        avatar={<Avatar profile={profile} size={44} />}
-        onEditProfile={() => {
+        company={company}
+        onCompanies={() => {
           setAccountOpen(false);
-          setProfileOpen(true);
+          setCompaniesOpen(true);
+        }}
+        onLogout={() => {
+          setAccountOpen(false);
+          setLogoutOpen(true);
         }}
       />
+      {companiesOpen && <CompanyDialog onClose={() => setCompaniesOpen(false)} />}
+      {logoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
       <ProfileModal open={profileOpen} profile={profile} onClose={closeProfile} />
       <NewMessageDialog
         open={composeOpen}
@@ -365,6 +387,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         }}
       />
 
+      <AiSheet open={aiOpen} onClose={closeAi} />
+      <PlanGate />
+      <BrandSync />
       <TrialDialog open={trialOpen} onClose={closeTrial} />
       <WalletModal
         open={walletOpen}

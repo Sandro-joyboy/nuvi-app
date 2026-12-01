@@ -4,6 +4,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { BubbleChatIcon, Cancel01Icon, GridViewIcon, LeftToRightListBulletIcon, PlayIcon } from "@hugeicons/core-free-icons";
 import { fmtShortDay, submissions, useList, type Submission, type SubmissionStatus } from "./inbox";
+import { decideSubmissions } from "@/app/components/sync/live";
+import { requirePlan } from "./plan-gate";
 import { ALL, CampaignSelect, InboxEmpty, Page, PersonAvatar, Toolbar, searchText } from "./inbox-ui";
 import SubmissionReview, { ReviewPlaceholder, StatusPill, SUBMISSION_STATUSES } from "./SubmissionReview";
 import { SearchBox, SelectPill, SelectionBar, decisionBase, decisionBtn, norm, solidCard, useSelection } from "./toolbar";
@@ -42,8 +44,10 @@ export default function SubmissionsView() {
   const selection = useSelection(shown.filter((s) => s.status === "rever").map((s) => s.id));
   const { picked } = selection;
   const decidePicked = (next: SubmissionStatus) => {
-    submissions.update(picked, () => ({ status: next }));
-    selection.clear();
+    requirePlan(() => {
+      decideSubmissions(picked, next);
+      selection.clear();
+    });
   };
 
   const creators = [...new Map(shown.map((s) => [s.creator.handle, s.creator])).values()];

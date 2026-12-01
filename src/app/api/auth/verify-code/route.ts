@@ -4,7 +4,7 @@ import { isEmail } from "@/lib/email-address";
 import { OTP_COOKIE_NAME, verifyChallenge } from "@/lib/otp";
 import { appOrigin, readJson } from "@/lib/request";
 import { isRole } from "@/lib/routes";
-import { startSession } from "@/lib/session";
+import { startLogin } from "@/lib/session";
 
 export async function POST(request: NextRequest) {
   const body = await readJson(request);
@@ -21,15 +21,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = verifyChallenge(request.cookies.get(OTP_COOKIE_NAME)?.value, email, code);
+    const result = await verifyChallenge(request.cookies.get(OTP_COOKIE_NAME)?.value, email, code);
     if (!result.valid) return NextResponse.json({ error: result.reason }, { status: 400 });
 
-    const res = NextResponse.json({ ok: true });
+    const { twoFactor, setCookies } = await startLogin({ email, role, provider: "email" });
+    const res = NextResponse.json({ ok: true, twoFactor });
+    setCookies(res);
     res.cookies.delete({ name: OTP_COOKIE_NAME, path: "/api/auth" });
-    startSession(res, { email, role, provider: "email" });
 
     // Conta nova: e-mail de boas-vindas depois de responder (não atrasa o ecrã).
-    if (body.intent === "signup") {
+    if (body.intent === "signup" && !twoFactor) {
       const appUrl = appOrigin(request);
       after(async () => {
         const sent = await sendWelcomeEmail({ email, role, appUrl });

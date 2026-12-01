@@ -7,6 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, Cancel01Icon, RefreshIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { AuthShell, Notice, PageTitle, secondaryBtn } from "@/app/components/auth/ui";
 import GlassIcon from "@/app/components/dashboard/GlassIcon";
+import { requirePlan } from "@/app/components/dashboard/plan-gate";
 import { useWorkspaceSettings } from "@/app/components/dashboard/settings";
 import { useCampaign, useHydrated } from "@/app/components/onboarding/campaign";
 import ConfirmDialog from "./ConfirmDialog";
@@ -211,14 +212,17 @@ function Wizard({
       setDone(ok);
       return;
     }
-    const id = addCampaign(form);
-    setSaveFailed(!id);
-    if (!id) return;
-    submitted.current = true;
-    setCreated(true);
-    clearDraft();
-    // replace: o botão Voltar não regressa ao formulário, onde se podia criar a campanha outra vez.
-    router.replace(`/painel/campanhas?criada=${id}`);
+    requirePlan(() => {
+      if (submitted.current) return;
+      const id = addCampaign(form);
+      setSaveFailed(!id);
+      if (!id) return;
+      submitted.current = true;
+      setCreated(true);
+      clearDraft();
+      // replace: o botão Voltar não regressa ao formulário, onde se podia criar a campanha outra vez.
+      router.replace(`/painel/campanhas?criada=${id}`);
+    });
   };
 
   if (done) {

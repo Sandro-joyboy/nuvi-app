@@ -13,9 +13,9 @@ import {
   Sun03Icon,
 } from "@hugeicons/core-free-icons";
 import { useTrial } from "./trial";
+import { CompanyLogo } from "./ui";
 import { useDialog } from "./useDialog";
-import { setThemePref, useProfile, useThemePref, type ThemePref } from "./prefs";
-import { clearPaymentMethods } from "./payment-methods";
+import { setThemePref, useThemePref, type ThemePref } from "./prefs";
 
 const THEMES: { key: ThemePref; label: string; icon: typeof Sun03Icon }[] = [
   { key: "light", label: "Claro", icon: Sun03Icon },
@@ -28,8 +28,9 @@ interface AccountMenuProps {
   /** Menu lateral aberto: a conta abre por cima do botão; fechado: ao lado. */
   sidebarOpen: boolean;
   onClose: () => void;
-  onEditProfile: () => void;
-  avatar: React.ReactNode;
+  onCompanies: () => void;
+  onLogout: () => void;
+  company: { name: string; logo: string | null };
 }
 
 export default function AccountMenu(props: AccountMenuProps) {
@@ -41,10 +42,9 @@ const itemBase =
   "flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-(--nv-fill)";
 const itemCls = `${itemBase} text-(--nv-text)`;
 
-function MenuBody({ sidebarOpen, onClose, onEditProfile, avatar }: AccountMenuProps) {
+function MenuBody({ sidebarOpen, onClose, onCompanies, onLogout, company }: AccountMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const theme = useThemePref();
-  const profile = useProfile();
   const trial = useTrial();
   useDialog(true, onClose, ref);
 
@@ -58,19 +58,23 @@ function MenuBody({ sidebarOpen, onClose, onEditProfile, avatar }: AccountMenuPr
         aria-label="Conta"
         className={`nuvi-pop sq fixed ${sidebarOpen ? "bottom-[72px] left-3" : "bottom-3 left-[92px]"} z-[56] w-[272px] rounded-[22px] bg-(--nv-glass-strong) p-1.5 shadow-[inset_0_1px_0_var(--nv-glass-edge),0_0_0_0.5px_var(--nv-line),0_20px_50px_-16px_var(--nv-shadow)] backdrop-blur-2xl`}
       >
-        <button type="button" onClick={onEditProfile} className="flex w-full cursor-pointer items-center gap-3 rounded-[16px] p-2.5 text-left hover:bg-(--nv-fill)">
-          {avatar}
+        <Link
+          href="/painel/definicoes#empresa"
+          onClick={onClose}
+          className="flex w-full cursor-pointer items-center gap-3 rounded-[16px] p-2.5 text-left hover:bg-(--nv-fill)"
+        >
+          <CompanyLogo {...company} size={44} />
           <span className="min-w-0">
             <span className="block truncate text-[16px] font-bold tracking-[-0.02em] text-(--nv-text)">
-              {profile.name || "A tua marca"}
+              {company.name}
             </span>
             <span className="block text-[11px] font-semibold tracking-[0.08em] text-(--nv-text-3) uppercase">{trial.planLabel}</span>
           </span>
-        </button>
+        </Link>
 
         <div className="my-1.5 h-px bg-(--nv-line)" />
 
-        <button type="button" className={itemCls} onClick={onClose}>
+        <button type="button" className={itemCls} onClick={onCompanies} aria-haspopup="dialog">
           <HugeiconsIcon icon={ArrowDataTransferHorizontalIcon} size={18} strokeWidth={1.8} />
           Mudar empresa
         </button>
@@ -109,12 +113,10 @@ function MenuBody({ sidebarOpen, onClose, onEditProfile, avatar }: AccountMenuPr
 
         <div className="my-1.5 h-px bg-(--nv-line)" />
 
-        <form method="post" action="/api/auth/logout" onSubmit={clearPaymentMethods}>
-          <button type="submit" className={`${itemBase} w-full cursor-pointer text-[#FF3B30]`}>
-            <HugeiconsIcon icon={Logout01Icon} size={18} strokeWidth={1.8} />
-            Terminar sessão
-          </button>
-        </form>
+        <button type="button" onClick={onLogout} aria-haspopup="dialog" className={`${itemBase} text-[#FF3B30]`}>
+          <HugeiconsIcon icon={Logout01Icon} size={18} strokeWidth={1.8} />
+          Terminar sessão
+        </button>
       </div>
     </>
   );

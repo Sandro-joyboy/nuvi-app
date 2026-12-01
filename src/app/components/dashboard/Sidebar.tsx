@@ -24,6 +24,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useInboxCounts } from "./inbox";
+import { useUnreadCount } from "./messages";
 import { useTrial, type Trial } from "./trial";
 
 export type NavKey =
@@ -48,6 +49,8 @@ interface NavItem {
   icon: typeof DiscoverCircleIcon;
   group: (typeof NAV_GROUPS)[number];
   badge?: string;
+  /** O `badge` é um número (por ler ou por decidir), não um texto como "Em breve". */
+  count?: boolean;
   /** Aparece na tab bar mobile; os restantes vão para "Mais". */
   primary?: boolean;
 }
@@ -75,14 +78,30 @@ export function navKeyFromPath(pathname: string | null): NavKey {
   return NAV_ITEMS.find((i) => i.key === seg)?.key ?? "inicio";
 }
 
-/** Os itens do menu, com o número do que espera por decisão (só quando há algo). */
+/** Os itens do menu, com o número do que está por ler ou por decidir (só quando há algo). */
 function useNavItems(): NavItem[] {
-  const counts: Partial<Record<NavKey, number>> = useInboxCounts();
+  const counts: Partial<Record<NavKey, number>> = { ...useInboxCounts(), mensagens: useUnreadCount() };
   return NAV_ITEMS.map((item) => {
     const n = counts[item.key];
-    return n ? { ...item, badge: n > 99 ? "99+" : String(n) } : item;
+    return n ? { ...item, badge: n > 99 ? "99+" : String(n), count: true } : item;
   });
 }
+
+/** Número num círculo azul (cresce para "99+"), ou etiqueta de texto. */
+function NavBadge({ item }: { item: NavItem }) {
+  if (!item.badge) return null;
+  return item.count ? (
+    <span className="ml-auto flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-[#0076E8] px-1.5 text-[11.5px] font-semibold text-white tabular-nums">
+      {item.badge}
+    </span>
+  ) : (
+    <span className="ml-auto rounded-full bg-[#4EA7EB] px-2 py-0.5 text-[10.5px] font-semibold text-white">{item.badge}</span>
+  );
+}
+
+/** O mesmo número em pequeno, no canto do ícone. */
+const cornerBadge =
+  "absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0076E8] px-1 text-[9.5px] font-bold text-white tabular-nums";
 
 interface SidebarProps {
   active: NavKey;
@@ -95,17 +114,6 @@ function trialLabel(trial: Trial) {
 }
 
 /** Menu lateral: aberto mostra nomes e grupos; fechado mostra só os ícones. */
-/** Nuvem e letras. As letras do ficheiro são pretas: no tema escuro só elas passam a branco. */
-function FullLogo() {
-  const img = { src: "/Logo%20final.svg", width: 167, height: 39, unoptimized: true } as const;
-  return (
-    <span className="relative block h-9 w-[154px] shrink-0">
-      <Image {...img} alt="" priority className="absolute inset-0 h-full w-full [clip-path:inset(0_64%_0_0)]" />
-      <Image {...img} alt="" priority className="absolute inset-0 h-full w-full [clip-path:inset(0_0_0_36%)] dark:invert" />
-    </span>
-  );
-}
-
 export function Sidebar({
   active,
   open,
@@ -158,19 +166,15 @@ export function Sidebar({
           aria-current={active === "inicio" ? "page" : undefined}
           className="flex items-center rounded-2xl"
         >
-          {open ? (
-            <FullLogo />
-          ) : (
-            <Image
-              src="/Logo-icon.svg"
-              alt=""
-              width={250}
-              height={167}
-              priority
-              unoptimized
-              className="h-9 w-auto shrink-0"
-            />
-          )}
+          <Image
+            src="/Logo-icon.svg"
+            alt=""
+            width={250}
+            height={167}
+            priority
+            unoptimized
+            className={`w-auto max-w-none shrink-0 ${open ? "h-11" : "h-9"}`}
+          />
         </Link>
         {toggle}
       </div>
@@ -217,7 +221,9 @@ export function Sidebar({
                       {open && <span className="truncate">{item.label}</span>}
                       {item.badge &&
                         (open ? (
-                          <span className="ml-auto rounded-full bg-[#4EA7EB] px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                          <NavBadge item={item} />
+                        ) : item.count ? (
+                          <span aria-hidden className={`${cornerBadge} top-0.5 right-0`}>
                             {item.badge}
                           </span>
                         ) : (
@@ -328,11 +334,7 @@ export function MobileTabBar({
             >
               <HugeiconsIcon icon={item.icon} size={20} strokeWidth={1.7} />
               {item.label}
-              {item.badge && (
-                <span className="ml-auto rounded-full bg-[#4EA7EB] px-2 py-0.5 text-[10px] font-semibold text-white">
-                  {item.badge}
-                </span>
-              )}
+              <NavBadge item={item} />
             </Link>
           ))}
           <div className="my-1 h-px bg-(--nv-line)" />
@@ -391,6 +393,7 @@ export function MobileTabBar({
             >
               <HugeiconsIcon icon={item.icon} size={21} strokeWidth={isActive ? 1.9 : 1.6} />
               {item.label}
+              {item.count && <span className={`${cornerBadge} top-0.5 left-[calc(50%+5px)]`}>{item.badge}</span>}
             </Link>
           );
         })}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import SessionKeeper from "./components/auth/SessionKeeper";
 import { THEME_BOOT_SCRIPT } from "./components/dashboard/theme-boot";
 
 const gtMechanik = localFont({
@@ -72,6 +73,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased font-sans text-white">
         {children}
+        <SessionKeeper />
       </body>
     </html>
   );

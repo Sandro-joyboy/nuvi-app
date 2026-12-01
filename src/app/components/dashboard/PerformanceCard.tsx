@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { dailyStats, fmtCompact } from "./home-data";
+import { useList } from "./inbox";
 import { Card, SectionHeader, ViewAllButton } from "./ui";
 
 type RangeKey = "7d" | "30d" | "90d";
@@ -50,6 +52,13 @@ function buildDays(todayKey: string | null, count: number): Date[] {
   });
 }
 
+const dayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Variação em %, ou null se não houver período anterior para comparar. */
+const changeOf = (now: number, before: number) =>
+  before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : now > 0 ? null : 0;
+
 /** Máximo "redondo" para o eixo Y (mínimo 4, como na referência). */
 function niceMax(value: number) {
   if (value <= 4) return 4;
@@ -60,6 +69,28 @@ function niceMax(value: number) {
 
 const CHART_H = 232;
 const PAD = { top: 16, right: 12, bottom: 28, left: 36 };
+
+function Change({ value }: { value: number | null }) {
+  if (value === null) {
+    return (
+      <span className="rounded-full bg-(--nv-accent-soft) px-1.5 py-0.5 text-[11px] font-semibold text-[#0062C4] dark:text-[#60B5FF]">
+        Novo
+      </span>
+    );
+  }
+  const tone =
+    value > 0
+      ? "bg-(--nv-success-soft) text-[#1B7F3A] dark:text-[#34C759]"
+      : value < 0
+        ? "bg-[#FFE5E7] text-[#B90012] dark:bg-[#FF3B30]/20 dark:text-[#FF8A80]"
+        : "bg-(--nv-fill) text-(--nv-text-3)";
+  return (
+    <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${tone}`}>
+      {value > 0 && "+"}
+      {value.toLocaleString("pt-PT")}%
+    </span>
+  );
+}
 
 export default function PerformanceCard() {
   const [range, setRange] = useState<RangeKey>("30d");
@@ -96,15 +127,26 @@ export default function PerformanceCard() {
   const todayKey = useSyncExternalStore(noopSubscribe, readTodayKey, serverTodayKey);
   const days = useMemo(() => buildDays(todayKey, RANGE_DAYS[range]), [todayKey, range]);
 
-  // Sem integrações ligadas ainda: séries a zero.
-  const series = useMemo(
-    () =>
-      Object.fromEntries(METRICS.map((m) => [m.key, days.map(() => 0)])) as Record<
-        MetricKey,
-        number[]
-      >,
-    [days]
-  );
+  // Dias sem dados contam como zero.
+  const stats = useList(dailyStats);
+  const series = useMemo(() => {
+    const byDay = new Map(stats.map((s) => [s.id, s]));
+    return Object.fromEntries(
+      METRICS.map((m) => [m.key, days.map((d) => byDay.get(dayKey(d))?.[m.key] ?? 0)])
+    ) as Record<MetricKey, number[]>;
+  }, [days, stats]);
+
+  // Total do período anterior, com o mesmo número de dias.
+  const previous = useMemo(() => {
+    const keys = new Set(
+      days.map((d) => dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - days.length)))
+    );
+    const old = stats.filter((s) => keys.has(s.id));
+    return Object.fromEntries(METRICS.map((m) => [m.key, old.reduce((n, s) => n + s[m.key], 0)])) as Record<
+      MetricKey,
+      number
+    >;
+  }, [days, stats]);
 
   const totals = useMemo(
     () =>
@@ -120,9 +162,11 @@ export default function PerformanceCard() {
 
   const yMax = niceMax(Math.max(0, ...shown.flatMap((m) => series[m.key])));
   const yTicks = [0, 1, 2, 3, 4].map((i) => (yMax / 4) * i);
-  const plotW = Math.max(0, width - PAD.left - PAD.right);
+  // Mais espaço quando os valores do eixo são longos (ex.: "550 mil").
+  const padLeft = yMax >= 1_000 ? 60 : PAD.left;
+  const plotW = Math.max(0, width - padLeft - PAD.right);
   const plotH = CHART_H - PAD.top - PAD.bottom;
-  const x = (i: number) => PAD.left + (days.length <= 1 ? 0 : (i / (days.length - 1)) * plotW);
+  const x = (i: number) => padLeft + (days.length <= 1 ? 0 : (i / (days.length - 1)) * plotW);
   const y = (v: number) => PAD.top + plotH - (v / yMax) * plotH;
 
   const xLabelCount = width < 480 ? 4 : 7;
@@ -185,7 +229,7 @@ export default function PerformanceCard() {
                 );
               })}
             </div>
-            <ViewAllButton label="Ver desempenho" />
+            <ViewAllButton label="Ver desempenho" href="/painel/analises" />
           </>
         }
       />
@@ -215,13 +259,11 @@ export default function PerformanceCard() {
                   height={36}
                   className="h-9 w-9 object-contain"
                 />
-                <span className="rounded-full bg-(--nv-fill) px-1.5 py-0.5 text-[11px] font-medium text-(--nv-text-3) tabular-nums">
-                  0%
-                </span>
+                <Change value={changeOf(totals[m.key], previous[m.key])} />
               </span>
               <span className="min-w-0">
                 <span className="font-title block text-[24px] font-bold leading-none tracking-[-0.03em] text-(--nv-text) tabular-nums">
-                  {fmtNumber(totals[m.key])}
+                  {fmtCompact(totals[m.key])}
                 </span>
                 <span className="mt-1.5 block truncate text-[12px] font-medium text-(--nv-text-3)">
                   {m.label}
@@ -257,7 +299,7 @@ export default function PerformanceCard() {
               {yTicks.map((t) => (
                 <g key={t}>
                   <line
-                    x1={PAD.left}
+                    x1={padLeft}
                     x2={width - PAD.right}
                     y1={y(t)}
                     y2={y(t)}
@@ -265,12 +307,12 @@ export default function PerformanceCard() {
                     strokeDasharray={t === 0 ? undefined : "2 4"}
                   />
                   <text
-                    x={PAD.left - 12}
+                    x={padLeft - 12}
                     y={y(t) + 4}
                     textAnchor="end"
                     className="fill-(--nv-text-3) text-[11px] tabular-nums"
                   >
-                    {fmtNumber(t)}
+                    {fmtCompact(t)}
                   </text>
                 </g>
               ))}
@@ -331,7 +373,7 @@ export default function PerformanceCard() {
               )}
 
               <rect
-                x={PAD.left}
+                x={padLeft}
                 y={PAD.top}
                 width={plotW}
                 height={plotH}

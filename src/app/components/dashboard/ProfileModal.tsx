@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useDialog } from "./useDialog";
-import { initialOf, saveProfile, type Profile } from "./prefs";
+import { saveProfile, type Profile } from "./prefs";
+import { Avatar } from "./ui";
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_NAME = 60;
@@ -94,11 +95,9 @@ function ModalBody({ profile, onClose }: ProfileModalProps) {
                   // eslint-disable-next-line @next/next/no-img-element -- data URL local
                   <img src={photo} alt="" className="h-24 w-24 rounded-full object-cover" />
                 ) : (
-                  <span className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-b from-[#5DB6F5] to-[#0076E8] text-[34px] font-bold text-white">
-                    {initialOf(name)}
-                  </span>
+                  <Avatar profile={{ name, photo: null }} size={96} />
                 )}
-                <span className="absolute right-0 bottom-0 flex h-8 w-8 items-center justify-center rounded-full bg-(--nv-text) text-(--nv-solid) ring-[3px] ring-(--nv-panel) transition-transform group-hover:scale-105">
+                <span className="absolute right-0 bottom-0 flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#0076E8] shadow-[0_0_0_0.5px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.25)] transition-transform group-hover:scale-105">
                   <HugeiconsIcon icon={Camera01Icon} size={15} strokeWidth={2} />
                 </span>
               </button>

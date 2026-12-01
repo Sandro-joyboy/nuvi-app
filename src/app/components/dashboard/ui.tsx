@@ -47,23 +47,19 @@ export function SectionHeader({ id, title, subtitle, actions, size = "md" }: Sec
 }
 
 /** "Ver tudo" em vidro. `label` dá contexto a leitores de ecrã. */
-export function ViewAllButton({ label, href }: { label: string; href?: string }) {
+export function ViewAllButton({ label, href }: { label: string; href: string }) {
   const cls =
-    "lg-control sq inline-flex h-8 cursor-pointer items-center gap-1 rounded-full pr-2.5 pl-3.5 text-[12.5px] font-semibold text-(--nv-text)";
+    "lg-control sq inline-flex h-8 cursor-pointer items-center gap-1 rounded-full whitespace-nowrap pr-2.5 pl-3.5 text-[12.5px] font-semibold text-(--nv-text)";
   const inner = (
     <>
       Ver tudo
       <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={2.1} />
     </>
   );
-  return href ? (
+  return (
     <Link href={href} aria-label={label} className={cls}>
       {inner}
     </Link>
-  ) : (
-    <button type="button" aria-label={label} className={cls}>
-      {inner}
-    </button>
   );
 }
 
@@ -88,7 +84,7 @@ export function EmptyState({ icon, title, action, compact }: EmptyStateProps) {
   );
 }
 
-/** Avatar: foto do perfil, ou inicial sobre o azul da Nuvi. */
+/** Pessoa: foto redonda, inicial ou, sem nome, uma silhueta. */
 export function Avatar({ profile, size = 40 }: { profile: Profile; size?: number }) {
   if (profile.photo) {
     return (
@@ -106,10 +102,31 @@ export function Avatar({ profile, size = 40 }: { profile: Profile; size?: number
   return (
     <span
       aria-hidden
-      className="flex items-center justify-center rounded-full bg-gradient-to-b from-[#5DB6F5] to-[#0076E8] font-semibold text-white"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#5DB6F5] to-[#0076E8] font-semibold text-white"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
     >
-      {initialOf(profile.name)}
+      {profile.name.trim() ? (
+        initialOf(profile.name)
+      ) : (
+        <svg viewBox="0 0 40 40" width={size} height={size} fill="#fff" fillOpacity={0.94}>
+          <circle cx="20" cy="15.5" r="6.5" />
+          <path d="M20 25c-7.6 0-13 4.6-13 11v6h26v-6c0-6.4-5.4-11-13-11Z" />
+        </svg>
+      )}
     </span>
+  );
+}
+
+/** Empresa: logótipo com cantos redondos ou, sem imagem, a inicial sobre o azul da Nuvi. */
+export function CompanyLogo({ name, logo, size = 40 }: { name: string; logo: string | null; size?: number }) {
+  if (!logo) return <Avatar profile={{ name, photo: null }} size={size} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- data URL local
+    <img
+      src={logo}
+      alt=""
+      className="block shrink-0 object-cover"
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3) }}
+    />
   );
 }

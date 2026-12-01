@@ -437,7 +437,7 @@ function Thread({
       </div>
 
       <p className="border-t border-(--nv-line) bg-(--nv-accent-soft) px-4 py-2 text-center text-[12.5px] text-(--nv-text-2)">
-        O envio ainda não está ativo. As mensagens ficam só neste browser.
+        A entrega a criadores ainda não está ativa. As mensagens ficam guardadas na tua conta.
       </p>
 
       {/* Escrever */}

@@ -16,7 +16,12 @@ import {
 import SquircleTile from "@/app/components/squircle/SquircleTile";
 import GlassIcon from "./GlassIcon";
 import { useDashboard } from "./dashboard-context";
-import { useProfile } from "./prefs";
+import { requirePlan } from "./plan-gate";
+import { useCompany } from "./companies";
+import { payouts, useWallet, type Payout } from "./home-data";
+import { fmtShortDay, useList } from "./inbox";
+import { PersonAvatar, searchText } from "./inbox-ui";
+import { norm } from "./toolbar";
 import { Card, SectionHeader } from "./ui";
 
 type PayoutTab = "pendentes" | "historico" | "disputas";
@@ -41,16 +46,48 @@ const RULES = [
   { title: "Contas automáticas", body: "Valores e bónus já somados.", icon: Calculator01Icon },
 ];
 
+/** Em que separador aparece cada estado. */
+const TAB_OF: Record<Payout["status"], PayoutTab> = {
+  pendente: "pendentes",
+  processamento: "pendentes",
+  pago: "historico",
+  disputa: "disputas",
+};
+const STATUS_LABEL: Record<Payout["status"], string> = {
+  pendente: "Por pagar",
+  processamento: "Em processamento",
+  pago: "Pago",
+  disputa: "Em disputa",
+};
+
+/** `now` = 0 enquanto a página não está no browser. */
+function matchesFilter(p: Payout, filter: StatusFilter, now: number): boolean {
+  const late = p.status === "pendente" && p.dueAt !== null && now > 0 && Date.parse(p.dueAt) < now;
+  if (filter === "bonus") return p.bonus;
+  if (filter === "atrasados") return late;
+  if (filter === "vencer") return p.status === "pendente" && !late;
+  return true;
+}
+
 const fmtKz = (n: number) => `${n.toLocaleString("pt-PT")} Kz`;
 
 export default function PayoutsView() {
   const { balance, openWallet } = useDashboard();
-  const profile = useProfile();
+  const company = useCompany();
 
   const [tab, setTab] = useState<PayoutTab>("pendentes");
   const [filter, setFilter] = useState<StatusFilter>("todos");
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const money = useWallet();
+  const all = useList(payouts);
+  const [now] = useState(() => (typeof window === "undefined" ? 0 : Date.now()));
+
+  const q = norm(query.trim());
+  const inTab = all.filter((p) => TAB_OF[p.status] === tab && (!q || norm(searchText(p.creator, p.title)).includes(q)));
+  const shown = tab === "pendentes" ? inTab.filter((p) => matchesFilter(p, filter, now)) : inTab;
+  // Há pagamentos neste separador, mas a pesquisa ou o filtro não encontrou nenhum.
+  const noMatch = shown.length === 0 && all.some((p) => TAB_OF[p.status] === tab);
 
   return (
     <div className="mx-auto grid w-full max-w-[1360px] grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -62,16 +99,28 @@ export default function PayoutsView() {
             <div>
               <p className="text-[12.5px] font-medium text-(--nv-text-3)">A pagar agora</p>
               <p className="font-title mt-1.5 text-[30px] leading-none font-bold tracking-[-0.035em] text-(--nv-text) tabular-nums">
-                {fmtKz(0)}
+                {fmtKz(money.owed)}
               </p>
-              <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1E9E47] dark:text-[#34C759]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#34C759]" />
-                Tudo em dia
-              </p>
+              {money.owedCount > 0 ? (
+                <p className="mt-2 text-[12px] font-medium text-(--nv-text-3)">
+                  {money.owedCount === 1 ? "1 pagamento por fazer" : `${money.owedCount} pagamentos por fazer`}
+                </p>
+              ) : (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1E9E47] dark:text-[#34C759]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#34C759]" />
+                  Tudo em dia
+                </p>
+              )}
             </div>
             <button
               type="button"
-              onClick={() => setNotice("Não tens pagamentos pendentes para aprovar neste momento.")}
+              onClick={() => requirePlan(() => 
+                  setNotice(
+                    money.owedCount > 0
+                      ? "Os pagamentos pela Nuvi ainda não estão ativos."
+                      : "Não tens pagamentos pendentes para aprovar neste momento."
+                  )
+                )}
               className="lg-control sq h-10 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-semibold text-(--nv-text)"
             >
               Rever e pagar
@@ -82,10 +131,10 @@ export default function PayoutsView() {
             <div>
               <p className="text-[12.5px] font-medium text-(--nv-text-3)">Pago este mês</p>
               <p className="font-title mt-1.5 text-[30px] leading-none font-bold tracking-[-0.035em] text-(--nv-text) tabular-nums">
-                {fmtKz(0)}
+                {fmtKz(money.paidThisMonth)}
               </p>
               <p className="mt-2 text-[12px] font-medium text-(--nv-text-3)">
-                0 transferências concluídas
+                {money.paidCount === 1 ? "1 transferência concluída" : `${money.paidCount} transferências concluídas`}
               </p>
             </div>
             <SquircleTile size={48} colors={["var(--nv-accent-soft)", "var(--nv-accent-soft)"]} glass={false}>
@@ -175,32 +224,56 @@ export default function PayoutsView() {
                     }`}
                   >
                     {f.label}
-                    <span className="text-[11px] opacity-70 tabular-nums">0</span>
+                    <span className="text-[11px] opacity-70 tabular-nums">
+                      {inTab.filter((p) => matchesFilter(p, f.id, now)).length}
+                    </span>
                   </button>
                 );
               })}
             </div>
           )}
 
-          {/* Estado vazio 100% Nuvi */}
+          {shown.length > 0 ? (
+            <ul className="mt-4 flex flex-col divide-y divide-(--nv-line)">
+              {shown.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 py-3">
+                  <PersonAvatar person={p.creator} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-semibold text-(--nv-text)">{p.creator.name}</span>
+                    <span className="block truncate text-[12.5px] text-(--nv-text-2)">
+                      {[p.title || (p.bonus ? "Bónus" : "Pagamento"), fmtShortDay(p.paidAt ?? p.createdAt)].join(" · ")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[14px] font-bold text-(--nv-text) tabular-nums">{fmtKz(p.amount)}</span>
+                    <span className="block text-[12px] text-(--nv-text-2)">{STATUS_LABEL[p.status]}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
           <div className="flex flex-1 flex-col items-center justify-center px-4 py-14 text-center">
             <GlassIcon name={tab === "pendentes" ? "wallet" : tab === "historico" ? "tick" : "info"} />
             <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
-              {tab === "pendentes"
+              {noMatch
+                ? "Nada encontrado"
+                : tab === "pendentes"
                 ? "Sem pagamentos pendentes"
                 : tab === "historico"
                   ? "Sem movimentos ainda"
                   : "Sem disputas abertas"}
             </h2>
             <p className="mt-1.5 max-w-[360px] text-[13.5px] leading-relaxed text-(--nv-text-3)">
-              {tab === "pendentes"
+              {noMatch
+                ? "Experimenta outra pesquisa ou filtro."
+                : tab === "pendentes"
                 ? "Os pagamentos aparecem aqui assim que aprovares conteúdos de criadores nas tuas campanhas."
                 : tab === "historico"
                   ? "Todos os comprovativos e transferências em Kwanzas ficam guardados aqui."
                   : "Qualquer revisão de pagamento com um criador é tratada de forma simples por aqui."}
             </p>
 
-            {tab === "pendentes" && (
+            {tab === "pendentes" && !noMatch && (
               <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
                 <Link href="/campanhas/nova" className="nuvi-btn-sm sq !h-11 !px-6">
                   <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={2.4} />
@@ -209,6 +282,7 @@ export default function PayoutsView() {
               </div>
             )}
           </div>
+          )}
         </Card>
       </div>
 
@@ -225,7 +299,7 @@ export default function PayoutsView() {
                 Carteira
               </h2>
               <p className="text-[12.5px] font-medium text-white/75">
-                {profile.name || "Nuvi"} · AOA
+                {company.name} · AOA
               </p>
             </div>
             <span className="lg-tint rounded-full px-2.5 py-1 text-[11px] font-semibold">
@@ -243,11 +317,11 @@ export default function PayoutsView() {
           <dl className="relative mt-5 divide-y divide-white/15 border-t border-white/15 text-[13px]">
             <div className="flex justify-between py-2.5">
               <dt className="text-white/75">Reservado em campanhas</dt>
-              <dd className="font-semibold tabular-nums">{fmtKz(0)}</dd>
+              <dd className="font-semibold tabular-nums">{fmtKz(money.reserved)}</dd>
             </div>
             <div className="flex justify-between py-2.5">
               <dt className="text-white/75">Em processamento</dt>
-              <dd className="font-semibold tabular-nums">{fmtKz(0)}</dd>
+              <dd className="font-semibold tabular-nums">{fmtKz(money.processing)}</dd>
             </div>
           </dl>
 

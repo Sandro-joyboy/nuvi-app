@@ -1,6 +1,7 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon, Clock01Icon } from "@hugeicons/core-free-icons";
-import { AuthShell, PageTitle, secondaryBtn } from "@/app/components/auth/ui";
+import { LogoutButton } from "@/app/components/auth/Logout";
+import { AuthShell, PageTitle } from "@/app/components/auth/ui";
 import ThemeToggle from "@/app/components/auth/ThemeToggle";
 import Confetti from "@/app/components/celebration/Confetti";
 
@@ -45,11 +46,9 @@ export default function CreatorHome({ email, isNew }: { email: string; isNew: bo
             ))}
           </ul>
         </section>
-        <form method="post" action="/api/auth/logout" className="mt-6">
-          <button type="submit" className={secondaryBtn}>
-            Terminar sessão
-          </button>
-        </form>
+        <div className="mt-6">
+          <LogoutButton />
+        </div>
       </div>
     </AuthShell>
   );

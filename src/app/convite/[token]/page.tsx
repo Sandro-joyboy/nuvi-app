@@ -26,7 +26,7 @@ export default function ConvitePage({ params }: Props) {
 
 async function Invite({ params }: Props) {
   await connection(); // a validade confirma-se em cada visita, nunca numa versão guardada
-  const valid = isInviteValid((await params).token);
+  const valid = await isInviteValid((await params).token);
   return (
     <>
       <PageTitle

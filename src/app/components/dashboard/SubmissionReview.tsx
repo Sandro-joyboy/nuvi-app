@@ -14,7 +14,9 @@ import {
   SentIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
-import { fmtShortDay, submissions, type Submission, type SubmissionStatus, type VideoComment, type VideoVersion } from "./inbox";
+import { fmtShortDay, type Submission, type SubmissionStatus, type VideoComment, type VideoVersion } from "./inbox";
+import { addComment, decideSubmissions, resolveComment } from "@/app/components/sync/live";
+import { requirePlan } from "./plan-gate";
 import { PersonAvatar } from "./inbox-ui";
 import { SelectPill, decisionBase, decisionBtn } from "./toolbar";
 
@@ -104,8 +106,13 @@ export default function SubmissionReview({ submission: s }: { submission: Submis
   const comments = s.comments.filter((c) => c.versionId === version.id).sort((a, b) => a.time - b.time);
 
   const decide = (status: SubmissionStatus) => {
-    setNeedsNote(false);
-    submissions.update([s.id], () => ({ status }));
+    const run = () => {
+      setNeedsNote(false);
+      decideSubmissions([s.id], status);
+    };
+    // Voltar atrás nunca pede plano.
+    if (status === "rever") run();
+    else requirePlan(run);
   };
   const askChanges = () => {
     // Sem um comentário por resolver, o criador não saberia o que mudar.
@@ -130,14 +137,12 @@ export default function SubmissionReview({ submission: s }: { submission: Submis
       text: body,
       createdAt: new Date().toISOString(),
     };
-    submissions.update([s.id], (x) => ({ comments: [...x.comments, comment] }));
+    addComment(s.id, comment);
     setText("");
     setNeedsNote(false);
   };
   const toggleResolved = (id: string) =>
-    submissions.update([s.id], (x) => ({
-      comments: x.comments.map((c) => (c.id === id ? { ...c, resolved: !c.resolved } : c)),
-    }));
+    resolveComment(s.id, id, !s.comments.find((c) => c.id === id)?.resolved);
 
   return (
     <Panes

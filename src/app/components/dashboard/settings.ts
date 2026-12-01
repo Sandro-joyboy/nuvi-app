@@ -3,113 +3,13 @@
 import { useSyncExternalStore } from "react";
 import { accountKey } from "@/app/components/account-storage";
 
-export type CompanyStage = "" | "inicio" | "crescimento" | "estabelecida" | "agencia";
-export type NotifyChannel = "email" | "app" | "whatsapp";
+import { markDirty } from "@/app/components/sync/dirty";
+import { DEFAULT_SETTINGS, type WorkspaceSettings } from "./settings-model";
 
-export interface NotificationPrefs {
-  all: boolean;
-  messages: boolean;
-  applicants: boolean;
-  videoReview: boolean;
-  payoutReceipts: boolean;
-  pendingPayouts: boolean;
-  weeklySummary: boolean;
-}
-
-export interface MocoStore {
-  id: string;
-  name: string;
-  domain: string;
-  connectedAt: string;
-}
-
-export interface PixelSite {
-  id: string;
-  domain: string;
-  connectedAt: string;
-}
-
-export interface TeamMember {
-  id: string;
-  email: string;
-  role: "admin" | "gestor";
-  status: "ativo" | "convidado";
-}
-
-/** Conector de e-mail: para onde a Nuvi envia avisos e resumos. */
-export interface EmailConnector {
-  address: string;
-  connectedAt: string;
-}
-
-export interface WorkspaceSettings {
-  email: string;
-  twoFactor: boolean;
-  companyName: string;
-  companyLogo: string | null;
-  companyStage: CompanyStage;
-  website: string;
-  phone: string;
-  address: string;
-  instagram: string;
-  tiktok: string;
-  linkedin: string;
-  whatsapp: string;
-  nif: string;
-  verificationSubmitted: boolean;
-  notifications: Record<NotifyChannel, NotificationPrefs>;
-  mocoStores: MocoStore[];
-  pixelSites: PixelSite[];
-  members: TeamMember[];
-  emailConnector: EmailConnector | null;
-}
+export * from "./settings-model";
 
 const SETTINGS_KEY = "nuvi-workspace-settings";
 const EVENT = "nuvi-settings-change";
-
-const DEFAULT_CHANNEL: NotificationPrefs = {
-  all: true,
-  messages: true,
-  applicants: true,
-  videoReview: true,
-  payoutReceipts: true,
-  pendingPayouts: false,
-  weeklySummary: false,
-};
-
-export const DEFAULT_SETTINGS: WorkspaceSettings = {
-  email: "",
-  twoFactor: false,
-  companyName: "",
-  companyLogo: null,
-  companyStage: "",
-  website: "",
-  phone: "",
-  address: "",
-  instagram: "",
-  tiktok: "",
-  linkedin: "",
-  whatsapp: "",
-  nif: "",
-  verificationSubmitted: false,
-  notifications: {
-    email: { ...DEFAULT_CHANNEL },
-    app: { ...DEFAULT_CHANNEL },
-    whatsapp: {
-      all: false,
-      messages: true,
-      applicants: false,
-      videoReview: true,
-      payoutReceipts: true,
-      pendingPayouts: false,
-      weeklySummary: false,
-    },
-  },
-  mocoStores: [],
-  pixelSites: [],
-  members: [],
-  emailConnector: null,
-};
 
 function subscribe(cb: () => void) {
   window.addEventListener("storage", cb);
@@ -158,6 +58,7 @@ function readSettings(): WorkspaceSettings {
 export function saveSettings(next: WorkspaceSettings) {
   try {
     window.localStorage.setItem(accountKey(SETTINGS_KEY), JSON.stringify(next));
+    markDirty("doc/settings");
   } catch {
     /* armazenamento indisponível */
   }
@@ -176,6 +77,7 @@ export function useWorkspaceSettings(): WorkspaceSettings {
 export function clearSettings() {
   try {
     window.localStorage.removeItem(accountKey(SETTINGS_KEY));
+    markDirty("doc/settings");
   } catch {
     /* armazenamento indisponível */
   }

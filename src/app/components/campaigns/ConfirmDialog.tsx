@@ -5,12 +5,13 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete02Icon } from "@hugeicons/core-free-icons";
 import { useDialog } from "@/app/components/dashboard/useDialog";
 
-/** Confirmação curta antes de apagar. O foco começa em "Cancelar". */
+/** Confirmação curta antes de apagar ou sair. O foco começa em "Cancelar". */
 export default function ConfirmDialog({
   title,
   body,
   error,
   confirmLabel,
+  icon = Delete02Icon,
   onConfirm,
   onClose,
 }: {
@@ -18,6 +19,7 @@ export default function ConfirmDialog({
   body: string;
   error?: string;
   confirmLabel: string;
+  icon?: typeof Delete02Icon;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -41,7 +43,7 @@ export default function ConfirmDialog({
           aria-hidden
           className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#FFE5E7] text-[#D70015] dark:bg-[#FF3B30]/20 dark:text-[#FF8A80]"
         >
-          <HugeiconsIcon icon={Delete02Icon} size={22} strokeWidth={1.9} />
+          <HugeiconsIcon icon={icon} size={22} strokeWidth={1.9} />
         </span>
         <h2 id="confirm-title" className="text-[19px] font-bold tracking-[-0.02em]">
           {title}

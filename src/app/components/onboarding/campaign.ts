@@ -3,6 +3,7 @@
 // Rascunho e campanha criada no onboarding (localStorage até existir API).
 import { useSyncExternalStore } from "react";
 import { accountKey } from "@/app/components/account-storage";
+import { markDirty } from "@/app/components/sync/dirty";
 
 export type Goal = "anuncios" | "organico" | "influenciadores";
 export type Experience = "primeira" | "algumas" | "regular";
@@ -146,6 +147,7 @@ export function createCampaign(d: CampaignDraft) {
   const c: Campaign = { ...rest, createdAt: new Date().toISOString(), justCreated: true };
   try {
     localStorage.setItem(accountKey(CAMPAIGN_KEY), JSON.stringify(c));
+    markDirty("doc/onboarding");
     localStorage.removeItem(accountKey(DRAFT_KEY));
   } catch {
     /* ignora */
@@ -158,6 +160,7 @@ export function saveInvitedCreators(invitedCreators: string[]) {
   if (!c) return;
   try {
     localStorage.setItem(accountKey(CAMPAIGN_KEY), JSON.stringify({ ...c, invitedCreators }));
+    markDirty("doc/onboarding");
   } catch {
     /* ignora */
   }
@@ -168,6 +171,7 @@ export function markCampaignSeen() {
   const c = safeParse<Campaign>(localStorage.getItem(accountKey(CAMPAIGN_KEY)));
   if (!c) return;
   localStorage.setItem(accountKey(CAMPAIGN_KEY), JSON.stringify({ ...c, justCreated: false }));
+  markDirty("doc/onboarding");
   window.dispatchEvent(new Event(EVENT));
 }
 

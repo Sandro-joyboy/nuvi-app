@@ -16,8 +16,10 @@ import {
 } from "@hugeicons/core-free-icons";
 import SquircleTile from "@/app/components/squircle/SquircleTile";
 import { useCampaign } from "@/app/components/onboarding/campaign";
-import { ALL_CREATORS } from "@/app/components/onboarding/creators";
+import { creators } from "@/app/components/onboarding/creators";
 import GlassIcon from "./GlassIcon";
+import { dailyStats, payouts } from "./home-data";
+import { useList } from "./inbox";
 import PerformanceCard from "./PerformanceCard";
 import { Card, EmptyState, SectionHeader } from "./ui";
 
@@ -38,6 +40,7 @@ const ghostCta =
   "lg-control sq inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-(--nv-text)";
 
 export default function AnalyticsView() {
+  const allCreators = useList(creators);
   const campaign = useCampaign();
   const [tab, setTab] = useState<AnalyticsTab>("visao");
   const [postSort, setPostSort] = useState<PostSort>("views");
@@ -47,8 +50,8 @@ export default function AnalyticsView() {
 
   const roster = useMemo(() => {
     const ids = campaign?.invitedCreators ?? [];
-    return ALL_CREATORS.filter((c) => ids.includes(c.id));
-  }, [campaign?.invitedCreators]);
+    return allCreators.filter((c) => ids.includes(c.id));
+  }, [campaign?.invitedCreators, allCreators]);
 
   const filteredRoster = useMemo(() => {
     const q = creatorQuery.trim().toLowerCase();
@@ -57,14 +60,22 @@ export default function AnalyticsView() {
   }, [roster, creatorQuery]);
 
   const handleExport = () => {
+    const since = Date.now() - 30 * 24 * 60 * 60_000;
+    const stats = dailyStats.get().filter((s) => Date.parse(s.id) >= since);
+    const total = (key: "views" | "engagement" | "likes" | "comments" | "shares") =>
+      String(stats.reduce((n, s) => n + s[key], 0));
+    const spent = payouts
+      .get()
+      .filter((p) => p.status === "pago" && p.paidAt && Date.parse(p.paidAt) >= since)
+      .reduce((n, p) => n + p.amount, 0);
     const rows = [
-      ["Metrica", "Valor"],
-      ["Visualizacoes", "0"],
-      ["Engajamento", "0"],
-      ["Curtidas", "0"],
-      ["Comentarios", "0"],
-      ["Partilhas", "0"],
-      ["Total gasto (AOA)", "0"],
+      ["Metrica (ultimos 30 dias)", "Valor"],
+      ["Visualizacoes", total("views")],
+      ["Engajamento", total("engagement")],
+      ["Curtidas", total("likes")],
+      ["Comentarios", total("comments")],
+      ["Partilhas", total("shares")],
+      ["Total pago (AOA)", String(spent)],
       ["Criadores convidados", String(roster.length)],
     ];
     const csv = rows.map((r) => r.join(",")).join("\n");

@@ -32,7 +32,8 @@ interface EmailCodeFlowProps {
   below?: React.ReactNode;
   /** Antes do formulário (ex.: "Continuar com Google"). */
   above?: React.ReactNode;
-  onVerified: () => void;
+  /** `twoFactor`: ainda falta o código da app autenticadora. */
+  onVerified: (twoFactor: boolean) => void;
   /** Enviado com a verificação (ex.: cadastro de marca → e-mail de boas-vindas). */
   verifyExtra: { intent: "signup" | "login"; role: Role };
   /** Muda o botão voltar do ecrã conforme o passo. */
@@ -167,7 +168,7 @@ function CodeStep({
   resendError: string | null;
   previewUrl: string | null;
   onChangeEmail: () => void;
-  onVerified: () => void;
+  onVerified: (twoFactor: boolean) => void;
   verifyExtra: EmailCodeFlowProps["verifyExtra"];
 }) {
   const [code, setCode] = useState("");
@@ -193,13 +194,13 @@ function CodeStep({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, code: value, ...verifyExtra }),
       });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; twoFactor?: boolean; error?: string };
       if (!res.ok || !data.ok) {
         setError(data.error ?? "Código incorreto. Confirma e tenta de novo.");
         setCode("");
         return;
       }
-      onVerified();
+      onVerified(data.twoFactor === true);
     } catch {
       setError("Sem ligação. Verifica a internet e tenta de novo.");
     } finally {
@@ -295,7 +296,7 @@ function CodeStep({
  * preenchimento automático do SMS/e-mail, colar e apagar funcionam nativamente,
  * e o leitor de ecrã vê um só campo com rótulo.
  */
-function OtpInput({
+export function OtpInput({
   value,
   onChange,
   disabled,

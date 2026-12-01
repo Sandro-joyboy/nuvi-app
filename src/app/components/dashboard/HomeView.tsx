@@ -14,7 +14,11 @@ import SquircleTile from "@/app/components/squircle/SquircleTile";
 import PerformanceCard from "./PerformanceCard";
 import { Card, EmptyState, SectionHeader, ViewAllButton } from "./ui";
 import { useDashboard } from "./dashboard-context";
-import { useProfile } from "./prefs";
+import { ActivityList, AttentionList, MessagesList, NewSubmissionsList, TopPostsList } from "./HomeLists";
+import { activities, topPosts, useWallet } from "./home-data";
+import { submissions, useInboxCounts, useList } from "./inbox";
+import { useConversations, useUnreadCount } from "./messages";
+import { useCompany } from "./companies";
 
 const fmtKz = (n: number) => `${n.toLocaleString("pt-PT")} Kz`;
 
@@ -24,7 +28,16 @@ const ghostCta =
 /** Conteúdo do Início (/painel). */
 export default function HomeView() {
   const { balance, openWallet } = useDashboard();
-  const profile = useProfile();
+  const company = useCompany();
+  const money = useWallet();
+  const counts = { ...useInboxCounts(), mensagens: useUnreadCount(), pagamentos: money.owedCount };
+  const top = [...useList(topPosts)].sort((a, b) => b.views - a.views).slice(0, 5);
+  const fresh = useList(submissions)
+    .filter((s) => s.status === "rever")
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+    .slice(0, 5);
+  const recent = [...useList(activities)].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
+  const chats = [...useConversations()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6);
 
   return (
     <div className="mx-auto grid w-full max-w-[1360px] grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -37,26 +50,30 @@ export default function HomeView() {
               id="top-title"
               title="Top conteúdos"
               subtitle="Últimos 30 dias"
-              actions={<ViewAllButton label="Ver todos os conteúdos" />}
+              actions={<ViewAllButton label="Ver todos os conteúdos" href="/painel/analises" />}
             />
-            <EmptyState
-              icon={
-                <SquircleTile size={48} colors={["var(--nv-accent-soft)", "var(--nv-accent-soft)"]} glass={false}>
-                  <HugeiconsIcon
-                    icon={Video01Icon}
-                    size={22}
-                    strokeWidth={1.8}
-                    className="text-[#4EA7EB]"
-                  />
-                </SquircleTile>
-              }
-              title="Sem vídeos ainda"
-              action={
-                <Link href="/painel/descobrir" className={ghostCta}>
-                  Descobrir criadores
-                </Link>
-              }
-            />
+            {top.length > 0 ? (
+              <TopPostsList posts={top} />
+            ) : (
+              <EmptyState
+                icon={
+                  <SquircleTile size={48} colors={["var(--nv-accent-soft)", "var(--nv-accent-soft)"]} glass={false}>
+                    <HugeiconsIcon
+                      icon={Video01Icon}
+                      size={22}
+                      strokeWidth={1.8}
+                      className="text-[#4EA7EB]"
+                    />
+                  </SquircleTile>
+                }
+                title="Sem vídeos ainda"
+                action={
+                  <Link href="/painel/descobrir" className={ghostCta}>
+                    Descobrir criadores
+                  </Link>
+                }
+              />
+            )}
           </Card>
 
           <Card aria-labelledby="sub-title" className="flex min-h-[260px] flex-col">
@@ -64,28 +81,44 @@ export default function HomeView() {
               id="sub-title"
               title="Novas entregas"
               subtitle="Por rever"
-              actions={<ViewAllButton label="Ver todas as entregas" />}
+              actions={<ViewAllButton label="Ver todas as entregas" href="/painel/entregas" />}
             />
-            <EmptyState
-              icon={
-                <SquircleTile size={48} colors={["var(--nv-tile)", "var(--nv-tile)"]} glass={false}>
-                  <HugeiconsIcon
-                    icon={InboxCheckIcon}
-                    size={22}
-                    strokeWidth={1.8}
-                    className="text-(--nv-text-2)"
-                  />
-                </SquircleTile>
-              }
-              title="Nada por rever"
-              action={
-                <Link href="/campanhas/nova" className={ghostCta}>
-                  <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={2.2} />
-                  Criar campanha
-                </Link>
-              }
-            />
+            {fresh.length > 0 ? (
+              <NewSubmissionsList items={fresh} />
+            ) : (
+              <EmptyState
+                icon={
+                  <SquircleTile size={48} colors={["var(--nv-tile)", "var(--nv-tile)"]} glass={false}>
+                    <HugeiconsIcon
+                      icon={InboxCheckIcon}
+                      size={22}
+                      strokeWidth={1.8}
+                      className="text-(--nv-text-2)"
+                    />
+                  </SquircleTile>
+                }
+                title="Nada por rever"
+                action={
+                  <Link href="/campanhas/nova" className={ghostCta}>
+                    <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={2.2} />
+                    Criar campanha
+                  </Link>
+                }
+              />
+            )}
           </Card>
+
+          {chats.length > 0 && (
+            <Card aria-labelledby="msg-title">
+              <SectionHeader
+                id="msg-title"
+                title="Mensagens"
+                subtitle="Mais recentes"
+                actions={<ViewAllButton label="Ver todas as mensagens" href="/painel/mensagens" />}
+              />
+              <MessagesList items={chats} />
+            </Card>
+          )}
         </div>
       </div>
 
@@ -95,18 +128,14 @@ export default function HomeView() {
         <section
           id="carteira"
           aria-labelledby="wallet-title"
-          className="sq relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#4EA7EB] to-[#0076E8] p-5 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),inset_0_0_0_0.5px_rgba(255,255,255,0.3),0_18px_40px_-18px_rgba(0,118,232,0.6)] sm:p-6 md:col-span-2 xl:col-span-1"
+          className="sq relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#4EA7EB] to-[#0076E8] p-5 text-white shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.2)] sm:p-6 md:col-span-2 xl:col-span-1"
         >
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-white/20 blur-3xl"
-          />
           <div className="relative flex items-start justify-between">
             <div>
               <h2 id="wallet-title" className="text-[17px] font-bold tracking-[-0.022em]">
                 Carteira
               </h2>
-              <p className="text-[12.5px] font-medium text-white/70">{profile.name || "Nuvi"} · AOA</p>
+              <p className="text-[12.5px] font-medium text-white/70">{company.name} · AOA</p>
             </div>
             <Link href="/painel/pagamentos" aria-label="Abrir pagamentos" className="lg-tint flex h-9 w-9 cursor-pointer items-center justify-center rounded-full">
               <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={2.2} />
@@ -123,11 +152,11 @@ export default function HomeView() {
           <dl className="relative mt-5 divide-y divide-white/15 border-t border-white/15 text-[13px]">
             <div className="flex justify-between py-2.5">
               <dt className="text-white/75">A pagar</dt>
-              <dd className="font-semibold tabular-nums">{fmtKz(0)}</dd>
+              <dd className="font-semibold tabular-nums">{fmtKz(money.owed)}</dd>
             </div>
             <div className="flex justify-between py-2.5">
               <dt className="text-white/75">Pendente</dt>
-              <dd className="font-semibold tabular-nums">{fmtKz(0)}</dd>
+              <dd className="font-semibold tabular-nums">{fmtKz(money.processing)}</dd>
             </div>
           </dl>
 
@@ -148,38 +177,46 @@ export default function HomeView() {
 
         <Card aria-labelledby="att-title">
           <SectionHeader id="att-title" title="Atenção" />
-          <EmptyState
-            compact
-            icon={
-              <SquircleTile size={40} colors={["var(--nv-success-soft)", "var(--nv-success-soft)"]} glass={false}>
-                <HugeiconsIcon
-                  icon={Tick02Icon}
-                  size={20}
-                  strokeWidth={2.4}
-                  className="text-[#34C759]"
-                />
-              </SquircleTile>
-            }
-            title="Tudo em dia"
-          />
+          {Object.values(counts).some((n) => n > 0) ? (
+            <AttentionList counts={counts} />
+          ) : (
+            <EmptyState
+              compact
+              icon={
+                <SquircleTile size={40} colors={["var(--nv-success-soft)", "var(--nv-success-soft)"]} glass={false}>
+                  <HugeiconsIcon
+                    icon={Tick02Icon}
+                    size={20}
+                    strokeWidth={2.4}
+                    className="text-[#34C759]"
+                  />
+                </SquircleTile>
+              }
+              title="Tudo em dia"
+            />
+          )}
         </Card>
 
         <Card aria-labelledby="act-title">
           <SectionHeader id="act-title" title="Atividade" />
-          <EmptyState
-            compact
-            icon={
-              <SquircleTile size={40} colors={["var(--nv-tile)", "var(--nv-tile)"]} glass={false}>
-                <HugeiconsIcon
-                  icon={Notification02Icon}
-                  size={19}
-                  strokeWidth={1.9}
-                  className="text-(--nv-text-3)"
-                />
-              </SquircleTile>
-            }
-            title="Sem atividade"
-          />
+          {recent.length > 0 ? (
+            <ActivityList items={recent} />
+          ) : (
+            <EmptyState
+              compact
+              icon={
+                <SquircleTile size={40} colors={["var(--nv-tile)", "var(--nv-tile)"]} glass={false}>
+                  <HugeiconsIcon
+                    icon={Notification02Icon}
+                    size={19}
+                    strokeWidth={1.9}
+                    className="text-(--nv-text-3)"
+                  />
+                </SquircleTile>
+              }
+              title="Sem atividade"
+            />
+          )}
         </Card>
       </div>
     </div>

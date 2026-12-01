@@ -12,6 +12,8 @@ import {
 } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
 import { fmtDay, fmtHour, requests, useList, type CreatorRequest, type RequestStatus } from "./inbox";
+import { decideRequests } from "@/app/components/sync/live";
+import { requirePlan } from "./plan-gate";
 import { InboxEmpty, Page, PersonAvatar, Toolbar, platformName, searchText } from "./inbox-ui";
 import {
   FilterGroup,
@@ -53,7 +55,9 @@ const COLUMNS: { key: SortKey; label: string; value: (r: CreatorRequest) => stri
   { key: "pedido", label: "Pedido", value: itemText },
 ];
 
-const decide = (ids: string[], status: RequestStatus) => requests.update(ids, () => ({ status }));
+/** Voltar atrás nunca pede plano. */
+const decide = (ids: string[], status: RequestStatus) =>
+  status === "pendente" ? decideRequests(ids, status) : requirePlan(() => decideRequests(ids, status));
 
 /** Página /painel/pedidos. */
 export default function RequestsView() {
@@ -87,8 +91,10 @@ export default function RequestsView() {
     setPage(0);
   };
   const decidePicked = (s: RequestStatus) => {
-    decide(picked, s);
-    selection.clear();
+    requirePlan(() => {
+      decideRequests(picked, s);
+      selection.clear();
+    });
   };
 
   return (

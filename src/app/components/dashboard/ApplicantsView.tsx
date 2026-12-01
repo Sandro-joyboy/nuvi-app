@@ -16,6 +16,8 @@ import AppIcon from "@/app/components/AppIcon";
 import { PLATFORMS, type PlatformId } from "@/app/components/campaigns/campaigns";
 import { useDashboard } from "./dashboard-context";
 import { applicants, fmtDay, fmtShortDay, useList, type Applicant, type ApplicantStatus, type Fit } from "./inbox";
+import { decideApplicants } from "@/app/components/sync/live";
+import { requirePlan } from "./plan-gate";
 import { ALL, CampaignSelect, InboxEmpty, Page, PersonAvatar, Toolbar, platformName, searchText } from "./inbox-ui";
 import {
   FilterGroup,
@@ -45,7 +47,9 @@ const STATUSES: { id: ApplicantStatus; label: string }[] = [
 const STATUS_LABEL: Record<ApplicantStatus, string> = { pendente: "Por decidir", aceite: "Aceite", recusado: "Recusado" };
 const FIT_LABEL: Record<Fit, string> = { otimo: "Ótimo", bom: "Bom", razoavel: "Razoável" };
 
-const decide = (ids: string[], status: ApplicantStatus) => applicants.update(ids, () => ({ status }));
+/** Voltar atrás nunca pede plano. */
+const decide = (ids: string[], status: ApplicantStatus) =>
+  status === "pendente" ? decideApplicants(ids, status) : requirePlan(() => decideApplicants(ids, status));
 
 /** Página /painel/candidatos. */
 export default function ApplicantsView() {
@@ -72,8 +76,10 @@ export default function ApplicantsView() {
   const pending = shown.filter((a) => a.status === "pendente" && picked.includes(a.id)).map((a) => a.id);
 
   const decidePicked = (s: ApplicantStatus) => {
-    decide(pending, s);
-    selection.clear();
+    requirePlan(() => {
+      decideApplicants(pending, s);
+      selection.clear();
+    });
   };
 
   const exportCsv = () => {

@@ -4,7 +4,7 @@ import { sendWelcomeEmail } from "@/lib/email";
 import { isEmail } from "@/lib/email-address";
 import { appOrigin, redirectInside } from "@/lib/request";
 import { isRole, safeNext, type Role } from "@/lib/routes";
-import { GOOGLE_STATE_COOKIE, startSession } from "@/lib/session";
+import { GOOGLE_STATE_COOKIE, startLogin } from "@/lib/session";
 
 interface GoogleIdToken {
   aud: string;
@@ -91,11 +91,19 @@ export async function GET(request: NextRequest) {
 
     const email = claims.email.toLowerCase();
     const { role } = saved;
-    const res = redirectInside(safeNext(saved.next, role));
-    startSession(res, { email, role, name: claims.name, picture: claims.picture, provider: "google" });
+    const next = safeNext(saved.next, role);
+    const { twoFactor, setCookies } = await startLogin({
+      email,
+      role,
+      name: claims.name,
+      picture: claims.picture,
+      provider: "google",
+    });
+    const res = redirectInside(twoFactor ? `/entrar/verificar?next=${encodeURIComponent(next)}` : next);
+    setCookies(res);
     res.cookies.delete({ name: GOOGLE_STATE_COOKIE, path: "/api/auth/google" });
 
-    if (saved.intent === "signup") {
+    if (saved.intent === "signup" && !twoFactor) {
       const appUrl = appOrigin(request);
       after(async () => {
         const sent = await sendWelcomeEmail({ email, role, appUrl });

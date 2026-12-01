@@ -1,7 +1,6 @@
 "use client";
 
-// Candidatos, pedidos e entregas. As listas começam vazias: quando houver API, é aqui que os
-// dados entram e que as decisões são enviadas. Até lá, as decisões valem só nesta sessão.
+// Candidatos, pedidos e entregas. Os dados vêm do servidor e as decisões são enviadas por sync/live.ts.
 import { useSyncExternalStore } from "react";
 import type { PlatformId } from "@/app/components/campaigns/campaigns";
 
@@ -86,11 +85,15 @@ export interface Submission {
 
 /* ---------------- Listas partilhadas entre as páginas e o menu ---------------- */
 
-function createList<T extends { id: string }>(initial: T[]) {
+export function createList<T extends { id: string }>(initial: T[]) {
   let items = initial;
   const listeners = new Set<() => void>();
   return {
     get: () => items,
+    set: (next: T[]) => {
+      items = next;
+      listeners.forEach((cb) => cb());
+    },
     subscribe: (cb: () => void) => {
       listeners.add(cb);
       return () => void listeners.delete(cb);
@@ -111,8 +114,9 @@ export function useList<T extends { id: string }>(list: ReturnType<typeof create
 }
 
 /** Quantos itens esperam por uma decisão da marca (números no menu). */
-export function useInboxCounts(): { pedidos: number; entregas: number } {
+export function useInboxCounts(): { candidatos: number; pedidos: number; entregas: number } {
   return {
+    candidatos: useList(applicants).filter((a) => a.status === "pendente").length,
     pedidos: useList(requests).filter((r) => r.status === "pendente").length,
     entregas: useList(submissions).filter((s) => s.status === "rever").length,
   };

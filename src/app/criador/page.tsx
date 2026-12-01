@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import CreatorHome from "@/app/components/creator/CreatorHome";
-import { readSessionToken, SESSION_COOKIE } from "@/lib/session";
+import { getSession, SESSION_COOKIE } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Área do criador" };
 
@@ -19,7 +19,7 @@ export default function CriadorPage({ searchParams }: Props) {
 
 async function Content({ searchParams }: Props) {
   // A página mostra dados da conta, por isso confirma ela própria a sessão (além do proxy).
-  const session = readSessionToken((await cookies()).get(SESSION_COOKIE)?.value);
+  const session = await getSession((await cookies()).get(SESSION_COOKIE)?.value);
   if (session?.role !== "criador") redirect("/entrar?next=/criador");
   return <CreatorHome email={session.email} isNew={(await searchParams).conta === "criada"} />;
 }

@@ -1,10 +1,11 @@
 "use client";
 
-// Conversas com criadores, guardadas no localStorage até existir API.
+// Conversas com criadores, guardadas no browser e enviadas para o servidor.
 // Mesmo padrão de prefs.ts: useSyncExternalStore com snapshot estável
 // e sincronização entre separadores pelo evento "storage".
 import { useSyncExternalStore } from "react";
 import { accountKey } from "@/app/components/account-storage";
+import { markDirty } from "@/app/components/sync/dirty";
 
 export interface ChatMessage {
   id: string;
@@ -78,6 +79,9 @@ export function useConversations(): Conversation[] {
   return useSyncExternalStore(subscribe, readAll, () => EMPTY);
 }
 
+/** Mensagens por ler em todas as conversas (número no menu). */
+export const useUnreadCount = () => useConversations().reduce((n, c) => n + (c.unread > 0 ? c.unread : 0), 0);
+
 /** "@Ana.Costa" ou "Ana Costa" → nome a mostrar e @handle estável. */
 export function parseRecipient(input: string) {
   const raw = input.trim();
@@ -113,6 +117,8 @@ export function startConversation(recipient: string, body: string): string {
     updatedAt: now,
   };
   writeAll([convo, ...list]);
+  markDirty(`conversation/${convo.id}`);
+  markDirty(`message/${convo.id}/${convo.messages[0].id}`);
   return convo.id;
 }
 
@@ -129,16 +135,19 @@ export function sendMessage(id: string, body: string) {
     updatedAt: now,
   };
   writeAll([next, ...list.filter((c) => c.id !== id)]);
+  markDirty(`message/${id}/${next.messages[next.messages.length - 1].id}`);
 }
 
 export function markRead(id: string) {
   const list = readAll();
   if (!list.some((c) => c.id === id && c.unread > 0)) return;
   writeAll(list.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
+  markDirty(`read/${id}`);
 }
 
 export function deleteConversation(id: string) {
   writeAll(readAll().filter((c) => c.id !== id));
+  markDirty(`conversation/${id}`);
 }
 
 /* ---------------- Formatação ---------------- */

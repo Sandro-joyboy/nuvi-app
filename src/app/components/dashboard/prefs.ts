@@ -4,11 +4,13 @@
 // useSyncExternalStore mantém o render do servidor estável (snapshot fixo)
 // e sincroniza entre separadores através do evento "storage".
 import { useSyncExternalStore } from "react";
-import { accountKey } from "@/app/components/account-storage";
+import { userKey } from "@/app/components/account-storage";
+import { USER, markDirty } from "@/app/components/sync/dirty";
 import { THEME_KEY } from "./theme-boot";
 
 export type ThemePref = "light" | "dark" | "system";
 
+/** A pessoa que usa a conta: igual em todas as empresas. A empresa está em companies.ts. */
 export interface Profile {
   name: string;
   /** Foto como data URL (escolhida no browser). */
@@ -88,7 +90,7 @@ let profileCacheRaw: string | null = null;
 let profileCache: Profile = EMPTY_PROFILE;
 
 function readProfile(): Profile {
-  const raw = read(accountKey(PROFILE_KEY));
+  const raw = read(userKey(PROFILE_KEY));
   if (raw === profileCacheRaw) return profileCache; // snapshot estável
   profileCacheRaw = raw;
   try {
@@ -104,7 +106,8 @@ function readProfile(): Profile {
 }
 
 export function saveProfile(profile: Profile) {
-  write(accountKey(PROFILE_KEY), JSON.stringify(profile));
+  write(userKey(PROFILE_KEY), JSON.stringify(profile));
+  markDirty("profile", USER);
 }
 
 export function useProfile(): Profile {

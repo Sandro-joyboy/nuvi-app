@@ -1,9 +1,10 @@
 "use client";
 
 // Contactos que a marca juntou à página Criadores a partir das Mensagens.
-// Guardados no browser, por conta, até existir API.
+// Guardados no browser e enviados para o servidor.
 import { useSyncExternalStore } from "react";
 import { accountKey } from "@/app/components/account-storage";
+import { markDirty } from "@/app/components/sync/dirty";
 
 export interface RosterContact {
   /** Id da conversa de onde veio. */
@@ -63,7 +64,14 @@ export const useRoster = () => useSyncExternalStore(subscribe, read, () => EMPTY
 
 export function addToRoster(contacts: RosterContact[]): boolean {
   const known = new Set(read().map((c) => c.handle));
-  return write([...read(), ...contacts.filter((c) => !known.has(c.handle))]);
+  const added = contacts.filter((c) => !known.has(c.handle));
+  const ok = write([...read(), ...added]);
+  if (ok) added.forEach((c) => markDirty(`contact/${c.id}`));
+  return ok;
 }
 
-export const removeFromRoster = (id: string) => write(read().filter((c) => c.id !== id));
+export function removeFromRoster(id: string): boolean {
+  const ok = write(read().filter((c) => c.id !== id));
+  if (ok) markDirty(`contact/${id}`);
+  return ok;
+}

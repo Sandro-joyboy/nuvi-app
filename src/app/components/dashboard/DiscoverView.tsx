@@ -20,13 +20,14 @@ import {
 } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
 import {
-  ALL_CREATORS,
+  creators,
   type CreatorProfile,
   type DiscoverCategory,
 } from "@/app/components/onboarding/creators";
 import { useCampaign } from "@/app/components/onboarding/campaign";
 import GlassIcon from "./GlassIcon";
 import MentionSearch from "./MentionSearch";
+import { useList } from "./inbox";
 import { useDashboard } from "./dashboard-context";
 import DiscoverFilterSheet, {
   DEFAULT_FILTERS,
@@ -50,6 +51,7 @@ const CATEGORIES: {
 const DAILY_INVITE_LIMIT = 30;
 
 export default function DiscoverView() {
+  const allCreators = useList(creators);
   const router = useRouter();
   const campaign = useCampaign();
   const { openCompose } = useDashboard();
@@ -75,7 +77,7 @@ export default function DiscoverView() {
 
   const filteredCreators = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = ALL_CREATORS.filter((c) => {
+    const list = allCreators.filter((c) => {
       if (!c.categories.includes(category)) return false;
       if (filters.platform !== "todos" && !c.platforms.includes(filters.platform)) return false;
       if (filters.regions.length > 0 && !filters.regions.includes(c.regionKey)) return false;
@@ -103,7 +105,7 @@ export default function DiscoverView() {
     if (filters.sortBy === "engajamento") return [...list].sort((a, b) => b.engagementNum - a.engagementNum);
     if (filters.sortBy === "cpm") return [...list].sort((a, b) => a.cpmNum - b.cpmNum);
     return list;
-  }, [category, filters, query, savedIds]);
+  }, [allCreators, category, filters, query, savedIds]);
 
   const activeChips = useMemo(() => {
     const chips: { key: string; label: string; remove: () => void }[] = [];
@@ -233,7 +235,7 @@ export default function DiscoverView() {
           placeholder="Nome, nicho ou cidade. Escreve @ para encontrar alguém"
           value={query}
           onChange={setQuery}
-          people={ALL_CREATORS.filter((c) => c.categories.includes(category))}
+          people={allCreators.filter((c) => c.categories.includes(category))}
           className="h-11 min-w-0 flex-1"
         />
 
@@ -319,14 +321,14 @@ export default function DiscoverView() {
         <section className="lg-surface sq flex min-h-[420px] flex-col items-center justify-center rounded-[28px] px-6 py-16 text-center">
           <GlassIcon name={category === "criadores" ? "discovery" : "profile"} />
           <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
-            {ALL_CREATORS.length === 0
+            {allCreators.length === 0
               ? category === "criadores"
                 ? "Sem criadores ainda"
                 : "Sem influenciadores ainda"
               : "Nenhum resultado encontrado"}
           </h2>
           <p className="mt-1.5 max-w-[360px] text-[13.5px] leading-relaxed text-(--nv-text-3)">
-            {ALL_CREATORS.length === 0
+            {allCreators.length === 0
               ? category === "criadores"
                 ? "Os criadores vão aparecer aqui assim que se registarem na Nuvi."
                 : "Os influenciadores vão aparecer aqui assim que se registarem na Nuvi."

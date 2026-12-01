@@ -25,8 +25,10 @@ import {
 import SquircleTile from "@/app/components/squircle/SquircleTile";
 import { useCampaigns } from "@/app/components/campaigns/campaigns";
 import { useCampaign } from "@/app/components/onboarding/campaign";
-import { ALL_CREATORS, type CreatorProfile } from "@/app/components/onboarding/creators";
+import { creators, type CreatorProfile } from "@/app/components/onboarding/creators";
 import { useDashboard } from "./dashboard-context";
+import { useList } from "./inbox";
+import { requirePlan } from "./plan-gate";
 import GlassIcon from "./GlassIcon";
 import InfoTip from "./InfoTip";
 import AddCreatorDialog from "./AddCreatorDialog";
@@ -94,6 +96,7 @@ const viewsOf = (r: Row, mode: ViewsMode) => (mode === "total" ? r.views : r.pos
 
 /** Página /painel/criadores. */
 export default function CreatorsView() {
+  const allCreators = useList(creators);
   const campaign = useCampaign();
   const campaigns = useCampaigns();
   const { openCompose } = useDashboard();
@@ -116,7 +119,7 @@ export default function CreatorsView() {
     const ids = campaign?.invitedCreators ?? [];
     const none = { status: "pendente" as const, posts: 0, views: 0, payout: 0 };
     return [
-      ...ALL_CREATORS.filter((c) => ids.includes(c.id)).map((creator) => ({ ...none, creator, campaigns: 1 })),
+      ...allCreators.filter((c) => ids.includes(c.id)).map((creator) => ({ ...none, creator, campaigns: 1 })),
       ...roster.map((c) => ({
         ...none,
         contact: true,
@@ -133,7 +136,7 @@ export default function CreatorsView() {
         },
       })),
     ];
-  }, [campaign?.invitedCreators, roster]);
+  }, [campaign?.invitedCreators, roster, allCreators]);
 
   const shown = useMemo(() => {
     const q = norm(query.trim());
@@ -215,7 +218,7 @@ export default function CreatorsView() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setAdding(true)}
+            onClick={() => requirePlan(() => setAdding(true))}
             aria-haspopup="dialog"
             className="nuvi-btn-sm sq !h-10 !px-4 !text-[13.5px]"
           >

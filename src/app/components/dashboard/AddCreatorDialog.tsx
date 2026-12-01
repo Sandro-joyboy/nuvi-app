@@ -7,6 +7,7 @@ import { CreatorAvatar } from "./MessagesView";
 import { useConversations } from "./messages";
 import { addToRoster, useRoster } from "./roster";
 import { norm } from "./toolbar";
+import { api, companyPath } from "@/app/components/sync/api";
 import { useDialog } from "./useDialog";
 
 type View = "escolher" | "mensagens" | "link";
@@ -221,17 +222,14 @@ function FromMessages({ onBack, onDone }: { onBack: () => void; onDone: () => vo
 
 /** Pede um link novo ao servidor, que é quem o assina. */
 async function requestLink(days: number): Promise<{ url: string } | { error: string }> {
-  try {
-    const res = await fetch("/api/invites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ days }),
-    });
-    const data = (await res.json()) as { url?: string; error?: string };
-    return res.ok && data.url ? { url: data.url } : { error: data.error ?? "Não foi possível criar o link." };
-  } catch {
-    return { error: "Sem ligação. Verifica a internet e tenta de novo." };
+  const request = () => api<{ url: string }>("POST", companyPath("/invites"), { days });
+  let r = await request();
+  if (r.status === 404) {
+    // A empresa ainda não chegou ao servidor (a primeira sincronização pode estar a meio).
+    await api("PUT", companyPath(), {}, { ifAbsent: true });
+    r = await request();
   }
+  return r.data ? { url: r.data.url } : { error: r.error };
 }
 
 function InviteLink({ onBack }: { onBack: () => void }) {

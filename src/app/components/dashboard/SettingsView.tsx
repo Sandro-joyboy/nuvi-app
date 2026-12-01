@@ -37,6 +37,7 @@ import {
 import AppIcon, { type AppId } from "@/app/components/AppIcon";
 import { useDashboard } from "./dashboard-context";
 import { initialOf, saveProfile, useProfile } from "./prefs";
+import { Avatar } from "./ui";
 import {
   clearSettings,
   saveSettings,
@@ -48,6 +49,7 @@ import {
 } from "./settings";
 import GlassIcon from "./GlassIcon";
 import { useTrial } from "./trial";
+import { TwoFactorDialog, useTwoFactor } from "./TwoFactor";
 import { useDialog } from "./useDialog";
 import PaymentMark from "./PaymentMark";
 import { PAYMENT_OPTIONS, clearPaymentMethods } from "./payment-methods";
@@ -349,11 +351,9 @@ function ProfileForm({ onSaved }: { onSaved: (msg: string) => void }) {
               // eslint-disable-next-line @next/next/no-img-element -- data URL local
               <img src={photo} alt="" className="h-16 w-16 rounded-full object-cover" />
             ) : (
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-b from-[#5DB6F5] to-[#0076E8] text-[24px] font-bold text-white">
-                {initialOf(name || settings.companyName, "N")}
-              </span>
+              <Avatar profile={{ name, photo: null }} size={64} />
             )}
-            <span className="absolute right-0 bottom-0 flex h-6 w-6 items-center justify-center rounded-full bg-(--nv-text) text-(--nv-solid) ring-2 ring-(--nv-solid) transition-transform group-hover:scale-105">
+            <span className="absolute right-0 bottom-0 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#0076E8] shadow-[0_0_0_0.5px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.25)] transition-transform group-hover:scale-105">
               <HugeiconsIcon icon={Camera01Icon} size={12} strokeWidth={2.2} />
             </span>
           </button>
@@ -415,22 +415,40 @@ function ProfileForm({ onSaved }: { onSaved: (msg: string) => void }) {
 }
 
 function SecurityGroup() {
+  const { status, error, reload } = useTwoFactor();
+  const [open, setOpen] = useState(false);
   return (
-    <Group title="Segurança" subtitle="Como proteges o acesso à tua conta.">
-      <Row
-        icon={Mail01Icon}
-        title="Entrar com código por e-mail"
-        body="Um código de 6 dígitos, que expira após 5 tentativas erradas."
-        control={<StatusPill tone="success">Ativo</StatusPill>}
-      />
-      <Row
-        icon={Shield01Icon}
-        title="Verificação em dois passos"
-        body="Uma confirmação extra antes de aprovar pagamentos."
-        muted
-        control={<StatusPill tone="neutral">Em breve</StatusPill>}
-      />
-    </Group>
+    <>
+      <Group title="Segurança" subtitle="Como proteges o acesso à tua conta.">
+        <Row
+          icon={Mail01Icon}
+          title="Entrar com código por e-mail"
+          body="Um código de 6 dígitos, que expira após 5 tentativas erradas."
+          control={<StatusPill tone="success">Ativo</StatusPill>}
+        />
+        <Row
+          icon={Shield01Icon}
+          title="Verificação em dois passos"
+          body={
+            status?.enabled
+              ? `Ativa. ${status.recoveryLeft === 1 ? "Resta 1 código" : `Restam ${status.recoveryLeft} códigos`} de recuperação.`
+              : (error ?? "Pede um código da tua app autenticadora ao entrar.")
+          }
+          muted={!status?.enabled}
+          control={
+            <button
+              type="button"
+              disabled={!status && !error}
+              onClick={() => (status ? setOpen(true) : reload())}
+              className={ghostBtn}
+            >
+              {status ? (status.enabled ? "Gerir" : "Ativar") : error ? "Tentar de novo" : "A carregar…"}
+            </button>
+          }
+        />
+      </Group>
+      {open && status && <TwoFactorDialog status={status} onClose={() => setOpen(false)} onChanged={reload} />}
+    </>
   );
 }
 
@@ -671,7 +689,7 @@ function DangerZone({ onSaved }: { onSaved: (msg: string) => void }) {
       <div className="sq mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#FF3B30]/20 bg-[#FF3B30]/[0.06] p-4">
         <div>
           <p className="text-[14px] font-semibold text-(--nv-text)">Apagar dados do espaço de trabalho</p>
-          <p className="mt-0.5 text-[12.5px] text-(--nv-text-3)">Remove empresa, lojas, equipa e preferências guardadas neste dispositivo.</p>
+          <p className="mt-0.5 text-[12.5px] text-(--nv-text-3)">Remove as definições desta empresa: dados, lojas, equipa e preferências. As campanhas e mensagens ficam.</p>
         </div>
         {confirm ? (
           <div className="flex items-center gap-2">
@@ -859,7 +877,7 @@ function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
             e.preventDefault();
             if (!nif.trim()) return;
             updateSettings({ nif: nif.trim() });
-            onSaved("NIF guardado neste browser");
+            onSaved("NIF guardado");
           }}
           className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5"
         >
@@ -887,7 +905,7 @@ function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
 function TeamSection({ onSaved }: { onSaved: (msg: string) => void }) {
   const settings = useWorkspaceSettings();
   const profile = useProfile();
-  const ownerName = profile.name || settings.companyName;
+  const ownerName = profile.name;
 
   return (
     <>
@@ -907,12 +925,7 @@ function TeamSection({ onSaved }: { onSaved: (msg: string) => void }) {
         <ul className="divide-y divide-(--nv-line)">
           <MemberRow
             avatar={
-              profile.photo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- data URL local
-                <img src={profile.photo} alt="" className="h-10 w-10 rounded-full object-cover" />
-              ) : (
-                <InitialAvatar text={ownerName || "N"} />
-              )
+              <Avatar profile={profile} />
             }
             name={ownerName ? `${ownerName} (tu)` : "Tu"}
             email={settings.email || "Sem e-mail definido"}

@@ -30,8 +30,14 @@ const MAX_BODY = 4096;
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
+/** A base de dados não respondeu. O detalhe fica só nos registos do servidor. */
+export function unavailable(error: unknown): NextResponse {
+  console.error("[Nuvi] Base de dados indisponível:", error instanceof Error ? error.message : "erro desconhecido");
+  return fail("Serviço indisponível. Tenta de novo daqui a pouco.", 503);
+}
+
 /** Lê o JSON de um pedido da própria Nuvi. Devolve a resposta de erro se algo não estiver certo. */
-export async function readJson(request: NextRequest): Promise<Record<string, unknown> | NextResponse> {
+export async function readJson(request: NextRequest, maxBytes = MAX_BODY): Promise<Record<string, unknown> | NextResponse> {
   if (!isSameOrigin(request)) return fail("Pedido recusado.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return fail("Formato não suportado.", 415);
@@ -45,7 +51,7 @@ export async function readJson(request: NextRequest): Promise<Record<string, unk
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY) {
+      if (size > maxBytes) {
         void reader.cancel().catch(() => {});
         return fail("Pedido demasiado grande.", 413);
       }

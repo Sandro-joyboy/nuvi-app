@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { safeNext, type Role } from "@/lib/routes";
+import { homeOf, safeNext, type Role } from "@/lib/routes";
 import EmailCodeFlow from "./EmailCodeFlow";
 import { GoogleButton, GoogleError, useQueryParam } from "./GoogleButton";
 import ThemeToggle from "./ThemeToggle";
@@ -10,6 +10,9 @@ import { AuthShell, textLink } from "./ui";
 
 // Depois de entrar, a página recarrega: nada da conta anterior fica em memória.
 const open = (path: string) => window.location.assign(path);
+/** Com dois passos, falta ainda o código da app antes de abrir `path`. */
+const enter = (path: string, twoFactor: boolean) =>
+  open(twoFactor ? `/entrar/verificar?next=${encodeURIComponent(path)}` : path);
 
 /* ---------------- Entrar ---------------- */
 
@@ -32,7 +35,7 @@ export function LoginScreen() {
         subtitle="Entra com o Google ou recebe um código no teu e-mail. Sem senhas."
         submitLabel="Continuar"
         verifyExtra={{ intent: "login", role }}
-        onVerified={() => open(safeNext(next, role))}
+        onVerified={(twoFactor) => enter(safeNext(next, role), twoFactor)}
         above={
           <div className="flex flex-col gap-4">
             <div role="group" aria-label="Entrar como" className="flex rounded-full bg-(--nv-fill) p-1">
@@ -111,7 +114,11 @@ export function SignupScreen({ role }: { role: Role }) {
             <GoogleButton intent="signup" role={role} />
           </div>
         }
-        onVerified={() => open(role === "marca" ? "/onboarding" : "/criador?conta=criada")}
+        onVerified={(twoFactor) => {
+          // Só uma conta que já existia pode ter dois passos: vai para a sua área.
+          if (twoFactor) enter(homeOf(role), true);
+          else open(role === "marca" ? "/onboarding" : "/criador?conta=criada");
+        }}
         onStepChange={(s) => setCodeStep(s === "code")}
         below={
           <div className="flex flex-col items-center gap-1.5 text-[13.5px] text-(--nv-text-3)">

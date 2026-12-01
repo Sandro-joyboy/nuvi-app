@@ -5,6 +5,9 @@ import { useEffect, useRef, type RefObject } from "react";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** Diálogos abertos, por ordem. Só o de cima responde ao teclado. */
+const stack: symbol[] = [];
+
 /**
  * Comportamento de diálogo acessível:
  * - Escape fecha
@@ -27,11 +30,14 @@ export function useDialog(
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
     const root = ref.current;
+    const id = Symbol();
+    stack.push(id);
     const first =
       initialFocus?.current ?? root?.querySelector<HTMLElement>(FOCUSABLE) ?? root;
     first?.focus();
 
     const onKey = (e: KeyboardEvent) => {
+      if (stack[stack.length - 1] !== id) return;
       if (e.key === "Escape") {
         e.preventDefault();
         closeRef.current();
@@ -55,6 +61,7 @@ export function useDialog(
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      stack.splice(stack.indexOf(id), 1);
       opener?.focus?.();
     };
   }, [open, ref, initialFocus]);

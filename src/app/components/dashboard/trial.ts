@@ -2,7 +2,8 @@
 
 // Teste de 1 dia (localStorage até existirem contas e planos no servidor).
 import { useSyncExternalStore } from "react";
-import { accountKey } from "@/app/components/account-storage";
+import { userKey } from "@/app/components/account-storage";
+import { USER, markDirty } from "@/app/components/sync/dirty";
 
 const KEY = "nuvi-trial-start";
 const EVENT = "nuvi-trial-change";
@@ -12,7 +13,7 @@ const AVAILABLE = -1;
 /** Minutos que faltam: -1 = por começar, 0 = terminado. Primitivo, para o snapshot ser estável. */
 function readMinutesLeft(): number {
   try {
-    const raw = localStorage.getItem(accountKey(KEY));
+    const raw = localStorage.getItem(userKey(KEY));
     if (!raw) return AVAILABLE;
     const start = Number(raw);
     if (!Number.isFinite(start)) return AVAILABLE;
@@ -21,6 +22,9 @@ function readMinutesLeft(): number {
     return AVAILABLE;
   }
 }
+
+/** Há acesso ativo? Hoje só o teste; quando houver planos pagos, juntam-se aqui. */
+export const hasAccess = () => readMinutesLeft() > 0;
 
 function subscribe(cb: () => void) {
   const timer = setInterval(cb, 30_000); // a contagem avança sozinha
@@ -36,7 +40,10 @@ function subscribe(cb: () => void) {
 /** Começa o teste uma única vez. Devolve false se o browser não deixar guardar. */
 export function startTrial(): boolean {
   try {
-    if (!localStorage.getItem(accountKey(KEY))) localStorage.setItem(accountKey(KEY), String(Date.now()));
+    if (!localStorage.getItem(userKey(KEY))) {
+      localStorage.setItem(userKey(KEY), String(Date.now()));
+      markDirty("trial", USER); // o servidor guarda sempre o primeiro início
+    }
   } catch {
     return false;
   }
