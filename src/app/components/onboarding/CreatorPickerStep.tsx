@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AiCameraIcon,
@@ -13,16 +12,15 @@ import {
   Dollar01Icon,
   Film01Icon,
   HeartAddIcon,
-  InstagramIcon,
   Music01Icon,
   ShoppingBag01Icon,
   SmartPhone01Icon,
   SparklesIcon,
   Tick02Icon,
-  TiktokIcon,
-  YoutubeIcon,
 } from "@hugeicons/core-free-icons";
+import AppIcon from "@/app/components/AppIcon";
 import { PrimaryButton } from "@/app/components/auth/ui";
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
 import { TOP_CREATORS, type CreatorProfile, type NicheIconKey } from "./creators";
 
 const NICHE_ICONS: Record<NicheIconKey, typeof Film01Icon> = {
@@ -38,17 +36,15 @@ const NICHE_ICONS: Record<NicheIconKey, typeof Film01Icon> = {
 
 interface CreatorPickerStepProps {
   brandName: string;
-  initialInvitedIds?: string[];
   onContinue: (invitedIds: string[]) => void;
 }
 
 export default function CreatorPickerStep({
   brandName,
-  initialInvitedIds = [],
   onContinue,
 }: CreatorPickerStepProps) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [invitedIds, setInvitedIds] = useState<string[]>(initialInvitedIds);
+  const [invitedIds, setInvitedIds] = useState<string[]>([]);
   const [skippedIds, setSkippedIds] = useState<string[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [completedDeck, setCompletedDeck] = useState(false);
@@ -63,17 +59,18 @@ export default function CreatorPickerStep({
         />
         <main className="relative z-10 mx-auto flex w-full max-w-[540px] flex-1 flex-col items-center justify-center px-4 py-16 text-center">
           <section className="nuvi-step lg-surface sq flex w-full flex-col items-center rounded-[28px] p-8 sm:p-10">
-            <Image src="/icons/discovery.svg" alt="" width={84} height={74} className="select-none" draggable={false} />
+            <GlassIcon name="discovery" />
             <h1 className="mt-5 text-[24px] leading-[1.15] font-bold tracking-[-0.03em] text-balance sm:text-[28px]">
               Ainda sem criadores disponíveis
             </h1>
             <p className="mt-2 max-w-[380px] text-[14.5px] leading-relaxed text-(--nv-text-2)">
-              Os primeiros criadores estão a entrar na Nuvi. Podes avançar já para rever e lançar a campanha da{" "}
-              <strong className="font-semibold text-(--nv-text)">{brandName || "tua marca"}</strong>.
+              Os primeiros criadores estão a entrar na Nuvi. A campanha da{" "}
+              <strong className="font-semibold text-(--nv-text)">{brandName || "tua marca"}</strong> está criada e podes
+              convidá-los mais tarde, em Descobrir.
             </p>
             <div className="mt-7 w-full sm:w-auto">
               <PrimaryButton type="button" onClick={() => onContinue([])} className="sm:!w-auto sm:!px-8">
-                Continuar para lançar
+                Ir para o painel
                 <HugeiconsIcon icon={ArrowRight01Icon} size={17} strokeWidth={2.2} />
               </PrimaryButton>
             </div>
@@ -145,7 +142,7 @@ export default function CreatorPickerStep({
           onClick={() => onContinue(invitedIds)}
           className="lg-control inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold text-(--nv-text)"
         >
-          {invitedIds.length > 0 ? "Continuar para lançar" : "Saltar por agora"}
+          {invitedIds.length > 0 ? "Ir para o painel" : "Saltar por agora"}
         </button>
       </header>
 
@@ -173,7 +170,7 @@ export default function CreatorPickerStep({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  aria-label={`${c.name}${picked ? " (convidado)" : skipped ? " (ignorado)" : ""}`}
+                  aria-label={`${c.name}${picked ? " (escolhido)" : skipped ? " (ignorado)" : ""}`}
                   onClick={() => selectCreator(idx)}
                   className={`relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-[13px] font-bold text-white transition-all duration-200 sm:h-12 sm:w-12 ${
                     active
@@ -339,21 +336,11 @@ function CreatorCard({
                 {creator.initials}
               </div>
               <div className="absolute -right-1 -bottom-1 flex -space-x-1">
-                {creator.platforms.includes("instagram") && (
-                  <span className="flex h-4.5 w-4.5 items-center justify-center rounded-full border border-(--nv-solid) bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white">
-                    <HugeiconsIcon icon={InstagramIcon} size={10} strokeWidth={2.2} />
-                  </span>
-                )}
-                {creator.platforms.includes("tiktok") && (
-                  <span className="flex h-4.5 w-4.5 items-center justify-center rounded-full border border-(--nv-solid) bg-[#111827] text-white">
-                    <HugeiconsIcon icon={TiktokIcon} size={10} strokeWidth={2.2} />
-                  </span>
-                )}
-                {creator.platforms.includes("youtube") && (
-                  <span className="flex h-4.5 w-4.5 items-center justify-center rounded-full border border-(--nv-solid) bg-[#FF0000] text-white">
-                    <HugeiconsIcon icon={YoutubeIcon} size={10} strokeWidth={2.2} />
-                  </span>
-                )}
+                {(["instagram", "tiktok", "youtube"] as const)
+                  .filter((p) => creator.platforms.includes(p))
+                  .map((p) => (
+                    <AppIcon key={p} id={p} size={18} className="ring-1 ring-(--nv-solid)" />
+                  ))}
               </div>
             </div>
 
@@ -428,10 +415,10 @@ function CreatorCard({
             {isInvited ? (
               <>
                 <HugeiconsIcon icon={Tick02Icon} size={17} strokeWidth={2.8} />
-                Convidado
+                Escolhido
               </>
             ) : (
-              "Convidar"
+              "Escolher"
             )}
           </button>
 
@@ -474,35 +461,19 @@ function CreatorCard({
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-[12.5px] font-semibold text-(--nv-text-2) tabular-nums">
                     {exp.instagram && (
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="flex h-4.5 w-4.5 items-center justify-center rounded-[6px] bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white">
-                          <HugeiconsIcon icon={InstagramIcon} size={11} strokeWidth={2.2} />
-                        </span>
+                        <AppIcon id="instagram" size={18} />
                         {exp.instagram}
                       </span>
                     )}
                     {exp.tiktok && (
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="flex h-4.5 w-4.5 items-center justify-center rounded-[6px] bg-[#111827] text-white dark:bg-white/15">
-                          <HugeiconsIcon icon={TiktokIcon} size={11} strokeWidth={2.2} />
-                        </span>
+                        <AppIcon id="tiktok" size={18} />
                         {exp.tiktok}
                       </span>
                     )}
                     {exp.platformOnly && (
                       <span className="inline-flex items-center gap-1.5 font-medium text-(--nv-text-3)">
-                        <span
-                          className={`flex h-4.5 w-4.5 items-center justify-center rounded-[6px] text-white ${
-                            exp.platformOnly === "Instagram"
-                              ? "bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF]"
-                              : "bg-[#111827] dark:bg-white/15"
-                          }`}
-                        >
-                          <HugeiconsIcon
-                            icon={exp.platformOnly === "Instagram" ? InstagramIcon : TiktokIcon}
-                            size={11}
-                            strokeWidth={2.2}
-                          />
-                        </span>
+                        <AppIcon id={exp.platformOnly === "Instagram" ? "instagram" : "tiktok"} size={18} />
                         {exp.platformOnly}
                       </span>
                     )}
@@ -628,8 +599,8 @@ function CompletedBench({
       </h2>
       <p className="mt-1.5 text-[14.5px] text-(--nv-text-2)">
         {picked.length > 0
-          ? "Tudo pronto para rever e lançar a tua campanha. Toca em qualquer avatar acima se quiseres ajustar."
-          : "Podes tocar em qualquer avatar acima para convidar, ou avançar já para lançar a campanha."}
+          ? "Tudo pronto. Toca em qualquer avatar acima se quiseres ajustar."
+          : "Podes tocar em qualquer avatar acima para convidar, ou avançar já para o painel."}
       </p>
 
       {picked.length > 0 && (
@@ -659,8 +630,8 @@ function CompletedBench({
       <div className="mt-7 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
         <PrimaryButton type="button" onClick={onContinue} className="sm:!w-auto sm:!px-8">
           {picked.length > 0
-            ? `Rever e lançar campanha (${picked.length})`
-            : "Avançar para lançar"}
+            ? `Continuar com ${picked.length} ${picked.length === 1 ? "criador" : "criadores"}`
+            : "Ir para o painel"}
           <HugeiconsIcon icon={ArrowRight01Icon} size={17} strokeWidth={2.2} />
         </PrimaryButton>
       </div>

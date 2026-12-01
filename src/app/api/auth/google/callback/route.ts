@@ -1,13 +1,10 @@
 import crypto from "crypto";
-import { NextRequest, NextResponse, after } from "next/server";
-import {
-  GOOGLE_STATE_COOKIE,
-  createSessionToken,
-  safeNext,
-  SESSION_COOKIE,
-  sessionCookieOptions,
-} from "@/lib/session";
+import { NextRequest, after } from "next/server";
 import { sendWelcomeEmail } from "@/lib/email";
+import { isEmail } from "@/lib/email-address";
+import { appOrigin, redirectInside } from "@/lib/request";
+import { isRole, safeNext, type Role } from "@/lib/routes";
+import { GOOGLE_STATE_COOKIE, startSession } from "@/lib/session";
 
 interface GoogleIdToken {
   aud: string;
@@ -19,34 +16,50 @@ interface GoogleIdToken {
   exp: number;
 }
 
+interface SavedState {
+  state: string;
+  next: string;
+  intent: "login" | "signup";
+  role: Role;
+}
+
+/** O cookie pode vir alterado: só é aceite se tiver tudo o que guardámos. */
+function readState(raw: string | undefined): SavedState | null {
+  try {
+    const s = JSON.parse(raw ?? "null") as Partial<SavedState> | null;
+    const ok =
+      typeof s?.state === "string" &&
+      s.state.length >= 32 &&
+      typeof s.next === "string" &&
+      (s.intent === "login" || s.intent === "signup") &&
+      isRole(s.role);
+    return ok ? (s as SavedState) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Compara sem revelar diferenças pelo tempo e sem falhar com tamanhos diferentes. */
+const sameText = (a: string, b: string) => {
+  const hash = (v: string) => crypto.createHash("sha256").update(v).digest();
+  return crypto.timingSafeEqual(hash(a), hash(b));
+};
+
 /** Regresso do Google: valida o state, troca o código e cria a sessão. */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  let saved: { state: string; next: string; intent: "login" | "signup"; from: string } | null = null;
-  try {
-    saved = JSON.parse(request.cookies.get(GOOGLE_STATE_COOKIE)?.value ?? "null");
-  } catch {
-    saved = null;
-  }
-  const from = saved?.from === "/cadastro/marca" ? "/cadastro/marca" : "/entrar";
+  const saved = readState(request.cookies.get(GOOGLE_STATE_COOKIE)?.value);
+  const from = saved?.intent === "signup" ? `/cadastro/${saved.role}` : "/entrar";
   const fail = (code: string) => {
-    const res = NextResponse.redirect(new URL(`${from}?erro=${code}`, request.url));
+    const res = redirectInside(`${from}?erro=${code}`);
     res.cookies.delete({ name: GOOGLE_STATE_COOKIE, path: "/api/auth/google" });
     return res;
   };
 
   if (params.get("error")) return fail("google-cancelado");
 
-  const state = params.get("state") ?? "";
   const code = params.get("code");
-  if (
-    !saved ||
-    !code ||
-    state.length !== saved.state.length ||
-    !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(saved.state))
-  ) {
-    return fail("google-falhou");
-  }
+  if (!saved || !code || !sameText(params.get("state") ?? "", saved.state)) return fail("google-falhou");
 
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
@@ -60,7 +73,7 @@ export async function GET(request: NextRequest) {
         code,
         client_id: clientId,
         client_secret: clientSecret,
-        redirect_uri: `${request.nextUrl.origin}/api/auth/google/callback`,
+        redirect_uri: `${appOrigin(request)}/api/auth/google/callback`,
         grant_type: "authorization_code",
       }),
     });
@@ -74,22 +87,19 @@ export async function GET(request: NextRequest) {
     ) as GoogleIdToken;
     const issuerOk = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
     if (claims.aud !== clientId || !issuerOk || claims.exp * 1000 < Date.now()) return fail("google-falhou");
-    if (!claims.email || !claims.email_verified) return fail("google-sem-email");
+    if (!isEmail(claims.email) || claims.email_verified !== true) return fail("google-sem-email");
 
     const email = claims.email.toLowerCase();
-    const res = NextResponse.redirect(new URL(safeNext(saved.next), request.url));
-    res.cookies.set(
-      SESSION_COOKIE,
-      createSessionToken({ email, name: claims.name, picture: claims.picture, provider: "google" }),
-      sessionCookieOptions
-    );
+    const { role } = saved;
+    const res = redirectInside(safeNext(saved.next, role));
+    startSession(res, { email, role, name: claims.name, picture: claims.picture, provider: "google" });
     res.cookies.delete({ name: GOOGLE_STATE_COOKIE, path: "/api/auth/google" });
 
     if (saved.intent === "signup") {
-      const appUrl = request.nextUrl.origin;
+      const appUrl = appOrigin(request);
       after(async () => {
-        const sent = await sendWelcomeEmail({ email, role: "marca", appUrl });
-        if (!sent.success) console.error("[Nuvi] Boas-vindas não enviadas para:", email);
+        const sent = await sendWelcomeEmail({ email, role, appUrl });
+        if (!sent.success) console.error("[Nuvi] E-mail de boas-vindas não enviado.");
       });
     }
     return res;

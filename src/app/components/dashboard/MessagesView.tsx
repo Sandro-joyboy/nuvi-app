@@ -11,8 +11,8 @@ import {
   SentIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
-import Image from "next/image";
 import SquircleTile from "@/app/components/squircle/SquircleTile";
+import GlassIcon from "./GlassIcon";
 import { useDashboard } from "./dashboard-context";
 import {
   deleteConversation,
@@ -57,20 +57,6 @@ export function CreatorAvatar({ name, size = 44 }: { name: string; size?: number
     >
       {(name.trim()[0] ?? "?").toUpperCase()}
     </span>
-  );
-}
-
-/* ---------- Ícone de vidro (família dos do onboarding) ---------- */
-function GlassIcon({ size = 80 }: { size?: number }) {
-  return (
-    <Image
-      src="/icons/chat.svg"
-      alt=""
-      width={size}
-      height={Math.round((size * 90) / 105)}
-      className="select-none"
-      draggable={false}
-    />
   );
 }
 
@@ -223,7 +209,7 @@ export default function MessagesView() {
           />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-            <GlassIcon size={84} />
+            <GlassIcon name="chat" />
             <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
               Nenhuma conversa aberta
             </h2>
@@ -438,7 +424,7 @@ function Thread({
                         <>
                           <span aria-hidden>·</span>
                           <HugeiconsIcon icon={Tick02Icon} size={12} strokeWidth={2.4} className="text-[#4EA7EB]" />
-                          Enviada
+                          Guardada
                         </>
                       )}
                     </span>
@@ -449,6 +435,10 @@ function Thread({
           })}
         </div>
       </div>
+
+      <p className="border-t border-(--nv-line) bg-(--nv-accent-soft) px-4 py-2 text-center text-[12.5px] text-(--nv-text-2)">
+        O envio ainda não está ativo. As mensagens ficam só neste browser.
+      </p>
 
       {/* Escrever */}
       <form
@@ -479,7 +469,7 @@ function Thread({
           <button
             type="submit"
             disabled={!draft.trim()}
-            aria-label="Enviar"
+            aria-label="Guardar mensagem"
             className="nuvi-btn-sm sq !h-11 !w-11 shrink-0 !p-0"
           >
             <HugeiconsIcon icon={SentIcon} size={18} strokeWidth={2} />

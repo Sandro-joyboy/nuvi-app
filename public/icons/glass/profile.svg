@@ -1,0 +1,30 @@
+<svg width="105" height="90" viewBox="0 0 105 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<path id="profile-back" d="M57 20A16 16 0 1 1 89 20A16 16 0 1 1 57 20ZM62 42H86A16 16 0 0 1 102 58V58A16 16 0 0 1 86 74H62A16 16 0 0 1 46 58V58A16 16 0 0 1 62 42Z"/>
+<path id="profile-front" d="M19 25A20 20 0 1 1 59 25A20 20 0 1 1 19 25ZM21.5 50H56.5A18.5 18.5 0 0 1 75 68.5V68.5A18.5 18.5 0 0 1 56.5 87H21.5A18.5 18.5 0 0 1 3 68.5V68.5A18.5 18.5 0 0 1 21.5 50Z"/>
+<clipPath id="profile-clip"><use href="#profile-front"/></clipPath>
+<linearGradient id="profile-back-fill" x1="50" y1="4" x2="98" y2="62" gradientUnits="userSpaceOnUse">
+<stop stop-color="#A4D0FE"/>
+<stop offset="1" stop-color="#037BFC"/>
+</linearGradient>
+<linearGradient id="profile-rim" x1="12" y1="14" x2="70" y2="84" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.9"/>
+<stop offset="0.45" stop-color="white" stop-opacity="0.15"/>
+<stop offset="1" stop-color="white" stop-opacity="0.5"/>
+</linearGradient>
+<radialGradient id="profile-sheen" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(26 18) rotate(50) scale(62 58)">
+<stop stop-color="white" stop-opacity="0.55"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</radialGradient>
+<filter id="profile-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<!-- Forma de trás: azul Nuvi sólido -->
+<use href="#profile-back" fill="url(#profile-back-fill)"/>
+<!-- Forma da frente: vidro (o de trás desfocado visto através dele) -->
+<g clip-path="url(#profile-clip)">
+<use href="#profile-front" fill="#D6EBFF" fill-opacity="0.55"/>
+<use href="#profile-back" fill="url(#profile-back-fill)" filter="url(#profile-blur)" opacity="0.85"/>
+<use href="#profile-front" fill="url(#profile-sheen)"/>
+<use href="#profile-front" stroke="url(#profile-rim)" stroke-width="3"/>
+</g>
+</svg>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -18,6 +17,7 @@ import {
 import SquircleTile from "@/app/components/squircle/SquircleTile";
 import { useCampaign } from "@/app/components/onboarding/campaign";
 import { ALL_CREATORS } from "@/app/components/onboarding/creators";
+import GlassIcon from "./GlassIcon";
 import PerformanceCard from "./PerformanceCard";
 import { Card, EmptyState, SectionHeader } from "./ui";
 
@@ -324,7 +324,7 @@ export default function AnalyticsView() {
           </div>
 
           <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
-            <Image src="/icons/video.svg" alt="" width={78} height={68} className="select-none" draggable={false} />
+            <GlassIcon name="video" />
             <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">Sem publicações ainda</h2>
             <p className="mt-1.5 max-w-[340px] text-[13.5px] text-(--nv-text-3)">
               Os vídeos publicados pelos teus criadores aparecem aqui com métricas diárias.
@@ -398,7 +398,7 @@ export default function AnalyticsView() {
             </ul>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
-              <Image src="/icons/profile.svg" alt="" width={78} height={68} className="select-none" draggable={false} />
+              <GlassIcon name="profile" />
               <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">Sem criadores ativos</h2>
               <p className="mt-1.5 max-w-[340px] text-[13.5px] text-(--nv-text-3)">
                 Convida criadores para acompanhar visualizações, engajamento e retorno por pessoa.
@@ -414,12 +414,12 @@ export default function AnalyticsView() {
       {/* Tab: Atribuição */}
       {tab === "atribuicao" && (
         <Card className="flex min-h-[420px] flex-col items-center justify-center text-center">
-          <Image src="/icons/graph.svg" alt="" width={78} height={68} className="select-none" draggable={false} />
+          <GlassIcon name="graph" />
           <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">Atribuição e vendas</h2>
           <p className="mt-1.5 max-w-[360px] text-[13.5px] leading-relaxed text-(--nv-text-3)">
             Liga o teu site ou códigos de desconto para ver que criadores trazem mais clientes.
           </p>
-          <Link href="/onboarding" className="nuvi-btn-sm sq mt-6 !h-11 !px-6">
+          <Link href="/campanhas/nova" className="nuvi-btn-sm sq mt-6 !h-11 !px-6">
             Configurar campanha
           </Link>
         </Card>

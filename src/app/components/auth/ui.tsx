@@ -5,6 +5,7 @@ import Link from "next/link";
 import { forwardRef, type ComponentProps, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import AppIcon, { type AppId } from "@/app/components/AppIcon";
 
 /* ---------------- Layout ---------------- */
 
@@ -136,10 +137,12 @@ interface FieldProps extends ComponentProps<"input"> {
   hint?: ReactNode;
   error?: string | null;
   icon?: typeof AlertCircleIcon;
+  /** Ícone de uma app, em vez de `icon`. */
+  app?: AppId;
 }
 
 export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
-  { label, hint, error, icon, id, className = "", ...props },
+  { label, hint, error, icon, app, id, className = "", ...props },
   ref
 ) {
   const inputId = id ?? `f-${label.toLowerCase().replace(/\W+/g, "-")}`;
@@ -150,6 +153,11 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
         {label}
       </label>
       <div className="relative">
+        {app && (
+          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
+            <AppIcon id={app} size={20} />
+          </span>
+        )}
         {icon && (
           <HugeiconsIcon
             icon={icon}
@@ -164,7 +172,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={`sq h-12 w-full rounded-[14px] border bg-(--nv-solid) text-[15px] text-(--nv-text) outline-none transition-shadow placeholder:text-(--nv-text-3) ${
-            icon ? "pl-10" : "pl-4"
+            icon || app ? "pl-10" : "pl-4"
           } pr-4 ${
             error
               ? "border-[#FF3B30] shadow-[0_0_0_4px_rgba(255,59,48,0.12)]"

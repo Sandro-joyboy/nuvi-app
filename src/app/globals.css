@@ -464,6 +464,7 @@ html[data-theme="dark"] .nuvi-ui {
 .nuvi-dash textarea:focus-visible,
 .nuvi-ui input:focus-visible,
 .nuvi-ui textarea:focus-visible,
+.nuvi-dash [tabindex="-1"]:focus-visible,
 .nuvi-ui [tabindex="-1"]:focus-visible {
   /* títulos recebem foco por código (leitor de ecrã), não por teclado */
   outline: none;

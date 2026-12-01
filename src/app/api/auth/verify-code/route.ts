@@ -1,69 +1,44 @@
 import { NextRequest, NextResponse, after } from "next/server";
-import { cookies } from "next/headers";
-import { OTP_COOKIE_NAME, verifyOtpToken } from "@/lib/otp";
-import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
 import { sendWelcomeEmail } from "@/lib/email";
+import { isEmail } from "@/lib/email-address";
+import { OTP_COOKIE_NAME, verifyChallenge } from "@/lib/otp";
+import { appOrigin, readJson } from "@/lib/request";
+import { isRole } from "@/lib/routes";
+import { startSession } from "@/lib/session";
 
 export async function POST(request: NextRequest) {
+  const body = await readJson(request);
+  if (body instanceof NextResponse) return body;
+
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const code = typeof body.code === "string" ? body.code.trim() : "";
+  const { role } = body;
+  if (!isEmail(email) || !/^\d{6}$/.test(code)) {
+    return NextResponse.json({ error: "Escreve os 6 dígitos do código." }, { status: 400 });
+  }
+  if (!isRole(role)) {
+    return NextResponse.json({ error: "Escolhe se és marca ou criador." }, { status: 400 });
+  }
+
   try {
-    const body = (await request.json()) as {
-      email?: string;
-      code?: string;
-      /** Cadastro (envia boas-vindas) ou entrada. */
-      intent?: "signup" | "login";
-      role?: "marca" | "criador";
-    };
-    const email = body.email?.trim().toLowerCase();
-    const code = body.code?.trim();
+    const result = verifyChallenge(request.cookies.get(OTP_COOKIE_NAME)?.value, email, code);
+    if (!result.valid) return NextResponse.json({ error: result.reason }, { status: 400 });
 
-    if (!email || !code || !/^\d{6}$/.test(code)) {
-      return NextResponse.json(
-        { error: "Escreve os 6 dígitos do código." },
-        { status: 400 }
-      );
-    }
-
-    const cookieStore = await cookies();
-    const token = cookieStore.get(OTP_COOKIE_NAME)?.value;
-
-    if (!token) {
-      return NextResponse.json(
-        { error: "Este código já não é válido. Pede um novo." },
-        { status: 400 }
-      );
-    }
-
-    const result = verifyOtpToken(token, email, code);
-    if (!result.valid) {
-      return NextResponse.json(
-        { error: result.reason || "Código inválido." },
-        { status: 400 }
-      );
-    }
-
-    cookieStore.delete(OTP_COOKIE_NAME);
-    // Código certo: a sessão fica iniciada neste browser.
-    cookieStore.set(SESSION_COOKIE, createSessionToken({ email, provider: "email" }), sessionCookieOptions);
+    const res = NextResponse.json({ ok: true });
+    res.cookies.delete({ name: OTP_COOKIE_NAME, path: "/api/auth" });
+    startSession(res, { email, role, provider: "email" });
 
     // Conta nova: e-mail de boas-vindas depois de responder (não atrasa o ecrã).
-    const role = body.role === "marca" || body.role === "criador" ? body.role : null;
-    if (body.intent === "signup" && role) {
-      const appUrl = request.nextUrl.origin;
+    if (body.intent === "signup") {
+      const appUrl = appOrigin(request);
       after(async () => {
         const sent = await sendWelcomeEmail({ email, role, appUrl });
-        if (!sent.success) console.error("[Nuvi] Boas-vindas não enviadas para:", email);
+        if (!sent.success) console.error("[Nuvi] E-mail de boas-vindas não enviado.");
       });
     }
-
-    return NextResponse.json({
-      ok: true,
-      message: "E-mail confirmado com sucesso.",
-    });
+    return res;
   } catch (error) {
-    console.error("Erro ao verificar código OTP:", error);
-    return NextResponse.json(
-      { error: "Não foi possível validar o código." },
-      { status: 500 }
-    );
+    console.error("[Nuvi] Confirmação do código falhou:", error);
+    return NextResponse.json({ error: "Não foi possível validar o código." }, { status: 500 });
   }
 }

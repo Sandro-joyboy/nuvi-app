@@ -7,7 +7,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
   ArrowUpRight01Icon,
-  BankIcon,
   BubbleChatIcon,
   Building03Icon,
   Calendar03Icon,
@@ -15,13 +14,11 @@ import {
   Cancel01Icon,
   CheckmarkBadge01Icon,
   Clock01Icon,
-  Copy01Icon,
   CreditCardIcon,
   Delete02Icon,
   Download01Icon,
   Globe02Icon,
   GoogleDriveIcon,
-  InstagramIcon,
   Invoice01Icon,
   Mail01Icon,
   MoneyReceive01Icon,
@@ -31,20 +28,17 @@ import {
   Shield01Icon,
   ShoppingBag01Icon,
   SlackIcon,
-  SmartPhone01Icon,
   Tick02Icon,
-  TiktokIcon,
-  UserAdd01Icon,
   UserCheck01Icon,
   UserGroupIcon,
   Video01Icon,
   Wallet02Icon,
-  WhatsappIcon,
 } from "@hugeicons/core-free-icons";
-import SquircleTile from "@/app/components/squircle/SquircleTile";
+import AppIcon, { type AppId } from "@/app/components/AppIcon";
 import { useDashboard } from "./dashboard-context";
 import { initialOf, saveProfile, useProfile } from "./prefs";
 import {
+  clearSettings,
   saveSettings,
   updateSettings,
   useWorkspaceSettings,
@@ -52,7 +46,11 @@ import {
   type NotificationPrefs,
   type NotifyChannel,
 } from "./settings";
+import GlassIcon from "./GlassIcon";
+import { useTrial } from "./trial";
 import { useDialog } from "./useDialog";
+import PaymentMark from "./PaymentMark";
+import { PAYMENT_OPTIONS, clearPaymentMethods } from "./payment-methods";
 
 type Icon = typeof UserCheck01Icon;
 
@@ -149,10 +147,10 @@ const NOTIFY_GROUPS: { title: string; items: { key: NotifyKey; title: string; bo
   },
 ];
 
-const CHANNELS: { id: NotifyChannel; label: string; icon: Icon; noun: string }[] = [
+const CHANNELS: ({ id: NotifyChannel; label: string; noun: string } & ({ icon: Icon } | { app: AppId }))[] = [
   { id: "email", label: "E-mail", icon: Mail01Icon, noun: "e-mail" },
   { id: "app", label: "Na app", icon: Notification02Icon, noun: "notificação na app" },
-  { id: "whatsapp", label: "WhatsApp", icon: WhatsappIcon, noun: "WhatsApp" },
+  { id: "whatsapp", label: "WhatsApp", app: "whatsapp", noun: "WhatsApp" },
 ];
 
 const MOCO_URL = "https://moco-lp.vercel.app/";
@@ -266,7 +264,7 @@ export default function SettingsView() {
           {section === "equipa" && <TeamSection onSaved={flash} />}
           {section === "plano" && <PlanSection />}
           {section === "historico" && <HistorySection />}
-          {section === "conectores" && <ConnectorsSection onSaved={flash} />}
+          {section === "conectores" && <ConnectorsSection />}
         </div>
       </div>
 
@@ -295,7 +293,7 @@ function ProfileSection({ onSaved }: { onSaved: (msg: string) => void }) {
   return (
     <>
       <ProfileForm key={key} onSaved={onSaved} />
-      <SecurityGroup onSaved={onSaved} />
+      <SecurityGroup />
     </>
   );
 }
@@ -416,31 +414,21 @@ function ProfileForm({ onSaved }: { onSaved: (msg: string) => void }) {
   );
 }
 
-function SecurityGroup({ onSaved }: { onSaved: (msg: string) => void }) {
-  const settings = useWorkspaceSettings();
+function SecurityGroup() {
   return (
     <Group title="Segurança" subtitle="Como proteges o acesso à tua conta.">
       <Row
         icon={Mail01Icon}
         title="Entrar com código por e-mail"
-        body="Enviamos um código de 6 dígitos sempre que entras. Sem palavra-passe."
+        body="Um código de 6 dígitos, que expira após 5 tentativas erradas."
         control={<StatusPill tone="success">Ativo</StatusPill>}
       />
       <Row
         icon={Shield01Icon}
         title="Verificação em dois passos"
-        body="Pede uma confirmação extra antes de aprovar pagamentos em Kwanzas."
-        muted={!settings.twoFactor}
-        control={
-          <Switch
-            checked={settings.twoFactor}
-            label="Verificação em dois passos"
-            onToggle={() => {
-              updateSettings({ twoFactor: !settings.twoFactor });
-              onSaved(settings.twoFactor ? "Verificação em dois passos desligada" : "Verificação em dois passos ligada");
-            }}
-          />
-        }
+        body="Uma confirmação extra antes de aprovar pagamentos."
+        muted
+        control={<StatusPill tone="neutral">Em breve</StatusPill>}
       />
     </Group>
   );
@@ -473,7 +461,7 @@ function NotificationsSection() {
     <>
       <SectionHeader
         title="Notificações"
-        subtitle="Escolhe o que te chega e por onde. Guardamos cada mudança na hora."
+        subtitle="Guarda já as tuas preferências. O envio de avisos ainda não está ativo."
       />
 
       {/* Canal: separadores com sublinhado */}
@@ -493,7 +481,7 @@ function NotificationsSection() {
                   : "border-transparent text-(--nv-text-3) hover:text-(--nv-text)"
               }`}
             >
-              <HugeiconsIcon icon={c.icon} size={16} strokeWidth={1.9} />
+              {"app" in c ? <AppIcon id={c.app} size={18} /> : <HugeiconsIcon icon={c.icon} size={16} strokeWidth={1.9} />}
               {c.label}
             </button>
           );
@@ -502,7 +490,7 @@ function NotificationsSection() {
 
       <Group>
         <Row
-          icon={meta.icon}
+          {...("app" in meta ? { media: <AppIcon id={meta.app} size={36} /> } : { icon: meta.icon })}
           title={`Tudo por ${meta.noun}`}
           body="Interruptor geral para todos os avisos abaixo."
           muted={!current.all}
@@ -693,12 +681,8 @@ function DangerZone({ onSaved }: { onSaved: (msg: string) => void }) {
             <button
               type="button"
               onClick={() => {
-                try {
-                  window.localStorage.removeItem("nuvi-workspace-settings");
-                } catch {
-                  /* armazenamento indisponível */
-                }
-                window.dispatchEvent(new Event("nuvi-settings-change"));
+                clearPaymentMethods();
+                clearSettings();
                 setConfirm(false);
                 onSaved("Dados apagados");
               }}
@@ -722,26 +706,16 @@ function DangerZone({ onSaved }: { onSaved: (msg: string) => void }) {
 }
 
 /* ================================================================
-   4. LOJAS (Moco + Nuvi Pixel)
+   4. LOJAS
    ================================================================ */
 function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
   const settings = useWorkspaceSettings();
   const [mocoOpen, setMocoOpen] = useState(false);
-  const [pixelOpen, setPixelOpen] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const stores = settings.mocoStores;
-
-  const copySnippet = (id: string, domain: string) => {
-    const snippet = `<script defer src="https://cdn.nuvi.ao/pixel.js" data-site="${domain}"></script>`;
-    navigator.clipboard?.writeText(snippet).catch(() => {});
-    setCopiedId(id);
-    onSaved("Código copiado");
-    setTimeout(() => setCopiedId(null), 2000);
-  };
 
   return (
     <>
-      <SectionHeader title="Lojas" subtitle="Liga a tua loja para enviar amostras a criadores e ver as vendas que eles geram." />
+      <SectionHeader title="Lojas" subtitle="Guarda o endereço da tua loja para o usares nas campanhas." />
 
       {/* Moco */}
       <div className="lg-surface sq relative mb-6 overflow-hidden rounded-[24px]">
@@ -761,16 +735,16 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[17px] font-bold tracking-[-0.02em] text-(--nv-text)">Moco</h3>
               <StatusPill tone={stores.length ? "success" : "neutral"}>
-                {stores.length === 0 ? "Por ligar" : `${stores.length} ${stores.length === 1 ? "loja ligada" : "lojas ligadas"}`}
+                {stores.length === 0 ? "Sem lojas" : `${stores.length} ${stores.length === 1 ? "loja guardada" : "lojas guardadas"}`}
               </StatusPill>
             </div>
             <p className="mt-1 text-[13.5px] leading-snug text-(--nv-text-2)">
-              Loja online, pagamentos, faturação AGT e stock num só lugar. Liga-a à Nuvi para acompanhar as vendas de cada criador.
+              Loja online, pagamentos, faturação AGT e stock num só lugar. A ligação automática à Nuvi chega em breve.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => setMocoOpen(true)} className="nuvi-btn-sm sq !h-10 !gap-1.5 !px-5 !text-[13.5px]">
                 <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={2.4} />
-                Ligar loja Moco
+                Guardar loja Moco
               </button>
               <a href={MOCO_URL} target="_blank" rel="noopener noreferrer" className={`${ghostBtn} !h-10`}>
                 Conhecer a Moco
@@ -796,13 +770,13 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
                   </a>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <StatusPill tone="success">Ligada</StatusPill>
+                  <StatusPill tone="neutral">Guardada</StatusPill>
                   <IconAction
-                    label={`Desligar ${store.name}`}
+                    label={`Remover ${store.name}`}
                     icon={Delete02Icon}
                     onClick={() => {
                       updateSettings({ mocoStores: stores.filter((s) => s.id !== store.id) });
-                      onSaved("Loja desligada");
+                      onSaved("Loja removida");
                     }}
                   />
                 </div>
@@ -815,55 +789,27 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
             <a href={MOCO_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#0076E8] hover:underline dark:text-[#60B5FF]">
               Cria a tua grátis na Moco
             </a>{" "}
-            e volta aqui para a ligar.
+            e guarda aqui o endereço.
           </p>
         )}
       </div>
 
-      {/* Nuvi Pixel */}
-      <Group
-        title="Outros websites"
-        subtitle="Usa o Nuvi Pixel para medir visitas e vendas em qualquer site."
-        action={
-          <button type="button" onClick={() => setPixelOpen(true)} className={ghostBtn}>
-            <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2.4} />
-            Adicionar
-          </button>
-        }
-      >
-        {settings.pixelSites.length === 0 ? (
-          <Empty icon={Globe02Icon} title="Sem websites" body="Adiciona um domínio para gerar o código do Pixel." />
-        ) : (
-          settings.pixelSites.map((site) => (
-            <div key={site.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-              <div className="flex min-w-0 items-center gap-3">
-                <IconTile icon={Globe02Icon} />
-                <span className="truncate text-[14px] font-semibold text-(--nv-text)">{site.domain}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button type="button" onClick={() => copySnippet(site.id, site.domain)} className={`${ghostBtn} !h-8 !px-3 !text-[12px]`}>
-                  <HugeiconsIcon icon={copiedId === site.id ? Tick02Icon : Copy01Icon} size={13} strokeWidth={2} />
-                  {copiedId === site.id ? "Copiado" : "Copiar código"}
-                </button>
-                <IconAction
-                  label={`Remover ${site.domain}`}
-                  icon={Delete02Icon}
-                  onClick={() => {
-                    updateSettings({ pixelSites: settings.pixelSites.filter((s) => s.id !== site.id) });
-                    onSaved("Website removido");
-                  }}
-                />
-              </div>
-            </div>
-          ))
-        )}
+      {/* Nuvi Pixel: ainda não há servidor que receba as visitas, por isso não se entrega código */}
+      <Group title="Outros websites" subtitle="Para medir visitas e vendas em qualquer site.">
+        <Row
+          icon={Globe02Icon}
+          title="Nuvi Pixel"
+          body="Vais poder juntar os teus websites aqui."
+          muted
+          control={<StatusPill tone="neutral">Em breve</StatusPill>}
+        />
       </Group>
 
       <FormModal
         open={mocoOpen}
-        title="Ligar loja Moco"
+        title="Guardar loja Moco"
         subtitle="Indica o endereço da tua loja na Moco."
-        submitLabel="Ligar loja"
+        submitLabel="Guardar loja"
         onClose={() => setMocoOpen(false)}
         fields={[
           { name: "domain", label: "Endereço da loja", placeholder: "minhaloja.moco.ao", required: true },
@@ -882,22 +828,7 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
           if (!domain) return false;
           const name = v.name.trim() || domain.split(".")[0] || "Loja Moco";
           updateSettings({ mocoStores: [...stores, { id: crypto.randomUUID(), name, domain, connectedAt: new Date().toISOString() }] });
-          onSaved("Loja Moco ligada");
-          return true;
-        }}
-      />
-      <FormModal
-        open={pixelOpen}
-        title="Adicionar website"
-        subtitle="Geramos o código do Nuvi Pixel para este domínio."
-        submitLabel="Adicionar"
-        onClose={() => setPixelOpen(false)}
-        fields={[{ name: "domain", label: "Domínio", placeholder: "minhamarca.ao", required: true }]}
-        onSubmit={(v) => {
-          const domain = cleanDomain(v.domain);
-          if (!domain) return false;
-          updateSettings({ pixelSites: [...settings.pixelSites, { id: crypto.randomUUID(), domain, connectedAt: new Date().toISOString() }] });
-          onSaved("Website adicionado");
+          onSaved("Loja Moco guardada");
           return true;
         }}
       />
@@ -911,46 +842,24 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
 function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
   const settings = useWorkspaceSettings();
   const [nif, setNif] = useState(settings.nif);
-  const done = settings.verificationSubmitted;
 
   return (
     <>
-      <SectionHeader
-        title="Verificação"
-        subtitle="Marcas verificadas recebem mais candidaturas e transmitem confiança aos criadores."
-      />
+      <SectionHeader title="Verificação" subtitle="Guarda o NIF da empresa. O pedido de verificação chega em breve." />
       <Group>
-        <div className="flex items-start gap-3.5 p-4 sm:p-5">
-          <SquircleTile
-            size={44}
-            colors={done ? ["var(--nv-success-soft)", "var(--nv-success-soft)"] : ["var(--nv-accent-soft)", "var(--nv-accent-soft)"]}
-            glass={false}
-          >
-            <HugeiconsIcon
-              icon={done ? CheckmarkBadge01Icon : Shield01Icon}
-              size={21}
-              strokeWidth={1.9}
-              className={done ? "text-[#34C759]" : "text-[#4EA7EB]"}
-            />
-          </SquircleTile>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[14.5px] font-bold text-(--nv-text)">{done ? "Em análise" : "Marca por verificar"}</p>
-              <StatusPill tone={done ? "warning" : "neutral"}>{done ? "Pendente" : "Não verificada"}</StatusPill>
-            </div>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-(--nv-text-3)">
-              {done
-                ? `Recebemos o NIF ${settings.nif}. Avisamos-te por e-mail quando o selo ficar ativo.`
-                : "Indica o NIF da empresa em Angola para receber o selo de marca verificada."}
-            </p>
-          </div>
-        </div>
+        <Row
+          icon={Shield01Icon}
+          title="Marca por verificar"
+          body="O selo de marca verificada ainda não está disponível."
+          muted
+          control={<StatusPill tone="neutral">Em breve</StatusPill>}
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (!nif.trim()) return;
-            updateSettings({ nif: nif.trim(), verificationSubmitted: true });
-            onSaved("Pedido de verificação enviado");
+            updateSettings({ nif: nif.trim() });
+            onSaved("NIF guardado neste browser");
           }}
           className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5"
         >
@@ -964,7 +873,7 @@ function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
             />
           </Field>
           <button type="submit" disabled={!nif.trim() || nif.trim() === settings.nif} className="nuvi-btn-sm sq !h-11 shrink-0 !px-6">
-            {done ? "Atualizar NIF" : "Pedir verificação"}
+            Guardar NIF
           </button>
         </form>
       </Group>
@@ -978,20 +887,14 @@ function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
 function TeamSection({ onSaved }: { onSaved: (msg: string) => void }) {
   const settings = useWorkspaceSettings();
   const profile = useProfile();
-  const [inviteOpen, setInviteOpen] = useState(false);
   const ownerName = profile.name || settings.companyName;
 
   return (
     <>
       <SectionHeader
         title="Equipa"
-        subtitle="Convida colegas e decide o que cada pessoa pode ver e fazer."
-        action={
-          <button type="button" onClick={() => setInviteOpen(true)} className="nuvi-btn-sm sq !h-10 !gap-1.5 !px-5 !text-[13.5px]">
-            <HugeiconsIcon icon={UserAdd01Icon} size={16} strokeWidth={2.2} />
-            Convidar
-          </button>
-        }
+        subtitle="Por agora, só tu tens acesso a esta conta."
+        action={<StatusPill tone="neutral">Convites em breve</StatusPill>}
       />
 
       <div className="lg-surface sq overflow-hidden rounded-[22px]">
@@ -1023,14 +926,14 @@ function TeamSection({ onSaved }: { onSaved: (msg: string) => void }) {
               name={m.email.split("@")[0]}
               email={m.email}
               role={<StatusPill tone="neutral">{m.role === "admin" ? "Administrador" : "Gestor"}</StatusPill>}
-              status="Convite pendente"
+              status="Não enviado"
               action={
                 <IconAction
                   label={`Remover ${m.email}`}
                   icon={Delete02Icon}
                   onClick={() => {
                     updateSettings({ members: settings.members.filter((x) => x.id !== m.id) });
-                    onSaved("Convite cancelado");
+                    onSaved("Pessoa removida");
                   }}
                 />
               }
@@ -1038,40 +941,6 @@ function TeamSection({ onSaved }: { onSaved: (msg: string) => void }) {
           ))}
         </ul>
       </div>
-      {settings.members.length === 0 && (
-        <p className="mt-3 px-1 text-[12.5px] text-(--nv-text-3)">
-          Ainda és o único membro. Convida quem aprova vídeos ou gere campanhas contigo.
-        </p>
-      )}
-
-      <FormModal
-        open={inviteOpen}
-        title="Convidar para a equipa"
-        subtitle="A pessoa recebe um convite por e-mail."
-        submitLabel="Enviar convite"
-        onClose={() => setInviteOpen(false)}
-        fields={[
-          { name: "email", label: "E-mail", placeholder: "colega@empresa.ao", type: "email", required: true },
-          {
-            name: "role",
-            label: "Função",
-            options: [
-              { value: "gestor", label: "Gestor · campanhas e vídeos" },
-              { value: "admin", label: "Administrador · tudo, incluindo pagamentos" },
-            ],
-          },
-        ]}
-        onSubmit={(v) => {
-          const email = v.email.trim().toLowerCase();
-          if (!/^\S+@\S+\.\S+$/.test(email)) return "Indica um e-mail válido.";
-          if (settings.members.some((m) => m.email === email)) return "Essa pessoa já foi convidada.";
-          updateSettings({
-            members: [...settings.members, { id: crypto.randomUUID(), email, role: v.role === "admin" ? "admin" : "gestor", status: "convidado" }],
-          });
-          onSaved(`Convite preparado para ${email}`);
-          return true;
-        }}
-      />
     </>
   );
 }
@@ -1131,6 +1000,7 @@ function PlanSection() {
   const { balance, openWallet } = useDashboard();
   const settings = useWorkspaceSettings();
   const [plansOpen, setPlansOpen] = useState(false);
+  const trial = useTrial();
 
   return (
     <>
@@ -1148,7 +1018,7 @@ function PlanSection() {
           />
           <div className="min-w-0 flex-1">
             <p id="sub-title" className="truncate text-[15.5px] font-bold tracking-[-0.015em] text-(--nv-text)">
-              Sem plano ativo
+              {trial.status === "active" ? `Teste de 1 dia · tempo restante: ${trial.left}` : "Sem plano ativo"}
             </p>
             <p className="truncate text-[12.5px] text-(--nv-text-3)">Subscrição da plataforma Nuvi</p>
           </div>
@@ -1195,19 +1065,16 @@ function PlanSection() {
         />
       </Group>
 
-      <Group title="Métodos de carregamento" subtitle="Disponíveis para todas as contas em Angola.">
-        <Row
-          icon={SmartPhone01Icon}
-          title="Multicaixa Express"
-          body="Pagas no telemóvel e o saldo entra na hora."
-          control={<StatusPill tone="success">Disponível</StatusPill>}
-        />
-        <Row
-          icon={BankIcon}
-          title="Referência bancária"
-          body="Geramos uma referência para pagares no multibanco ou no banco."
-          control={<StatusPill tone="success">Disponível</StatusPill>}
-        />
+      <Group title="Métodos de carregamento" subtitle="Vão ficar disponíveis quando os carregamentos forem ativados.">
+        {PAYMENT_OPTIONS.map((o) => (
+          <Row
+            key={o.id}
+            media={<PaymentMark kind={o.id} size={36} />}
+            title={o.label}
+            body={o.body}
+            control={<StatusPill tone="neutral">Em breve</StatusPill>}
+          />
+        ))}
         <Row
           icon={CreditCardIcon}
           title="Cartão internacional"
@@ -1337,7 +1204,7 @@ function HistorySection() {
         }
       />
       <div className="lg-surface sq flex flex-col items-center rounded-[24px] px-6 py-14 text-center">
-        <Image src="/icons/wallet.svg" alt="" width={84} height={72} className="select-none" draggable={false} />
+        <GlassIcon name="wallet" />
         <p className="mt-4 text-[17px] font-bold tracking-[-0.02em] text-(--nv-text)">Sem faturas ainda</p>
         <p className="mt-1 max-w-[300px] text-[13px] leading-snug text-(--nv-text-3)">
           Os recibos aparecem aqui depois do primeiro carregamento da carteira.
@@ -1350,29 +1217,26 @@ function HistorySection() {
 /* ================================================================
    9. CONECTORES
    ================================================================ */
-const COMING_SOON: { name: string; body: string; icon: Icon; color: string }[] = [
-  { name: "WhatsApp Business", body: "Responde a criadores e recebe avisos no WhatsApp.", icon: WhatsappIcon, color: "#25D366" },
-  { name: "Instagram", body: "Vê o desempenho das publicações dos criadores.", icon: InstagramIcon, color: "#E1306C" },
-  { name: "TikTok", body: "Métricas dos vídeos e Spark Ads.", icon: TiktokIcon, color: "#111111" },
+const COMING_SOON: ({ name: string; body: string } & ({ icon: Icon; color: string } | { app: AppId }))[] = [
+  { name: "E-mail", body: "Mensagens, entregas por rever e resumo semanal.", icon: Mail01Icon, color: "#0076E8" },
+  { name: "WhatsApp Business", body: "Responde a criadores e recebe avisos no WhatsApp.", app: "whatsapp-business" },
+  { name: "Instagram", body: "Vê o desempenho das publicações dos criadores.", app: "instagram" },
+  { name: "TikTok", body: "Métricas dos vídeos e Spark Ads.", app: "tiktok" },
   { name: "Google Drive", body: "Briefings e contratos sempre à mão.", icon: GoogleDriveIcon, color: "#1FA463" },
   { name: "Google Calendar", body: "Marca reuniões com criadores sem sair da Nuvi.", icon: Calendar03Icon, color: "#4285F4" },
   { name: "Slack", body: "Avisos da equipa num canal à tua escolha.", icon: SlackIcon, color: "#611F69" },
 ];
 
-function ConnectorsSection({ onSaved }: { onSaved: (msg: string) => void }) {
-  const settings = useWorkspaceSettings();
+function ConnectorsSection() {
   const [query, setQuery] = useState("");
-  const [emailOpen, setEmailOpen] = useState(false);
-  const email = settings.emailConnector;
 
   const q = query.trim().toLowerCase();
   const match = (s: string) => !q || s.toLowerCase().includes(q);
-  const showEmail = match("e-mail email correio");
   const soon = COMING_SOON.filter((c) => match(`${c.name} ${c.body}`));
 
   return (
     <>
-      <SectionHeader title="Conectores" subtitle="Liga as ferramentas que já usas à Nuvi." />
+      <SectionHeader title="Conectores" subtitle="As ferramentas que vais poder ligar à Nuvi." />
 
       <label className="lg-control sq mb-6 flex h-11 items-center gap-2.5 rounded-full px-4">
         <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={2} className="shrink-0 text-(--nv-text-3)" />
@@ -1386,75 +1250,22 @@ function ConnectorsSection({ onSaved }: { onSaved: (msg: string) => void }) {
         />
       </label>
 
-      {showEmail && (
-        <>
-          <GroupLabel>Disponível</GroupLabel>
-          <div className="lg-surface sq mb-7 rounded-[22px] p-5">
-            <div className="flex flex-wrap items-start gap-4">
-              <SquircleTile size={48} colors={["#6BB8F2", "#0076E8"]}>
-                <HugeiconsIcon icon={Mail01Icon} size={22} strokeWidth={1.9} className="text-white" />
-              </SquircleTile>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-[15.5px] font-bold text-(--nv-text)">E-mail</h3>
-                  <StatusPill tone={email ? "success" : "neutral"}>{email ? "Ligado" : "Por ligar"}</StatusPill>
-                </div>
-                <p className="mt-1 text-[13px] leading-snug text-(--nv-text-2)">
-                  Recebe no teu e-mail as mensagens de criadores, entregas por rever e o resumo semanal.
-                </p>
-                {email && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-(--nv-fill) px-3 py-1 text-[12.5px] font-medium text-(--nv-text)">
-                    <HugeiconsIcon icon={Mail01Icon} size={13} strokeWidth={2} className="text-(--nv-text-3)" />
-                    {email.address}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                {email ? (
-                  <>
-                    <button type="button" onClick={() => setEmailOpen(true)} className={ghostBtn}>
-                      Alterar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateSettings({ emailConnector: null });
-                        onSaved("E-mail desligado");
-                      }}
-                      className={`${ghostBtn} !text-[#FF3B30]`}
-                    >
-                      Desligar
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" onClick={() => setEmailOpen(true)} className="nuvi-btn-sm sq !h-10 !px-5 !text-[13.5px]">
-                    Ligar
-                  </button>
-                )}
-              </div>
-            </div>
-            {email && (
-              <a href="#notificacoes" className="mt-4 flex items-center gap-1 border-t border-(--nv-line) pt-3.5 text-[12.5px] font-semibold text-[#0076E8] hover:underline dark:text-[#60B5FF]">
-                Escolher que avisos chegam por e-mail
-                <HugeiconsIcon icon={ArrowUpRight01Icon} size={13} strokeWidth={2.1} />
-              </a>
-            )}
-          </div>
-        </>
-      )}
-
       {soon.length > 0 && (
         <>
           <GroupLabel>Em breve</GroupLabel>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {soon.map((c) => (
               <li key={c.name} className="sq flex items-start gap-3.5 rounded-[20px] border border-(--nv-line) bg-(--nv-fill-2) p-4">
-                <span
-                  className="sq flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-(--nv-solid) shadow-[0_0_0_0.5px_var(--nv-line)]"
-                  style={{ color: c.color }}
-                >
-                  <HugeiconsIcon icon={c.icon} size={21} strokeWidth={1.8} />
-                </span>
+                {"app" in c ? (
+                  <AppIcon id={c.app} size={44} />
+                ) : (
+                  <span
+                    className="sq flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-(--nv-solid) shadow-[0_0_0_0.5px_var(--nv-line)]"
+                    style={{ color: c.color }}
+                  >
+                    <HugeiconsIcon icon={c.icon} size={21} strokeWidth={1.8} />
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-[14px] font-semibold text-(--nv-text)">{c.name}</p>
@@ -1481,34 +1292,9 @@ function ConnectorsSection({ onSaved }: { onSaved: (msg: string) => void }) {
         </>
       )}
 
-      {!showEmail && soon.length === 0 && (
+      {soon.length === 0 && (
         <p className="py-10 text-center text-[13.5px] text-(--nv-text-3)">Sem conectores para “{query.trim()}”.</p>
       )}
-
-      <FormModal
-        open={emailOpen}
-        title={email ? "Alterar e-mail" : "Ligar e-mail"}
-        subtitle="Para onde enviamos os avisos e resumos da Nuvi."
-        submitLabel={email ? "Guardar" : "Ligar e-mail"}
-        onClose={() => setEmailOpen(false)}
-        fields={[
-          {
-            name: "address",
-            label: "Endereço de e-mail",
-            placeholder: "equipa@empresa.ao",
-            type: "email",
-            required: true,
-            defaultValue: email?.address ?? settings.email,
-          },
-        ]}
-        onSubmit={(v) => {
-          const address = v.address.trim().toLowerCase();
-          if (!/^\S+@\S+\.\S+$/.test(address)) return "Indica um e-mail válido.";
-          updateSettings({ emailConnector: { address, connectedAt: new Date().toISOString() } });
-          onSaved(email ? "E-mail atualizado" : "E-mail ligado");
-          return true;
-        }}
-      />
     </>
   );
 }
@@ -1562,12 +1348,15 @@ function Group({
 
 function Row({
   icon,
+  media,
   title,
   body,
   control,
   muted,
 }: {
-  icon: Icon;
+  icon?: Icon;
+  /** Logótipo, em vez de `icon`. */
+  media?: React.ReactNode;
   title: string;
   body: string;
   control: React.ReactNode;
@@ -1575,7 +1364,7 @@ function Row({
 }) {
   return (
     <div className="flex items-center gap-3.5 px-4 py-3.5 sm:px-5">
-      <IconTile icon={icon} muted={muted} />
+      {media ?? (icon && <IconTile icon={icon} muted={muted} />)}
       <div className="min-w-0 flex-1">
         <p className={`text-[14px] font-semibold transition-colors ${muted ? "text-(--nv-text-2)" : "text-(--nv-text)"}`}>{title}</p>
         <p className="mt-0.5 text-[12.5px] leading-snug text-(--nv-text-3)">{body}</p>
@@ -1608,16 +1397,6 @@ function IconAction({ label, icon, onClick }: { label: string; icon: Icon; onCli
     >
       <HugeiconsIcon icon={icon} size={15} strokeWidth={2} />
     </button>
-  );
-}
-
-function Empty({ icon, title, body }: { icon: Icon; title: string; body: string }) {
-  return (
-    <div className="flex flex-col items-center px-6 py-8 text-center">
-      <IconTile icon={icon} muted />
-      <p className="mt-2.5 text-[13.5px] font-semibold text-(--nv-text)">{title}</p>
-      <p className="mt-0.5 text-[12.5px] text-(--nv-text-3)">{body}</p>
-    </div>
   );
 }
 

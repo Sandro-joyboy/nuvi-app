@@ -5,22 +5,34 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
   ArrowRight01Icon,
+  AttachmentIcon,
   BubbleChatIcon,
   ChartColumnIcon,
   DiscoverCircleIcon,
   DollarCircleIcon,
+  FileAddIcon,
+  Film01Icon,
   Globe02Icon,
+  Home03Icon,
   Logout01Icon,
   Megaphone01Icon,
   PencilEdit02Icon,
   Search01Icon,
+  Settings01Icon,
+  UserMultipleIcon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import { useDialog } from "./useDialog";
 
 export type CommandId =
+  | "nav:inicio"
+  | "nav:definicoes"
   | "nav:descobrir"
+  | "nav:criadores"
   | "nav:campanhas"
+  | "nav:candidatos"
+  | "nav:pedidos"
+  | "nav:entregas"
   | "nav:mensagens"
   | "nav:anuncios"
   | "nav:analises"
@@ -41,15 +53,21 @@ interface Command {
 }
 
 const COMMANDS: Command[] = [
+  { id: "nav:inicio", label: "Início", icon: Home03Icon, group: "Sugestões", keywords: "painel home" },
   { id: "nav:descobrir", label: "Descobrir", icon: DiscoverCircleIcon, group: "Sugestões", keywords: "criadores explorar" },
+  { id: "nav:criadores", label: "Criadores", icon: UserMultipleIcon, group: "Sugestões", keywords: "equipa convidados creators" },
   { id: "nav:mensagens", label: "Mensagens", icon: BubbleChatIcon, group: "Sugestões", keywords: "chat conversas" },
   { id: "nav:campanhas", label: "Campanhas", icon: Globe02Icon, group: "Sugestões" },
+  { id: "nav:candidatos", label: "Candidatos", icon: AttachmentIcon, group: "Sugestões", keywords: "candidaturas applicants" },
+  { id: "nav:pedidos", label: "Pedidos", icon: FileAddIcon, group: "Sugestões", keywords: "contas amostras requests" },
+  { id: "nav:entregas", label: "Entregas", icon: Film01Icon, group: "Sugestões", keywords: "videos aprovar submissions" },
   { id: "create-campaign", label: "Criar campanha", path: ["Campanhas", "Criar campanha"], icon: Add01Icon, group: "Sugestões", keywords: "nova" },
   { id: "nav:pagamentos", label: "Pagamentos", icon: DollarCircleIcon, group: "Sugestões", keywords: "payouts dinheiro" },
   { id: "logout", label: "Terminar sessão", path: ["Conta", "Terminar sessão"], icon: Logout01Icon, group: "Sugestões", keywords: "sair logout" },
   { id: "new-message", label: "Nova mensagem", path: ["Mensagens", "Nova mensagem"], icon: PencilEdit02Icon, group: "Ações", keywords: "escrever" },
   { id: "add-funds", label: "Carregar carteira", path: ["Carteira", "Carregar"], icon: Wallet01Icon, group: "Ações", keywords: "saldo kwanzas multicaixa" },
   { id: "nav:anuncios", label: "Anúncios", icon: Megaphone01Icon, group: "Ações", keywords: "ads meta tiktok" },
+  { id: "nav:definicoes", label: "Definições", icon: Settings01Icon, group: "Ações", keywords: "conta empresa equipa perfil" },
   { id: "nav:analises", label: "Análises", icon: ChartColumnIcon, group: "Ações", keywords: "métricas analytics" },
 ];
 

@@ -2,6 +2,7 @@
 
 // Rascunho e campanha criada no onboarding (localStorage até existir API).
 import { useSyncExternalStore } from "react";
+import { accountKey } from "@/app/components/account-storage";
 
 export type Goal = "anuncios" | "organico" | "influenciadores";
 export type Experience = "primeira" | "algumas" | "regular";
@@ -76,14 +77,6 @@ export function formatCompactNumber(n: number): string {
   return n.toLocaleString("pt-PT");
 }
 
-export function formatKwanzas(amount: number): string {
-  if (amount >= 1_000_000) {
-    const m = amount / 1_000_000;
-    return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1).replace(".", ",")}M Kz`;
-  }
-  return `${amount.toLocaleString("pt-PT")} Kz`;
-}
-
 export interface CampaignDraft {
   step: number;
   goal: Goal | null;
@@ -99,18 +92,12 @@ export interface CampaignDraft {
   plannedPosts: number | null;
 }
 
-export type CampaignPlatform = "tiktok" | "instagram";
-
 export interface Campaign extends Omit<CampaignDraft, "step"> {
   createdAt: string;
   /** Mostrar a confirmação no painel uma vez. */
   justCreated: boolean;
   /** Criadores convidados no ecrã pós-onboarding. */
   invitedCreators?: string[];
-  /** Personalização feita no ecrã de lançamento da campanha. */
-  campaignTitle?: string;
-  campaignBrief?: string;
-  platforms?: CampaignPlatform[];
 }
 
 const DRAFT_KEY = "nuvi-campaign-draft";
@@ -141,13 +128,13 @@ function safeParse<T>(raw: string | null): T | null {
 }
 
 export function loadDraft(): CampaignDraft {
-  const d = safeParse<Partial<CampaignDraft>>(localStorage.getItem(DRAFT_KEY));
+  const d = safeParse<Partial<CampaignDraft>>(localStorage.getItem(accountKey(DRAFT_KEY)));
   return { ...EMPTY_DRAFT, ...(d ?? {}) };
 }
 
 export function saveDraft(d: CampaignDraft) {
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    localStorage.setItem(accountKey(DRAFT_KEY), JSON.stringify(d));
   } catch {
     /* armazenamento indisponível: o rascunho vale só nesta sessão */
   }
@@ -158,24 +145,19 @@ export function createCampaign(d: CampaignDraft) {
   void _step;
   const c: Campaign = { ...rest, createdAt: new Date().toISOString(), justCreated: true };
   try {
-    localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(c));
-    localStorage.removeItem(DRAFT_KEY);
+    localStorage.setItem(accountKey(CAMPAIGN_KEY), JSON.stringify(c));
+    localStorage.removeItem(accountKey(DRAFT_KEY));
   } catch {
     /* ignora */
   }
   window.dispatchEvent(new Event(EVENT));
 }
 
-export function saveCampaignLaunch(data: {
-  invitedCreators: string[];
-  campaignTitle: string;
-  campaignBrief: string;
-  platforms: CampaignPlatform[];
-}) {
-  const c = safeParse<Campaign>(localStorage.getItem(CAMPAIGN_KEY));
+export function saveInvitedCreators(invitedCreators: string[]) {
+  const c = safeParse<Campaign>(localStorage.getItem(accountKey(CAMPAIGN_KEY)));
   if (!c) return;
   try {
-    localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({ ...c, ...data }));
+    localStorage.setItem(accountKey(CAMPAIGN_KEY), JSON.stringify({ ...c, invitedCreators }));
   } catch {
     /* ignora */
   }
@@ -183,9 +165,9 @@ export function saveCampaignLaunch(data: {
 }
 
 export function markCampaignSeen() {
-  const c = safeParse<Campaign>(localStorage.getItem(CAMPAIGN_KEY));
+  const c = safeParse<Campaign>(localStorage.getItem(accountKey(CAMPAIGN_KEY)));
   if (!c) return;
-  localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({ ...c, justCreated: false }));
+  localStorage.setItem(accountKey(CAMPAIGN_KEY), JSON.stringify({ ...c, justCreated: false }));
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -193,7 +175,7 @@ export function markCampaignSeen() {
 let cacheRaw: string | null = null;
 let cache: Campaign | null = null;
 function readCampaign(): Campaign | null {
-  const raw = localStorage.getItem(CAMPAIGN_KEY);
+  const raw = localStorage.getItem(accountKey(CAMPAIGN_KEY));
   if (raw !== cacheRaw) {
     cacheRaw = raw;
     cache = safeParse<Campaign>(raw);

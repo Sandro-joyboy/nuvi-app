@@ -12,8 +12,10 @@ import {
   Settings01Icon,
   Sun03Icon,
 } from "@hugeicons/core-free-icons";
+import { useTrial } from "./trial";
 import { useDialog } from "./useDialog";
 import { setThemePref, useProfile, useThemePref, type ThemePref } from "./prefs";
+import { clearPaymentMethods } from "./payment-methods";
 
 const THEMES: { key: ThemePref; label: string; icon: typeof Sun03Icon }[] = [
   { key: "light", label: "Claro", icon: Sun03Icon },
@@ -23,6 +25,8 @@ const THEMES: { key: ThemePref; label: string; icon: typeof Sun03Icon }[] = [
 
 interface AccountMenuProps {
   open: boolean;
+  /** Menu lateral aberto: a conta abre por cima do botão; fechado: ao lado. */
+  sidebarOpen: boolean;
   onClose: () => void;
   onEditProfile: () => void;
   avatar: React.ReactNode;
@@ -37,10 +41,11 @@ const itemBase =
   "flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-(--nv-fill)";
 const itemCls = `${itemBase} text-(--nv-text)`;
 
-function MenuBody({ onClose, onEditProfile, avatar }: AccountMenuProps) {
+function MenuBody({ sidebarOpen, onClose, onEditProfile, avatar }: AccountMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const theme = useThemePref();
   const profile = useProfile();
+  const trial = useTrial();
   useDialog(true, onClose, ref);
 
   return (
@@ -51,7 +56,7 @@ function MenuBody({ onClose, onEditProfile, avatar }: AccountMenuProps) {
         ref={ref}
         role="dialog"
         aria-label="Conta"
-        className="nuvi-pop sq fixed bottom-3 left-[92px] z-[56] w-[272px] rounded-[22px] bg-(--nv-glass-strong) p-1.5 shadow-[inset_0_1px_0_var(--nv-glass-edge),0_0_0_0.5px_var(--nv-line),0_20px_50px_-16px_var(--nv-shadow)] backdrop-blur-2xl"
+        className={`nuvi-pop sq fixed ${sidebarOpen ? "bottom-[72px] left-3" : "bottom-3 left-[92px]"} z-[56] w-[272px] rounded-[22px] bg-(--nv-glass-strong) p-1.5 shadow-[inset_0_1px_0_var(--nv-glass-edge),0_0_0_0.5px_var(--nv-line),0_20px_50px_-16px_var(--nv-shadow)] backdrop-blur-2xl`}
       >
         <button type="button" onClick={onEditProfile} className="flex w-full cursor-pointer items-center gap-3 rounded-[16px] p-2.5 text-left hover:bg-(--nv-fill)">
           {avatar}
@@ -59,7 +64,7 @@ function MenuBody({ onClose, onEditProfile, avatar }: AccountMenuProps) {
             <span className="block truncate text-[16px] font-bold tracking-[-0.02em] text-(--nv-text)">
               {profile.name || "A tua marca"}
             </span>
-            <span className="block text-[11px] font-semibold tracking-[0.08em] text-(--nv-text-3) uppercase">Gratuito</span>
+            <span className="block text-[11px] font-semibold tracking-[0.08em] text-(--nv-text-3) uppercase">{trial.planLabel}</span>
           </span>
         </button>
 
@@ -104,7 +109,7 @@ function MenuBody({ onClose, onEditProfile, avatar }: AccountMenuProps) {
 
         <div className="my-1.5 h-px bg-(--nv-line)" />
 
-        <form method="post" action="/api/auth/logout">
+        <form method="post" action="/api/auth/logout" onSubmit={clearPaymentMethods}>
           <button type="submit" className={`${itemBase} w-full cursor-pointer text-[#FF3B30]`}>
             <HugeiconsIcon icon={Logout01Icon} size={18} strokeWidth={1.8} />
             Terminar sessão

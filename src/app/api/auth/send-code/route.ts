@@ -1,59 +1,58 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { sendVerificationCodeEmail } from "@/lib/email";
-import {
-  createOtpToken,
-  generateSixDigitCode,
-  OTP_COOKIE_NAME,
-  OTP_TTL_MS,
-} from "@/lib/otp";
+import { isEmail } from "@/lib/email-address";
+import { takeLimit } from "@/lib/memory";
+import { createChallenge, dropChallenge, OTP_COOKIE_NAME, OTP_TTL_MS } from "@/lib/otp";
+import { clientIp, readJson } from "@/lib/request";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
 export async function POST(request: NextRequest) {
-  try {
-    const body = (await request.json()) as { email?: string };
-    const email = body.email?.trim().toLowerCase();
+  const body = await readJson(request);
+  if (body instanceof NextResponse) return body;
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json(
-        { error: "Escreve um e-mail válido." },
-        { status: 400 }
-      );
-    }
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!isEmail(email)) {
+    return NextResponse.json({ error: "Escreve um e-mail válido." }, { status: 400 });
+  }
 
-    const code = generateSixDigitCode();
-    const token = createOtpToken(email, code);
-
-    const result = await sendVerificationCodeEmail({ email, code });
-
-    if (!result.success) {
-      return NextResponse.json(
-        {
-          error:
-            result.error || "Não foi possível enviar o código de verificação.",
-        },
-        { status: 500 }
-      );
-    }
-
-    const cookieStore = await cookies();
-    cookieStore.set(OTP_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: Math.floor(OTP_TTL_MS / 1000),
-    });
-
-    return NextResponse.json({
-      ok: true,
-      message: "Código enviado com sucesso.",
-      ...(result.previewUrl ? { previewUrl: result.previewUrl } : {}),
-    });
-  } catch (error) {
-    console.error("Erro ao processar envio de código:", error);
+  // 5 tentativas por código × 20 códigos por dia = no máximo 100 palpites por dia em 900 000.
+  const wait = takeLimit([
+    { key: `send:email:${email}`, max: 5, windowMs: 15 * MINUTE },
+    { key: `send:email-dia:${email}`, max: 20, windowMs: DAY },
+    { key: `send:ip:${clientIp(request)}`, max: 20, windowMs: 15 * MINUTE },
+    { key: "send:total", max: 300, windowMs: 60 * MINUTE }, // protege a conta de e-mail da Nuvi
+  ]);
+  if (wait > 0) {
+    const minutes = Math.ceil(wait / 60);
     return NextResponse.json(
-      { error: "Não foi possível enviar o código de verificação." },
-      { status: 500 }
+      { error: `Pediste demasiados códigos. Tenta de novo daqui a ${minutes >= 60 ? "algumas horas" : `${minutes} min`}.` },
+      { status: 429, headers: { "Retry-After": String(wait) } }
     );
+  }
+
+  try {
+    const { id, code } = createChallenge(email);
+    const result = await sendVerificationCodeEmail({ email, code });
+    if (!result.success) {
+      dropChallenge(id);
+      return NextResponse.json({ error: result.error ?? "Não foi possível enviar o código." }, { status: 502 });
+    }
+
+    // Um código pedido antes neste browser deixa de servir.
+    dropChallenge(request.cookies.get(OTP_COOKIE_NAME)?.value);
+    const res = NextResponse.json({ ok: true, ...(result.previewUrl ? { previewUrl: result.previewUrl } : {}) });
+    res.cookies.set(OTP_COOKIE_NAME, id, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api/auth",
+      maxAge: OTP_TTL_MS / 1000,
+    });
+    return res;
+  } catch (error) {
+    console.error("[Nuvi] Envio do código falhou:", error);
+    return NextResponse.json({ error: "Não foi possível enviar o código." }, { status: 500 });
   }
 }

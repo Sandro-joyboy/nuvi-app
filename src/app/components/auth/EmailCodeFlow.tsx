@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Mail01Icon, PencilEdit02Icon, SentIcon } from "@hugeicons/core-free-icons";
+import { isEmail } from "@/lib/email-address";
+import type { Role } from "@/lib/routes";
 import { Field, Notice, PageTitle, PrimaryButton, secondaryBtn, textLink } from "./ui";
 
 const RESEND_SECONDS = 30;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Abre a caixa de correio certa a partir do domínio (só os mais comuns). */
 function inboxFor(email: string): { label: string; href: string } | null {
@@ -31,9 +32,9 @@ interface EmailCodeFlowProps {
   below?: React.ReactNode;
   /** Antes do formulário (ex.: "Continuar com Google"). */
   above?: React.ReactNode;
-  onVerified: (email: string) => void;
+  onVerified: () => void;
   /** Enviado com a verificação (ex.: cadastro de marca → e-mail de boas-vindas). */
-  verifyExtra?: { intent: "signup" | "login"; role?: "marca" | "criador" };
+  verifyExtra: { intent: "signup" | "login"; role: Role };
   /** Muda o botão voltar do ecrã conforme o passo. */
   onStepChange?: (step: "email" | "code") => void;
 }
@@ -90,7 +91,7 @@ export default function EmailCodeFlow({
   const onEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const value = email.trim();
-    if (!EMAIL_RE.test(value)) {
+    if (!isEmail(value)) {
       setEmailError(`Escreve um e-mail válido, ex.: ${emailPlaceholder}`);
       return;
     }
@@ -107,7 +108,7 @@ export default function EmailCodeFlow({
         resendError={sendError}
         previewUrl={previewUrl}
         onChangeEmail={() => goTo("email")}
-        onVerified={() => onVerified(email)}
+        onVerified={onVerified}
         verifyExtra={verifyExtra}
       />
     );
@@ -167,7 +168,7 @@ function CodeStep({
   previewUrl: string | null;
   onChangeEmail: () => void;
   onVerified: () => void;
-  verifyExtra?: EmailCodeFlowProps["verifyExtra"];
+  verifyExtra: EmailCodeFlowProps["verifyExtra"];
 }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -321,13 +322,17 @@ function OtpInput({
         ref={ref}
         id="otp"
         value={value}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        // Sem maxLength: o browser cortava "1 2 3 4 5 6" colado para "1 2 3 " (3 dígitos)
+        // antes de tirarmos os espaços. O limite de 6 é aplicado aqui.
+        onChange={(e) => {
+          const next = e.target.value.replace(/\D/g, "").slice(0, 6);
+          if (next !== value) onChange(next);
+        }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         inputMode="numeric"
         autoComplete="one-time-code"
         pattern="\d{6}"
-        maxLength={6}
         disabled={disabled}
         aria-invalid={invalid || undefined}
         className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"

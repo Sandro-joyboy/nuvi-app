@@ -4,6 +4,7 @@
 // useSyncExternalStore mantém o render do servidor estável (snapshot fixo)
 // e sincroniza entre separadores através do evento "storage".
 import { useSyncExternalStore } from "react";
+import { accountKey } from "@/app/components/account-storage";
 import { THEME_KEY } from "./theme-boot";
 
 export type ThemePref = "light" | "dark" | "system";
@@ -69,13 +70,25 @@ export function useThemePref(): ThemePref {
   return useSyncExternalStore(subscribe, readTheme, () => "system");
 }
 
+/* ---------------- Menu lateral (aberto ou fechado) ---------------- */
+
+const SIDEBAR_KEY = "nuvi-sidebar";
+
+export function setSidebarOpen(open: boolean) {
+  write(SIDEBAR_KEY, open ? "open" : "closed");
+}
+
+export function useSidebarOpen(): boolean {
+  return useSyncExternalStore(subscribe, () => read(SIDEBAR_KEY) !== "closed", () => true);
+}
+
 /* ---------------- Perfil ---------------- */
 
 let profileCacheRaw: string | null = null;
 let profileCache: Profile = EMPTY_PROFILE;
 
 function readProfile(): Profile {
-  const raw = read(PROFILE_KEY);
+  const raw = read(accountKey(PROFILE_KEY));
   if (raw === profileCacheRaw) return profileCache; // snapshot estável
   profileCacheRaw = raw;
   try {
@@ -91,7 +104,7 @@ function readProfile(): Profile {
 }
 
 export function saveProfile(profile: Profile) {
-  write(PROFILE_KEY, JSON.stringify(profile));
+  write(accountKey(PROFILE_KEY), JSON.stringify(profile));
 }
 
 export function useProfile(): Profile {

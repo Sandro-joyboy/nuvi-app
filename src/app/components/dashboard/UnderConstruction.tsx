@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import GlassIcon from "./GlassIcon";
 
 /** Secções do painel que ainda não existem: /painel/descobrir, /painel/campanhas, … */
 export default function UnderConstruction({ section }: { section: string }) {
@@ -8,14 +8,7 @@ export default function UnderConstruction({ section }: { section: string }) {
       aria-labelledby="em-construcao"
       className="lg-surface sq mx-auto flex min-h-[60vh] w-full max-w-[1360px] flex-1 flex-col items-center justify-center rounded-[28px] px-6 py-16 text-center"
     >
-      <Image
-        src="/icons/clock.svg"
-        alt=""
-        width={84}
-        height={72}
-        className="select-none"
-        draggable={false}
-      />
+      <GlassIcon name="clock" />
       <p className="mt-5 rounded-full bg-(--nv-accent-soft) px-3 py-1 text-[12px] font-semibold text-[#0076E8]">
         {section}
       </p>

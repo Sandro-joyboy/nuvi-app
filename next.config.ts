@@ -1,10 +1,48 @@
 import type { NextConfig } from "next";
 
+const dev = process.env.NODE_ENV !== "production";
+
+// 'unsafe-inline' nos scripts: as páginas são geradas no build e o Next põe lá scripts próprios.
+// Um nonce obrigaria a gerar todas as páginas a cada pedido. O resto impede carregar scripts
+// de outros sites, enviar dados para fora e abrir a Nuvi dentro de outra página.
+// Ao ligar um serviço externo (vídeos, pagamentos), acrescenta só o endereço dele.
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "font-src 'self'",
+  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  "object-src 'none'",
+  "frame-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
-  /* config options here */
   allowedDevOrigins: ["192.168.1.4", "192.168.1.5", "localhost", "127.0.0.1"],
   cacheComponents: true,
   partialPrefetching: true,
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: csp },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+          ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]),
+        ],
+      },
+      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+    ];
+  },
 };
 
 export default nextConfig;

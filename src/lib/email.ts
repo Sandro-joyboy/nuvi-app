@@ -60,7 +60,7 @@ function layoutHtml(title: string, inner: string): string {
 }
 
 function wrapVerificationEmailHtml(code: string): string {
-  const spacedCode = code.split("").join(" ");
+  // Espaço entre dígitos só com letter-spacing: com espaços reais, o código copiado vinha "1 2 3 4 5 6".
   return layoutHtml(
     "Confirma o teu e-mail",
     `
@@ -71,8 +71,8 @@ function wrapVerificationEmailHtml(code: string): string {
         Usa este código para continuar na Nuvi
       </p>
       <div style="background-color: #F4F5F7; border-radius: 14px; padding: 26px 20px; text-align: center; margin: 0 0 28px 0;">
-        <span style="font-size: 36px; font-weight: 800; letter-spacing: 6px; color: #0A0A0A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace, sans-serif;">
-          ${spacedCode}
+        <span style="font-size: 36px; font-weight: 800; letter-spacing: 14px; color: #0A0A0A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace, sans-serif;">
+          ${code}
         </span>
       </div>
       <p style="margin: 0 0 12px 0; font-size: 13px; color: #6B7280;">
@@ -95,17 +95,20 @@ async function deliver(
   devNote = ""
 ): Promise<SendResult> {
   const { host, port, user, pass, from } = getEmailConfig();
-  const message = { from, ...mail, attachments: [getLogoAttachment()] };
+  // O endereço vai já separado: o nodemailer não volta a interpretar o texto.
+  const message = { from, ...mail, to: { name: "", address: mail.to }, attachments: [getLogoAttachment()] };
 
   if (user && pass) {
     try {
-      const transporter = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
+      // Fora do próprio computador exige sempre uma ligação cifrada (a palavra-passe vai por aqui).
+      const requireTLS = host !== "localhost" && host !== "127.0.0.1";
+      const transporter = nodemailer.createTransport({ host, port, secure: port === 465, requireTLS, auth: { user, pass } });
       const info = await transporter.sendMail(message);
-      console.log(`[Nodemailer] ${label} enviado para:`, mail.to, info.messageId);
+      console.log(`[Nodemailer] ${label} enviado:`, info.messageId);
       return { success: true };
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : "Erro desconhecido ao enviar email";
-      console.error(`[Nodemailer] Falha ao enviar ${label} para:`, mail.to, errorMessage);
+      console.error(`[Nodemailer] Falha ao enviar ${label}:`, errorMessage);
       // O detalhe do SMTP fica nos logs; o utilizador recebe uma mensagem genérica.
       return { success: false, error: "Não foi possível enviar o e-mail. Tenta de novo daqui a pouco." };
     }
@@ -153,25 +156,25 @@ export async function sendVerificationCodeEmail({ email, code }: { email: string
 const WELCOME = {
   marca: {
     title: "A tua marca está na Nuvi",
-    lead: "A conta está pronta. Agora é contigo: lança a primeira campanha e recebe conteúdo de criadores.",
+    lead: "Entraste como marca. Já podes preparar a tua primeira campanha.",
     steps: [
-      ["Cria a primeira campanha", "Objetivo, público e orçamento em poucos minutos."],
-      ["Recebe criadores", "Os criadores certos candidatam-se à tua campanha."],
-      ["Aprova e paga em Kwanzas", "Só pagas o conteúdo que aprovares."],
+      ["Prepara a primeira campanha", "Por agora, fica guardada só no browser onde a criares."],
+      ["Em breve: criadores", "Vais poder publicar campanhas e receber candidaturas."],
+      ["Em breve: pagamentos", "Vais poder pagar em Kwanzas."],
     ],
     cta: "Abrir o painel",
     path: "/painel",
   },
   criador: {
     title: "Bem-vindo à Nuvi",
-    lead: "A tua conta de criador está pronta. Vamos avisar-te quando houver campanhas para ti.",
+    lead: "Entraste como criador. A tua área ainda está em construção.",
     steps: [
-      ["Completa o teu perfil", "Nicho, redes sociais e exemplos de conteúdo."],
-      ["Recebe convites", "As marcas encontram-te em Descobrir."],
-      ["Cria e recebe", "Pagamento em Kwanzas após aprovação."],
+      ["Em breve: perfil", "Nicho, redes sociais e exemplos de conteúdo."],
+      ["Em breve: campanhas", "Candidaturas e convites das marcas."],
+      ["Em breve: entregas e ganhos", "Envio de vídeos e valores a receber."],
     ],
     cta: "Abrir a Nuvi",
-    path: "/",
+    path: "/criador",
   },
 } as const;
 

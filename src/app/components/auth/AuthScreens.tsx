@@ -2,35 +2,58 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { safeNext, type Role } from "@/lib/routes";
 import EmailCodeFlow from "./EmailCodeFlow";
 import { GoogleButton, GoogleError, useQueryParam } from "./GoogleButton";
 import ThemeToggle from "./ThemeToggle";
-import Confetti from "@/app/components/celebration/Confetti";
-import { markWelcome } from "@/app/components/celebration/welcome";
-import { AuthShell, PageTitle, secondaryBtn, textLink } from "./ui";
-import { safeNextClient } from "./next";
+import { AuthShell, textLink } from "./ui";
+
+// Depois de entrar, a página recarrega: nada da conta anterior fica em memória.
+const open = (path: string) => window.location.assign(path);
 
 /* ---------------- Entrar ---------------- */
 
+const ROLES: { id: Role; label: string }[] = [
+  { id: "marca", label: "Marca" },
+  { id: "criador", label: "Criador" },
+];
+
 export function LoginScreen() {
-  const router = useRouter();
   const [codeStep, setCodeStep] = useState(false);
-  const next = safeNextClient(useQueryParam("next"));
+  const [picked, setPicked] = useState<Role | null>(null);
+  const next = useQueryParam("next");
+  // Quem vinha de uma página do criador já encontra "Criador" escolhido.
+  const role: Role = picked ?? (safeNext(next, "criador", "") ? "criador" : "marca");
+
   return (
     <AuthShell back={{ href: "/" }} logo={!codeStep} corner={<ThemeToggle />}>
       <EmailCodeFlow
         title="Entrar na Nuvi"
         subtitle="Entra com o Google ou recebe um código no teu e-mail. Sem senhas."
         submitLabel="Continuar"
-        verifyExtra={{ intent: "login" }}
-        onVerified={() => router.replace(next)}
+        verifyExtra={{ intent: "login", role }}
+        onVerified={() => open(safeNext(next, role))}
         above={
           <div className="flex flex-col gap-4">
+            <div role="group" aria-label="Entrar como" className="flex rounded-full bg-(--nv-fill) p-1">
+              {ROLES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={role === r.id}
+                  onClick={() => setPicked(r.id)}
+                  className={`h-10 flex-1 cursor-pointer rounded-full text-[14px] font-semibold transition-colors ${
+                    role === r.id
+                      ? "bg-(--nv-solid) text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_2px_6px_-2px_var(--nv-shadow)]"
+                      : "text-(--nv-text-2) hover:text-(--nv-text)"
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
             <GoogleError />
-            <GoogleButton intent="login" />
+            <GoogleButton intent="login" role={role} />
           </div>
         }
         onStepChange={(s) => setCodeStep(s === "code")}
@@ -68,13 +91,9 @@ const COPY = {
   },
 } as const;
 
-export function SignupScreen({ role }: { role: "marca" | "criador" }) {
-  const router = useRouter();
-  const [done, setDone] = useState<string | null>(null);
+export function SignupScreen({ role }: { role: Role }) {
   const [codeStep, setCodeStep] = useState(false);
   const c = COPY[role];
-
-  if (done) return <CreatorWelcome email={done} />;
 
   return (
     <AuthShell back={{ href: "/" }} logo={!codeStep} corner={<ThemeToggle />}>
@@ -87,20 +106,12 @@ export function SignupScreen({ role }: { role: "marca" | "criador" }) {
         submitLabel="Criar conta"
         verifyExtra={{ intent: "signup", role }}
         above={
-          role === "marca" ? (
-            <div className="flex flex-col gap-4">
-              <GoogleError />
-              <GoogleButton intent="signup" />
-            </div>
-          ) : undefined
+          <div className="flex flex-col gap-4">
+            <GoogleError />
+            <GoogleButton intent="signup" role={role} />
+          </div>
         }
-        onVerified={(email) => {
-          if (role === "marca") {
-            // Celebração no painel, quando a marca lá chegar pela primeira vez.
-            markWelcome({ role, email });
-            router.push("/onboarding");
-          } else setDone(email);
-        }}
+        onVerified={() => open(role === "marca" ? "/onboarding" : "/criador?conta=criada")}
         onStepChange={(s) => setCodeStep(s === "code")}
         below={
           <div className="flex flex-col items-center gap-1.5 text-[13.5px] text-(--nv-text-3)">
@@ -119,51 +130,6 @@ export function SignupScreen({ role }: { role: "marca" | "criador" }) {
           </div>
         }
       />
-    </AuthShell>
-  );
-}
-
-/* ---------------- Criador: conta criada ---------------- */
-
-function CreatorWelcome({ email }: { email: string }) {
-  return (
-    <AuthShell logo={false} corner={<ThemeToggle />}>
-      <Confetti />
-      <div className="nuvi-welcome text-center">
-        <span className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-(--nv-success-soft) text-[#34C759]">
-          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={32} strokeWidth={1.8} />
-        </span>
-        <PageTitle
-          title="Conta criada"
-          subtitle={
-            <>
-              Bem-vindo à Nuvi. Avisamos-te em{" "}
-              <strong className="font-semibold break-all text-(--nv-text)">{email}</strong> quando houver
-              campanhas para ti. Enviámos-te um e-mail de boas-vindas.
-            </>
-          }
-        />
-        <ol className="lg-surface sq mt-8 flex flex-col gap-4 rounded-[24px] p-5 text-left">
-          {[
-            ["Completa o teu perfil", "Nicho, redes sociais e exemplos de conteúdo."],
-            ["Recebe convites", "As marcas encontram-te em Descobrir."],
-            ["Cria e recebe", "Pagamento em Kwanzas após aprovação."],
-          ].map(([t, d], i) => (
-            <li key={t} className="flex items-start gap-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[13px] font-bold text-[#4EA7EB]">
-                {i + 1}
-              </span>
-              <span>
-                <span className="block text-[14.5px] font-semibold">{t}</span>
-                <span className="block text-[13.5px] text-(--nv-text-3)">{d}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        <Link href="/" className={`${secondaryBtn} mt-6`}>
-          Voltar ao início
-        </Link>
-      </div>
     </AuthShell>
   );
 }

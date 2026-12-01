@@ -72,6 +72,9 @@ function DialogBody({ onClose, onSent }: Omit<NewMessageDialogProps, "open">) {
           }}
           className="mt-5 flex flex-col gap-4"
         >
+          <p className="rounded-[14px] bg-(--nv-accent-soft) px-3.5 py-2.5 text-[13px] text-(--nv-text-2)">
+            O envio ainda não está ativo. A mensagem fica só neste browser.
+          </p>
           <div>
             <label htmlFor="new-msg-to" className="mb-1.5 block text-[12.5px] font-semibold text-(--nv-text-2)">
               Para
@@ -132,7 +135,7 @@ function DialogBody({ onClose, onSent }: Omit<NewMessageDialogProps, "open">) {
                 className="nuvi-btn-sm sq !h-11 !px-6"
               >
                 <HugeiconsIcon icon={SentIcon} size={16} strokeWidth={2.1} />
-                Enviar
+                Guardar mensagem
               </button>
             </div>
           </div>

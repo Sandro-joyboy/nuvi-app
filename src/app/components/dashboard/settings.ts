@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { accountKey } from "@/app/components/account-storage";
 
 export type CompanyStage = "" | "inicio" | "crescimento" | "estabelecida" | "agencia";
 export type NotifyChannel = "email" | "app" | "whatsapp";
@@ -124,7 +125,7 @@ let cacheVal: WorkspaceSettings = DEFAULT_SETTINGS;
 
 function readSettings(): WorkspaceSettings {
   try {
-    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    const raw = window.localStorage.getItem(accountKey(SETTINGS_KEY));
     if (raw === cacheRaw) return cacheVal;
     cacheRaw = raw;
     if (!raw) {
@@ -156,7 +157,7 @@ function readSettings(): WorkspaceSettings {
 
 export function saveSettings(next: WorkspaceSettings) {
   try {
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    window.localStorage.setItem(accountKey(SETTINGS_KEY), JSON.stringify(next));
   } catch {
     /* armazenamento indisponível */
   }
@@ -169,4 +170,14 @@ export function updateSettings(patch: Partial<WorkspaceSettings>) {
 
 export function useWorkspaceSettings(): WorkspaceSettings {
   return useSyncExternalStore(subscribe, readSettings, () => DEFAULT_SETTINGS);
+}
+
+/** Apaga as definições guardadas desta conta. */
+export function clearSettings() {
+  try {
+    window.localStorage.removeItem(accountKey(SETTINGS_KEY));
+  } catch {
+    /* armazenamento indisponível */
+  }
+  window.dispatchEvent(new Event(EVENT));
 }

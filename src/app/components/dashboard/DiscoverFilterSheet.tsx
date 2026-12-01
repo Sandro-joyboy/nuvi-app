@@ -6,12 +6,10 @@ import {
   Bookmark01Icon,
   Cancel01Icon,
   CrownIcon,
-  InstagramIcon,
   StarIcon,
   Tick02Icon,
-  TiktokIcon,
-  YoutubeIcon,
 } from "@hugeicons/core-free-icons";
+import AppIcon from "@/app/components/AppIcon";
 import { useDialog } from "./useDialog";
 
 export type PlatformFilter = "todos" | "tiktok" | "instagram" | "youtube";
@@ -210,9 +208,9 @@ function SheetContent({
               {(
                 [
                   { id: "todos", label: "Todas" },
-                  { id: "tiktok", label: "TikTok", icon: TiktokIcon },
-                  { id: "instagram", label: "Instagram", icon: InstagramIcon },
-                  { id: "youtube", label: "YouTube", icon: YoutubeIcon },
+                  { id: "tiktok", label: "TikTok", app: true },
+                  { id: "instagram", label: "Instagram", app: true },
+                  { id: "youtube", label: "YouTube", app: true },
                 ] as const
               ).map((p) => {
                 const active = filters.platform === p.id;
@@ -229,7 +227,7 @@ function SheetContent({
                         : "bg-(--nv-solid) text-(--nv-text-2) shadow-[0_0_0_0.5px_var(--nv-line)] hover:text-(--nv-text)"
                     }`}
                   >
-                    {"icon" in p && <HugeiconsIcon icon={p.icon} size={15} strokeWidth={2} />}
+                    {"app" in p && <AppIcon id={p.id} size={20} />}
                     {p.label}
                   </button>
                 );

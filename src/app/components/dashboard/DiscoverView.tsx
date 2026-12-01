@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -10,25 +9,24 @@ import {
   CheckmarkBadge01Icon,
   CrownIcon,
   FilterHorizontalIcon,
-  InstagramIcon,
   Mail01Icon,
   Megaphone01Icon,
   Message01Icon,
   MoreHorizontalIcon,
-  Search01Icon,
   SparklesIcon,
   StarIcon,
   Tick02Icon,
-  TiktokIcon,
   UserGroupIcon,
-  YoutubeIcon,
 } from "@hugeicons/core-free-icons";
+import AppIcon from "@/app/components/AppIcon";
 import {
   ALL_CREATORS,
   type CreatorProfile,
   type DiscoverCategory,
 } from "@/app/components/onboarding/creators";
 import { useCampaign } from "@/app/components/onboarding/campaign";
+import GlassIcon from "./GlassIcon";
+import MentionSearch from "./MentionSearch";
 import { useDashboard } from "./dashboard-context";
 import DiscoverFilterSheet, {
   DEFAULT_FILTERS,
@@ -73,7 +71,6 @@ export default function DiscoverView() {
     return Array.from(new Set([...base, ...extraInvitedIds]));
   }, [campaign?.invitedCreators, extraInvitedIds]);
 
-  const invitesLeft = Math.max(0, DAILY_INVITE_LIMIT - extraInvitedIds.length);
   const activeFilterCount = countActiveFilters(filters);
 
   const filteredCreators = useMemo(() => {
@@ -96,7 +93,7 @@ export default function DiscoverView() {
       if (filters.onlyRated && !c.rating) return false;
       if (filters.onlySaved && !savedIds.includes(c.id)) return false;
       if (q) {
-        const hay = `${c.name} ${c.handle} ${c.location} ${c.niches.map((n) => n.label).join(" ")}`.toLowerCase();
+        const hay = `${c.name} @${c.handle.replace(/^@+/, "")} ${c.location} ${c.niches.map((n) => n.label).join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -225,42 +222,20 @@ export default function DiscoverView() {
 
         <div className="lg-surface sq inline-flex items-center gap-2 rounded-full py-1 pr-1.5 pl-3.5 text-[12.5px]">
           <HugeiconsIcon icon={Mail01Icon} size={14} strokeWidth={2} className="text-[#4EA7EB]" />
-          <span className="font-semibold text-(--nv-text) tabular-nums">
-            {invitesLeft} convites hoje
-          </span>
-          <button
-            type="button"
-            onClick={() => setLimitNotice(true)}
-            className="sq cursor-pointer rounded-full bg-(--nv-accent-soft) px-3 py-1 text-[11.5px] font-semibold text-[#0076E8] transition-opacity hover:opacity-85 dark:text-[#60B5FF]"
-          >
-            Mais
-          </button>
+          <span className="pr-2 font-semibold text-(--nv-text)">Convites em breve</span>
         </div>
       </div>
 
-      {/* Pesquisa + Filtros */}
-      <div className="flex items-center gap-2.5">
-        <label className="lg-control sq flex h-11 flex-1 items-center gap-2.5 rounded-full px-4">
-          <HugeiconsIcon icon={Search01Icon} size={17} strokeWidth={2} className="shrink-0 text-(--nv-text-3)" />
-          <span className="sr-only">Pesquisar criadores</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Pesquisar criadores por nome, nicho ou cidade"
-            className="h-full w-full bg-transparent text-[14px] text-(--nv-text) outline-none placeholder:text-(--nv-text-3) [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Limpar pesquisa"
-              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--nv-text-3) hover:bg-(--nv-fill) hover:text-(--nv-text)"
-            >
-              <HugeiconsIcon icon={Cancel01Icon} size={13} strokeWidth={2.2} />
-            </button>
-          )}
-        </label>
+      {/* Pesquisa + Filtros (por cima dos cartões, para as sugestões não ficarem tapadas) */}
+      <div className="relative z-30 flex items-center gap-2.5">
+        <MentionSearch
+          label="Pesquisar criadores"
+          placeholder="Nome, nicho ou cidade. Escreve @ para encontrar alguém"
+          value={query}
+          onChange={setQuery}
+          people={ALL_CREATORS.filter((c) => c.categories.includes(category))}
+          className="h-11 min-w-0 flex-1"
+        />
 
         <button
           type="button"
@@ -326,7 +301,7 @@ export default function DiscoverView() {
           className="nuvi-step lg-surface sq flex items-center justify-between gap-3 rounded-[16px] border border-[#4EA7EB]/25 bg-(--nv-accent-soft)/60 px-4 py-2.5 text-[13px] text-(--nv-text)"
         >
           <span>
-            Os convites diários renovam às 00:00. Planos com convites ilimitados chegam em breve à Nuvi.
+            Já escolheste o máximo de criadores por agora. O envio de convites chega em breve.
           </span>
           <button
             type="button"
@@ -342,14 +317,7 @@ export default function DiscoverView() {
       {/* Grelha de criadores */}
       {filteredCreators.length === 0 ? (
         <section className="lg-surface sq flex min-h-[420px] flex-col items-center justify-center rounded-[28px] px-6 py-16 text-center">
-          <Image
-            src={category === "criadores" ? "/icons/discovery.svg" : "/icons/profile.svg"}
-            alt=""
-            width={82}
-            height={72}
-            className="select-none"
-            draggable={false}
-          />
+          <GlassIcon name={category === "criadores" ? "discovery" : "profile"} />
           <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
             {ALL_CREATORS.length === 0
               ? category === "criadores"
@@ -537,21 +505,11 @@ function DiscoverCard({
               {creator.initials}
             </span>
             <span className="absolute -right-1 -bottom-0.5 flex -space-x-1">
-              {creator.platforms.includes("instagram") && (
-                <span className="flex h-4 w-4 items-center justify-center rounded-full border border-(--nv-solid) bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white">
-                  <HugeiconsIcon icon={InstagramIcon} size={9} strokeWidth={2.2} />
-                </span>
-              )}
-              {creator.platforms.includes("tiktok") && (
-                <span className="flex h-4 w-4 items-center justify-center rounded-full border border-(--nv-solid) bg-[#111827] text-white">
-                  <HugeiconsIcon icon={TiktokIcon} size={9} strokeWidth={2.2} />
-                </span>
-              )}
-              {creator.platforms.includes("youtube") && (
-                <span className="flex h-4 w-4 items-center justify-center rounded-full border border-(--nv-solid) bg-[#FF0000] text-white">
-                  <HugeiconsIcon icon={YoutubeIcon} size={9} strokeWidth={2.2} />
-                </span>
-              )}
+              {(["instagram", "tiktok", "youtube"] as const)
+                .filter((p) => creator.platforms.includes(p))
+                .map((p) => (
+                  <AppIcon key={p} id={p} size={16} className="ring-1 ring-(--nv-solid)" />
+                ))}
             </span>
           </button>
 
@@ -639,7 +597,7 @@ function DiscoverCard({
           }`}
         >
           <HugeiconsIcon icon={invited ? Tick02Icon : Message01Icon} size={14} strokeWidth={2.2} />
-          {invited ? "Convidado" : "Convidar"}
+          {invited ? "Escolhido" : "Escolher"}
         </button>
 
         <div className="relative" onPointerDown={(e) => e.stopPropagation()}>
@@ -883,7 +841,7 @@ function CreatorDetailModal({
             }`}
           >
             <HugeiconsIcon icon={invited ? Tick02Icon : Message01Icon} size={16} strokeWidth={2.2} />
-            {invited ? "Criador convidado" : "Convidar para campanha"}
+            {invited ? "Criador escolhido" : "Escolher para campanha"}
           </button>
         </div>
       </div>

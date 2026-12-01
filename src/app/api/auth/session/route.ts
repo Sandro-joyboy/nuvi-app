@@ -5,5 +5,6 @@ import { readSessionToken, SESSION_COOKIE } from "@/lib/session";
 export function GET(request: NextRequest) {
   const s = readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
   if (!s) return NextResponse.json({ user: null }, { status: 401 });
-  return NextResponse.json({ user: { email: s.email, name: s.name ?? null, picture: s.picture ?? null, provider: s.provider } });
+  const { email, role, name = null, picture = null, provider } = s;
+  return NextResponse.json({ user: { email, role, name, picture, provider } });
 }

@@ -4,6 +4,7 @@
 // Mesmo padrão de prefs.ts: useSyncExternalStore com snapshot estável
 // e sincronização entre separadores pelo evento "storage".
 import { useSyncExternalStore } from "react";
+import { accountKey } from "@/app/components/account-storage";
 
 export interface ChatMessage {
   id: string;
@@ -43,7 +44,7 @@ let cache: Conversation[] = EMPTY;
 function readAll(): Conversation[] {
   let raw: string | null = null;
   try {
-    raw = window.localStorage.getItem(KEY);
+    raw = window.localStorage.getItem(accountKey(KEY));
   } catch {
     raw = null;
   }
@@ -60,7 +61,7 @@ function readAll(): Conversation[] {
 
 function writeAll(list: Conversation[]) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(list));
+    window.localStorage.setItem(accountKey(KEY), JSON.stringify(list));
   } catch {
     // Armazenamento cheio ou bloqueado: nada a fazer além de avisar os ouvintes.
   }

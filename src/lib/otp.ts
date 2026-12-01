@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { sharedMap } from "./memory";
 
 // Chave só para desenvolvimento local. Nunca é usada em produção.
 const DEV_FALLBACK_SECRET = "nuvi-dev-otp-secret-change-in-production";
@@ -11,7 +12,7 @@ const MIN_SECRET_LENGTH = 32;
 /**
  * Lida no momento do uso (não no import) para não partir o `next build`.
  * Em produção exige OTP_SECRET real: sem ela, qualquer pessoa com a chave
- * pública do repositório poderia forjar códigos válidos.
+ * pública do repositório poderia forjar sessões válidas.
  */
 export function getOtpSecret(): string {
   const secret = process.env.OTP_SECRET?.trim();
@@ -28,94 +29,55 @@ export function getOtpSecret(): string {
 
 export const OTP_COOKIE_NAME = "nuvi_otp_token";
 export const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutos
+export const OTP_MAX_ATTEMPTS = 5;
 
-interface OtpPayload {
+interface Challenge {
   email: string;
-  codeHash: string;
+  codeHash: Buffer;
   exp: number;
+  attempts: number;
 }
 
-export function generateSixDigitCode(): string {
-  return crypto.randomInt(100000, 1000000).toString();
+// O código fica no servidor e o browser só recebe um identificador aleatório.
+// Antes ia assinado no cookie e, assim, não se podiam contar tentativas nem gastar o código.
+const challenges = () => sharedMap<Challenge>("otp");
+
+const hashCode = (id: string, code: string) =>
+  crypto.createHmac("sha256", getOtpSecret()).update(`otp:${id}:${code}`).digest();
+
+/** Cria um código para este e-mail. `id` vai para o cookie e `code` para o e-mail. */
+export function createChallenge(email: string): { id: string; code: string } {
+  const store = challenges();
+  const now = Date.now();
+  for (const [k, c] of store) if (c.exp <= now) store.delete(k);
+
+  const id = crypto.randomBytes(32).toString("base64url");
+  const code = crypto.randomInt(100000, 1000000).toString();
+  store.set(id, { email, codeHash: hashCode(id, code), exp: now + OTP_TTL_MS, attempts: 0 });
+  return { id, code };
 }
 
-function hashCode(email: string, code: string): string {
-  return crypto
-    .createHmac("sha256", getOtpSecret())
-    .update(`${email.toLowerCase().trim()}:${code}`)
-    .digest("hex");
-}
+export const dropChallenge = (id: string | undefined) => void (id && challenges().delete(id));
 
-function signData(encodedPayload: string): string {
-  return crypto
-    .createHmac("sha256", getOtpSecret())
-    .update(encodedPayload)
-    .digest("base64url");
-}
-
-export function createOtpToken(email: string, code: string): string {
-  const normalizedEmail = email.toLowerCase().trim();
-  const payload: OtpPayload = {
-    email: normalizedEmail,
-    codeHash: hashCode(normalizedEmail, code),
-    exp: Date.now() + OTP_TTL_MS,
-  };
-  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString(
-    "base64url"
-  );
-  const signature = signData(encodedPayload);
-  return `${encodedPayload}.${signature}`;
-}
-
-export function verifyOtpToken(
-  token: string,
-  email: string,
-  code: string
-): { valid: boolean; reason?: string } {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 2) {
-      return { valid: false, reason: "Código inválido. Pede um novo." };
-    }
-
-    const [encodedPayload, providedSignature] = parts;
-    const expectedSignature = signData(encodedPayload);
-
-    const sigBufA = Buffer.from(providedSignature);
-    const sigBufB = Buffer.from(expectedSignature);
-    if (
-      sigBufA.length !== sigBufB.length ||
-      !crypto.timingSafeEqual(sigBufA, sigBufB)
-    ) {
-      return { valid: false, reason: "Código inválido. Pede um novo." };
-    }
-
-    const payload = JSON.parse(
-      Buffer.from(encodedPayload, "base64url").toString("utf8")
-    ) as OtpPayload;
-
-    if (Date.now() > payload.exp) {
-      return { valid: false, reason: "O código expirou. Pede um novo." };
-    }
-
-    const normalizedEmail = email.toLowerCase().trim();
-    if (payload.email !== normalizedEmail) {
-      return { valid: false, reason: "Este código não é para este e-mail." };
-    }
-
-    const expectedHash = hashCode(normalizedEmail, code.trim());
-    const hashBufA = Buffer.from(payload.codeHash);
-    const hashBufB = Buffer.from(expectedHash);
-
-    if (
-      hashBufA.length !== hashBufB.length ||
-      !crypto.timingSafeEqual(hashBufA, hashBufB)
-    ) {
-      return { valid: false, reason: "Código incorreto. Confirma e tenta de novo." };
-    }
-
-    return { valid: true };
-  } catch {
-    return { valid: false, reason: "Não foi possível validar o código." };
+/**
+ * Confirma o código: até 5 tentativas e só uma utilização.
+ * É síncrono de propósito: com pedidos em paralelo, só um consegue usar o código.
+ */
+export function verifyChallenge(id: string | undefined, email: string, code: string): { valid: true } | { valid: false; reason: string } {
+  const store = challenges();
+  const c = id ? store.get(id) : undefined;
+  if (!id || !c || c.exp <= Date.now()) {
+    dropChallenge(id);
+    return { valid: false, reason: "Este código já não é válido. Pede um novo." };
   }
+  c.attempts++;
+  if (c.email === email && crypto.timingSafeEqual(c.codeHash, hashCode(id, code))) {
+    store.delete(id);
+    return { valid: true };
+  }
+  if (c.attempts >= OTP_MAX_ATTEMPTS) {
+    store.delete(id);
+    return { valid: false, reason: "Demasiadas tentativas. Pede um novo código." };
+  }
+  return { valid: false, reason: "Código incorreto. Confirma e tenta de novo." };
 }

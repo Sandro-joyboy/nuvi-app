@@ -1,0 +1,40 @@
+<svg width="105" height="90" viewBox="0 0 105 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<path id="video-back" d="M97.5 17.2C101 15.4 104 17.6 104 21.5V68.5C104 72.4 101 74.6 97.5 72.8L46 49.5C41.5 47.4 41.5 42.6 46 40.5Z"/>
+<path id="video-front" d="M26 9H52A23 23 0 0 1 75 32V58A23 23 0 0 1 52 81H26A23 23 0 0 1 3 58V32A23 23 0 0 1 26 9Z"/>
+<clipPath id="video-clip"><use href="#video-front"/></clipPath>
+<linearGradient id="video-back-fill" x1="50" y1="4" x2="98" y2="62" gradientUnits="userSpaceOnUse">
+<stop stop-color="#A4D0FE"/>
+<stop offset="1" stop-color="#037BFC"/>
+</linearGradient>
+<linearGradient id="video-rim" x1="12" y1="14" x2="70" y2="84" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.9"/>
+<stop offset="0.45" stop-color="white" stop-opacity="0.15"/>
+<stop offset="1" stop-color="white" stop-opacity="0.5"/>
+</linearGradient>
+<radialGradient id="video-sheen" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(26 18) rotate(50) scale(62 58)">
+<stop stop-color="white" stop-opacity="0.55"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</radialGradient>
+<filter id="video-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+<filter id="video-dot-shadow" x="0" y="0" width="105" height="90" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feOffset dx="2" dy="3"/>
+<feGaussianBlur stdDeviation="3"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.243 0 0 0 0 0.627 0 0 0 0 0.996 0 0 0 0.6 0"/>
+<feBlend in="SourceGraphic"/>
+</filter>
+</defs>
+<!-- Forma de trás: azul Nuvi sólido -->
+<use href="#video-back" fill="url(#video-back-fill)"/>
+<!-- Forma da frente: vidro (o de trás desfocado visto através dele) -->
+<g clip-path="url(#video-clip)">
+<use href="#video-front" fill="#D6EBFF" fill-opacity="0.55"/>
+<use href="#video-back" fill="url(#video-back-fill)" filter="url(#video-blur)" opacity="0.85"/>
+<use href="#video-front" fill="url(#video-sheen)"/>
+<use href="#video-front" stroke="url(#video-rim)" stroke-width="3"/>
+</g>
+<!-- Detalhe -->
+<g filter="url(#video-dot-shadow)" fill="white">
+<circle cx="22" cy="27" r="5"/>
+</g>
+</svg>

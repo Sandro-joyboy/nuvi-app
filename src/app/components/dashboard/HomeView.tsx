@@ -79,7 +79,7 @@ export default function HomeView() {
               }
               title="Nada por rever"
               action={
-                <Link href="/onboarding" className={ghostCta}>
+                <Link href="/campanhas/nova" className={ghostCta}>
                   <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={2.2} />
                   Criar campanha
                 </Link>

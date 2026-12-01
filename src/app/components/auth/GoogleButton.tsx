@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Role } from "@/lib/routes";
 import { Notice, secondaryBtn } from "./ui";
 
 /** Lê um parâmetro do URL no cliente (sem useSearchParams, que exigiria Suspense). */
@@ -38,9 +39,9 @@ function GoogleG() {
 }
 
 /** "Continuar com Google" + separador "ou". Navegação completa (o servidor redireciona para o Google). */
-export function GoogleButton({ intent }: { intent: "login" | "signup" }) {
+export function GoogleButton({ intent, role }: { intent: "login" | "signup"; role: Role }) {
   const next = useQueryParam("next");
-  const href = `/api/auth/google?intent=${intent}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
+  const href = `/api/auth/google?intent=${intent}&role=${role}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
   return (
     <div className="flex flex-col gap-5">
       <a href={href} className={secondaryBtn}>

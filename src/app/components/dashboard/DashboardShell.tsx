@@ -11,7 +11,7 @@ import {
   Search01Icon,
 } from "@hugeicons/core-free-icons";
 import WalletModal from "./WalletModal";
-import { MobileTabBar, NAV_ITEMS, navKeyFromPath, Sidebar } from "./Sidebar";
+import { MobileTabBar, NAV_ITEMS, hrefOf, navKeyFromPath, Sidebar, type NavKey } from "./Sidebar";
 import { Avatar } from "./ui";
 import CommandPalette, { type CommandId } from "./CommandPalette";
 import NotificationsSheet, { type NotificationItem } from "./NotificationsSheet";
@@ -19,31 +19,24 @@ import AccountMenu from "./AccountMenu";
 import ProfileModal from "./ProfileModal";
 import NewMessageDialog from "./NewMessageDialog";
 import { DashboardContext } from "./dashboard-context";
-import { applyTheme, useProfile, useThemePref } from "./prefs";
+import TrialDialog from "./TrialDialog";
+import { applyTheme, setSidebarOpen, useProfile, useSidebarOpen, useThemePref } from "./prefs";
+import { clearPaymentMethods } from "./payment-methods";
 import { markCampaignSeen, useCampaign } from "@/app/components/onboarding/campaign";
-import WelcomeDialog from "@/app/components/celebration/WelcomeDialog";
-import { dismissWelcome, useWelcome } from "@/app/components/celebration/welcome";
 
 // Novidades do produto (conteúdo local até existir API de notificações).
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: "carteira-aoa",
     title: "Carteira em Kwanzas",
-    body: "Carrega saldo por Multicaixa Express ou referência bancária e paga criadores em AOA.",
-    tag: "Novidade · Carteira",
-    read: false,
-  },
-  {
-    id: "anuncios",
-    title: "Anúncios chegaram à Nuvi",
-    body: "Impulsiona os melhores vídeos dos criadores no Instagram, Facebook e TikTok.",
-    tag: "Novidade · Anúncios",
+    body: "Estamos a preparar os carregamentos e os pagamentos em Kwanzas. Ainda não estão ativos.",
+    tag: "Em breve · Carteira",
     read: false,
   },
   {
     id: "boas-vindas",
     title: "Bem-vindo à Nuvi",
-    body: "Cria a tua primeira campanha e começa a receber conteúdos de criadores.",
+    body: "Cria a tua primeira campanha. Por agora, fica guardada neste browser.",
     tag: "Primeiros passos",
     read: false,
   },
@@ -79,32 +72,44 @@ function IconButton({
   );
 }
 
+// Só muda com pagamentos confirmados pela API, que ainda não existe.
+const balance = 0;
+const owed = 0;
+
+/** Uma linha por baixo do título, nas páginas que precisam de explicação. */
+const SUBTITLES: Partial<Record<NavKey, string>> = {
+  criadores: "Como está cada um dos teus criadores",
+  candidatos: "Escolhe entre os criadores que se candidataram",
+  pedidos: "Aprova as contas e as amostras pedidas pelos criadores",
+  entregas: "Vê e aprova os vídeos dos criadores",
+};
+
 /** Moldura do painel: barra lateral, cabeçalho e modais partilhados por /painel/*. */
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const active = navKeyFromPath(pathname);
-  const [balance, setBalance] = useState(0);
   const [walletOpen, setWalletOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [trialOpen, setTrialOpen] = useState(false);
   const [openConvo, setOpenConvo] = useState<string | null>(null);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const unread = notifications.filter((n) => !n.read).length;
   const profile = useProfile();
   const themePref = useThemePref();
+  const sidebarOpen = useSidebarOpen();
   const router = useRouter();
   const campaign = useCampaign();
-  const welcome = useWelcome();
 
   // Confirmação "campanha criada": aparece uma vez e some sozinha.
   useEffect(() => {
-    if (!campaign?.justCreated || welcome) return;
+    if (!campaign?.justCreated) return;
     const t = setTimeout(markCampaignSeen, 6000);
     return () => clearTimeout(t);
-  }, [campaign?.justCreated, welcome]);
+  }, [campaign?.justCreated]);
   const topRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
 
@@ -148,6 +153,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const closeNotif = useCallback(() => setNotifOpen(false), []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
   const closeProfile = useCallback(() => setProfileOpen(false), []);
+  const closeTrial = useCallback(() => setTrialOpen(false), []);
   const closeCompose = useCallback(() => setComposeOpen(false), []);
   const isMessages = active === "mensagens";
   const title =
@@ -165,20 +171,23 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       openConvo,
       setOpenConvo,
     }),
-    [balance, openConvo]
+    [openConvo]
   );
 
   const runCommand = (id: CommandId) => {
-    if (id.startsWith("nav:")) return router.push(`/painel/${id.slice(4)}`);
-    if (id === "create-campaign") return router.push("/onboarding");
+    if (id.startsWith("nav:")) return router.push(hrefOf(id.slice(4) as NavKey));
+    if (id === "create-campaign") return router.push("/campanhas/nova");
     if (id === "new-message") {
       router.push("/painel/mensagens");
       return setComposeOpen(true);
     }
     if (id === "add-funds") return setWalletOpen(true);
     if (id === "logout") {
+      clearPaymentMethods();
       // Apaga o cookie de sessão no servidor e volta ao ecrã de entrada.
-      void fetch("/api/auth/logout", { method: "POST" }).finally(() => router.replace("/entrar"));
+      // Recarrega a página de propósito: nada da conta fica em memória.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      void fetch("/api/auth/logout", { method: "POST" }).finally(() => window.location.assign("/entrar"));
       return;
     }
   };
@@ -188,7 +197,14 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     <div className="nuvi-dash flex min-h-dvh w-full bg-(--nv-bg) lg:h-dvh lg:min-h-0 lg:overflow-hidden font-sans text-(--nv-text)">
       <Sidebar
         active={active}
-        avatar={<Avatar profile={profile} size={40} />}
+        open={sidebarOpen}
+        onToggle={() => {
+          setAccountOpen(false);
+          setSidebarOpen(!sidebarOpen);
+        }}
+        brand={profile.name || campaign?.brandName || "A tua marca"}
+        avatar={<Avatar profile={profile} size={sidebarOpen ? 32 : 40} />}
+        onTrial={() => setTrialOpen(true)}
         accountOpen={accountOpen}
         onAccount={() => setAccountOpen((v) => !v)}
       />
@@ -208,9 +224,16 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             {/* Header */}
             <header className="relative z-30 -mt-px px-4 py-4 sm:px-6 lg:px-8">
               <div className="relative mx-auto flex max-w-[1360px] items-center gap-4">
-                <h1 className="text-[28px] font-bold leading-none tracking-[-0.03em]">
-                  {title}
-                </h1>
+                <div className="min-w-0">
+                  <h1 className="text-[28px] font-bold leading-none tracking-[-0.03em]">
+                    {title}
+                  </h1>
+                  {SUBTITLES[active] && (
+                    <p className="mt-1.5 hidden text-[13.5px] text-(--nv-text-3) sm:block">
+                      {SUBTITLES[active]}
+                    </p>
+                  )}
+                </div>
 
                 {/* Pesquisa: abre a paleta de comandos */}
                 <button
@@ -228,9 +251,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 </button>
 
                 <div className="ml-auto flex items-center gap-2.5 md:ml-0">
-                  {/* Em Mensagens e Definições, no telemóvel, o "Criar" sai para caber o título */}
-                  <span className={isMessages || active === "definicoes" ? "hidden sm:contents" : "contents"}>
-                    <Link href="/onboarding" className="nuvi-create-btn">
+                  {/* No telemóvel não há "Criar" aqui: cria-se em Campanhas */}
+                  <span className="hidden md:contents">
+                    <Link href="/campanhas/nova" className="nuvi-create-btn">
                       Criar
                     </Link>
                   </span>
@@ -278,21 +301,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </div>
       </div>
 
-      <MobileTabBar active={active} scrolled={scrolled} />
+      <MobileTabBar active={active} scrolled={scrolled} onTrial={() => setTrialOpen(true)} />
 
-      {welcome?.role === "marca" && (
-        <WelcomeDialog
-          email={welcome.email}
-          brandName={campaign?.brandName || undefined}
-          campaignCreated={!!campaign?.justCreated}
-          onClose={() => {
-            dismissWelcome();
-            markCampaignSeen();
-          }}
-        />
-      )}
-
-      {campaign?.justCreated && !welcome && (
+      {campaign?.justCreated && (
         <div
           role="status"
           className="nuvi-pop lg-surface sq fixed top-4 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-full py-2 pr-2 pl-3.5"
@@ -322,6 +333,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       />
       <AccountMenu
         open={accountOpen}
+        sidebarOpen={sidebarOpen}
         onClose={closeAccount}
         avatar={<Avatar profile={profile} size={44} />}
         onEditProfile={() => {
@@ -340,10 +352,12 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         }}
       />
 
+      <TrialDialog open={trialOpen} onClose={closeTrial} />
       <WalletModal
         open={walletOpen}
         onClose={() => setWalletOpen(false)}
-        onAddFunds={(amount) => setBalance((prev) => prev + amount)}
+        balance={balance}
+        owed={owed}
       />
     </div>
     </DashboardContext.Provider>

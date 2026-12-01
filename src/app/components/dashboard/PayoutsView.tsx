@@ -1,20 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
+  Calculator01Icon,
   Cancel01Icon,
-  CheckmarkCircle02Icon,
-  FlashIcon,
+  CheckmarkBadge01Icon,
   Search01Icon,
-  Shield01Icon,
+  SmartPhone01Icon,
   Tick02Icon,
   Wallet02Icon,
 } from "@hugeicons/core-free-icons";
 import SquircleTile from "@/app/components/squircle/SquircleTile";
+import GlassIcon from "./GlassIcon";
 import { useDashboard } from "./dashboard-context";
 import { useProfile } from "./prefs";
 import { Card, SectionHeader } from "./ui";
@@ -36,27 +36,9 @@ const FILTERS: { id: StatusFilter; label: string }[] = [
 ];
 
 const RULES = [
-  {
-    title: "Aprovação antes de pagar",
-    body: "Só libertas Kwanzas depois de aprovar cada vídeo.",
-    icon: Shield01Icon,
-    tint: ["var(--nv-accent-soft)", "var(--nv-accent-soft)"] as [string, string],
-    color: "text-[#4EA7EB]",
-  },
-  {
-    title: "Pagamento num clique",
-    body: "Carrega por Multicaixa Express ou referência bancária.",
-    icon: FlashIcon,
-    tint: ["var(--nv-success-soft)", "var(--nv-success-soft)"] as [string, string],
-    color: "text-[#34C759]",
-  },
-  {
-    title: "Cálculo automático",
-    body: "Valores fixos, CPM e bónus de views somados sem folhas de cálculo.",
-    icon: CheckmarkCircle02Icon,
-    tint: ["var(--nv-tile)", "var(--nv-tile)"] as [string, string],
-    color: "text-(--nv-text-2)",
-  },
+  { title: "Aprovas e depois pagas", body: "Só pagas os vídeos que aprovares.", icon: CheckmarkBadge01Icon },
+  { title: "Métodos de Angola", body: "Multicaixa Express, referência e mais.", icon: SmartPhone01Icon },
+  { title: "Contas automáticas", body: "Valores e bónus já somados.", icon: Calculator01Icon },
 ];
 
 const fmtKz = (n: number) => `${n.toLocaleString("pt-PT")} Kz`;
@@ -106,8 +88,8 @@ export default function PayoutsView() {
                 0 transferências concluídas
               </p>
             </div>
-            <SquircleTile size={46} colors={["var(--nv-accent-soft)", "var(--nv-accent-soft)"]} glass={false}>
-              <HugeiconsIcon icon={Wallet02Icon} size={21} strokeWidth={1.8} className="text-[#4EA7EB]" />
+            <SquircleTile size={48} colors={["var(--nv-accent-soft)", "var(--nv-accent-soft)"]} glass={false}>
+              <HugeiconsIcon icon={Wallet02Icon} size={22} strokeWidth={1.8} className="text-[#4EA7EB]" />
             </SquircleTile>
           </Card>
         </div>
@@ -134,7 +116,7 @@ export default function PayoutsView() {
         )}
 
         {/* Cartão principal de movimentos */}
-        <Card className="flex min-h-[440px] flex-col">
+        <Card className="flex min-h-[440px] flex-1 flex-col">
           {/* Topo: controlo segmentado + pesquisa */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div
@@ -202,14 +184,7 @@ export default function PayoutsView() {
 
           {/* Estado vazio 100% Nuvi */}
           <div className="flex flex-1 flex-col items-center justify-center px-4 py-14 text-center">
-            <Image
-              src={tab === "pendentes" ? "/icons/wallet.svg" : tab === "historico" ? "/icons/tick.svg" : "/icons/info.svg"}
-              alt=""
-              width={78}
-              height={68}
-              className="select-none"
-              draggable={false}
-            />
+            <GlassIcon name={tab === "pendentes" ? "wallet" : tab === "historico" ? "tick" : "info"} />
             <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
               {tab === "pendentes"
                 ? "Sem pagamentos pendentes"
@@ -227,7 +202,7 @@ export default function PayoutsView() {
 
             {tab === "pendentes" && (
               <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                <Link href="/onboarding" className="nuvi-btn-sm sq !h-11 !px-6">
+                <Link href="/campanhas/nova" className="nuvi-btn-sm sq !h-11 !px-6">
                   <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={2.4} />
                   Criar campanha
                 </Link>
@@ -242,12 +217,8 @@ export default function PayoutsView() {
         {/* Carteira — cartão vidro azul assinatura da Nuvi */}
         <section
           aria-labelledby="payouts-wallet-title"
-          className="sq relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#4EA7EB] to-[#0076E8] p-5 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),inset_0_0_0_0.5px_rgba(255,255,255,0.3),0_18px_40px_-18px_rgba(0,118,232,0.6)] sm:p-6"
+          className="sq relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#4EA7EB] to-[#0076E8] p-5 text-white shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.2)] sm:p-6"
         >
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-white/20 blur-3xl"
-          />
           <div className="relative flex items-start justify-between">
             <div>
               <h2 id="payouts-wallet-title" className="text-[17px] font-bold tracking-[-0.022em]">
@@ -291,17 +262,25 @@ export default function PayoutsView() {
         </section>
 
         {/* Como funciona — cartão calmo estilo Apple */}
-        <Card>
-          <SectionHeader title="Pagamentos simples" subtitle="Feitos para marcas em Angola" />
-          <ul className="mt-4 flex flex-col gap-3.5">
+        <Card className="xl:flex-1">
+          <SectionHeader
+            title="Pagamentos simples"
+            subtitle="Feitos para marcas em Angola"
+            actions={
+              <span className="rounded-full bg-(--nv-accent-soft) px-2.5 py-1 text-[11.5px] font-semibold text-[#0062C4] dark:text-[#60B5FF]">
+                Em breve
+              </span>
+            }
+          />
+          <ul className="mt-5 flex flex-col gap-4">
             {RULES.map((rule) => (
-              <li key={rule.title} className="flex items-start gap-3">
-                <SquircleTile size={38} colors={rule.tint} glass={false}>
-                  <HugeiconsIcon icon={rule.icon} size={18} strokeWidth={1.9} className={rule.color} />
+              <li key={rule.title} className="flex items-center gap-3.5">
+                <SquircleTile size={48} colors={["var(--nv-accent-soft)", "var(--nv-accent-soft)"]} glass={false}>
+                  <HugeiconsIcon icon={rule.icon} size={22} strokeWidth={1.8} className="text-[#4EA7EB]" />
                 </SquircleTile>
                 <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold text-(--nv-text)">{rule.title}</p>
-                  <p className="mt-0.5 text-[12.5px] leading-snug text-(--nv-text-3)">{rule.body}</p>
+                  <p className="text-[14px] font-semibold text-(--nv-text)">{rule.title}</p>
+                  <p className="mt-0.5 text-[12.5px] leading-snug text-(--nv-text-2)">{rule.body}</p>
                 </div>
               </li>
             ))}

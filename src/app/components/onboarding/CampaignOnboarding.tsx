@@ -11,21 +11,20 @@ import {
   Building03Icon,
   Cancel01Icon,
   Edit02Icon,
-  InstagramIcon,
   Link01Icon,
   Location01Icon,
   Search01Icon,
   Tick02Icon,
-  TiktokIcon,
   UserGroupIcon,
 } from "@hugeicons/core-free-icons";
+import AppIcon, { type AppId } from "@/app/components/AppIcon";
 import { Field, PrimaryButton, secondaryBtn } from "@/app/components/auth/ui";
 import {
   computePlanProjection,
   createCampaign,
   getPresetPostsForBudget,
   loadDraft,
-  saveCampaignLaunch,
+  saveInvitedCreators,
   saveDraft,
   useHydrated,
   type Budget,
@@ -33,10 +32,9 @@ import {
   type Experience,
   type Goal,
 } from "./campaign";
-import CampaignLaunchStep from "./CampaignLaunchStep";
 import CreatorPickerStep from "./CreatorPickerStep";
 
-type Icon = typeof InstagramIcon;
+type Icon = typeof UserGroupIcon;
 
 const STEPS = [
   "Objetivo",
@@ -68,9 +66,9 @@ const GENDERS = [
 ] as const;
 const REGIONS = ["Todo o país", "Luanda", "Benguela", "Huíla", "Huambo", "Cabinda"];
 
-const SOURCES: { id: string; label: string; icon: Icon }[] = [
-  { id: "instagram", label: "Instagram", icon: InstagramIcon },
-  { id: "tiktok", label: "TikTok", icon: TiktokIcon },
+const SOURCES: ({ id: string; label: string } & ({ icon: Icon } | { app: AppId }))[] = [
+  { id: "instagram", label: "Instagram", app: "instagram" },
+  { id: "tiktok", label: "TikTok", app: "tiktok" },
   { id: "recomendacao", label: "Recomendação", icon: UserGroupIcon },
   { id: "google", label: "Pesquisa no Google", icon: Search01Icon },
   { id: "evento", label: "Evento", icon: Location01Icon },
@@ -98,8 +96,7 @@ function Wizard() {
   const router = useRouter();
   const [d, setD] = useState<CampaignDraft>(() => loadDraft());
   const [touched, setTouched] = useState(false);
-  const [phase, setPhase] = useState<"wizard" | "creators" | "launch">("wizard");
-  const [invitedIds, setInvitedIds] = useState<string[]>([]);
+  const [phase, setPhase] = useState<"wizard" | "creators">("wizard");
   const headingRef = useRef<HTMLHeadingElement>(null);
   const step = Math.min(Math.max(0, d.step), STEPS.length - 1);
 
@@ -157,30 +154,8 @@ function Wizard() {
     return (
       <CreatorPickerStep
         brandName={d.brandName.trim()}
-        initialInvitedIds={invitedIds}
         onContinue={(ids) => {
-          setInvitedIds(ids);
-          setPhase("launch");
-        }}
-      />
-    );
-  }
-
-  if (phase === "launch") {
-    return (
-      <CampaignLaunchStep
-        draft={d}
-        posts={plan.posts}
-        spendKz={plan.spendKz}
-        invitedIds={invitedIds}
-        onBack={() => setPhase("creators")}
-        onLaunch={({ campaignTitle, campaignBrief, platforms }) => {
-          saveCampaignLaunch({
-            invitedCreators: invitedIds,
-            campaignTitle,
-            campaignBrief,
-            platforms,
-          });
+          saveInvitedCreators(ids);
           router.push("/painel");
         }}
       />
@@ -294,7 +269,7 @@ function Wizard() {
               />
               <Field
                 label="Instagram (opcional)"
-                icon={InstagramIcon}
+                app="instagram"
                 value={d.instagram}
                 onChange={(e) => set("instagram", e.target.value.replace(/\s/g, ""))}
                 placeholder="@minhamarca"
@@ -317,7 +292,13 @@ function Wizard() {
                     onClick={() => set("source", s.id)}
                     className={`sq flex cursor-pointer items-center gap-2.5 rounded-[18px] px-4 py-3.5 text-left text-[14px] font-semibold transition-all ${selCls(sel)}`}
                   >
-                    <HugeiconsIcon icon={s.icon} size={18} strokeWidth={1.8} className={sel ? "text-[#4EA7EB]" : "text-(--nv-text-3)"} />
+                    {"app" in s ? (
+                      <AppIcon id={s.app} size={22} />
+                    ) : (
+                      <span className="flex w-[22px] shrink-0 justify-center">
+                        <HugeiconsIcon icon={s.icon} size={18} strokeWidth={1.8} className={sel ? "text-[#4EA7EB]" : "text-(--nv-text-3)"} />
+                      </span>
+                    )}
                     {s.label}
                   </button>
                 );
