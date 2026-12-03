@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Briefcase01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Briefcase01Icon, CloudUploadIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { STATUS_LABEL, type ApplicationStatus, type MyApplication } from "@/lib/creator-model";
 import { useApplications } from "../data";
 import { CampaignThumb, Panel, Pay } from "../parts";
@@ -16,8 +16,9 @@ const STATUS_TONE: Record<ApplicationStatus, string> = {
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "");
 
 export function ApplicationRow({ application: a }: { application: MyApplication }) {
-  return (
-    <div className="flex items-center gap-3 rounded-[16px] p-2.5">
+  const accepted = a.status === "aceite";
+  const body = (
+    <>
       <CampaignThumb campaign={a.campaign} size={46} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[12px] font-semibold text-(--nv-text-3)">
@@ -26,8 +27,23 @@ export function ApplicationRow({ application: a }: { application: MyApplication 
         <p className="truncate text-[14.5px] font-bold">{a.campaign.name}</p>
         <Pay campaign={a.campaign} className="!text-[12.5px]" />
       </div>
-      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${STATUS_TONE[a.status]}`}>{STATUS_LABEL[a.status]}</span>
-    </div>
+      {accepted ? (
+        <span className="nuvi-btn-sm sq shrink-0 !px-3.5">
+          <HugeiconsIcon icon={CloudUploadIcon} size={16} strokeWidth={2} />
+          Entregar
+        </span>
+      ) : (
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${STATUS_TONE[a.status]}`}>{STATUS_LABEL[a.status]}</span>
+      )}
+    </>
+  );
+  // Aceite: abre as entregas desta campanha.
+  return accepted ? (
+    <Link href={`/criador/campanhas/${a.campaign.id}`} className="sq flex items-center gap-3 rounded-[16px] p-2.5 transition-colors hover:bg-(--nv-fill)">
+      {body}
+    </Link>
+  ) : (
+    <div className="flex items-center gap-3 rounded-[16px] p-2.5">{body}</div>
   );
 }
 

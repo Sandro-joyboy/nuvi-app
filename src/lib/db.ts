@@ -18,3 +18,19 @@ function pool(): Pool {
 /** Uma instrução SQL. Os valores vão sempre em `values`, nunca dentro do texto. */
 export const query = <T extends QueryResultRow>(text: string, values: unknown[] = []): Promise<QueryResult<T>> =>
   pool().query<T>(text, values);
+
+/** Várias instruções numa transação: ou ficam todas, ou nenhuma. */
+export async function transaction<T>(work: (q: typeof query) => Promise<T>): Promise<T> {
+  const client = await pool().connect();
+  try {
+    await client.query("begin");
+    const result = await work(<R extends QueryResultRow>(text: string, values: unknown[] = []) => client.query<R>(text, values));
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}

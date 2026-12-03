@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -69,7 +70,7 @@ export default function CreatorOnboarding({ defaultName }: { defaultName: string
   return (
     <div className="nuvi-ui relative min-h-dvh overflow-hidden bg-(--nv-panel) font-sans text-(--nv-text)">
       <div aria-hidden className="pointer-events-none fixed inset-0 bg-[url(/criador-bg.jpg)] bg-cover bg-[50%_85%] opacity-95 dark:opacity-30" />
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-(--nv-panel) via-(--nv-panel)/85 to-transparent" />
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-(--nv-panel)/70 to-transparent" />
       {hydrated && <Wizard defaultName={defaultName} />}
     </div>
   );
@@ -125,40 +126,52 @@ function Wizard({ defaultName }: { defaultName: string }) {
     );
   }
 
+  const total = LAST_QUESTION + 1;
   return (
-    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[560px] flex-col px-4 pb-6">
-      <header className="flex items-center gap-3 pt-5 sm:pt-7">
-        {step > 0 ? (
-          <button type="button" onClick={() => go(step - 1)} aria-label="Passo anterior" className="lg-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={19} strokeWidth={2} />
-          </button>
-        ) : (
-          <span className="h-11 w-11 shrink-0" />
-        )}
-        <div
-          role="progressbar"
-          aria-label="Progresso"
-          aria-valuemin={1}
-          aria-valuemax={LAST_QUESTION + 1}
-          aria-valuenow={step + 1}
-          className="h-3 flex-1 overflow-hidden rounded-full bg-white/80 shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)] dark:bg-white/10"
-        >
-          <span
-            className="block h-full rounded-full bg-[linear-gradient(180deg,#5DB6F5,#0076E8)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
-            style={{ width: `${((step + 1) / (LAST_QUESTION + 1)) * 100}%` }}
-          />
-        </div>
-        <span className="h-11 w-11 shrink-0" />
-      </header>
-
-      <form
-        className="flex flex-1 flex-col"
-        onSubmit={(e) => {
-          e.preventDefault();
-          next();
-        }}
+    <form
+      className="contents"
+      onSubmit={(e) => {
+        e.preventDefault();
+        next();
+      }}
+    >
+      <Frame
+        footer={
+          <>
+            {error && <Notice>{error}</Notice>}
+            <PrimaryButton type="submit" loading={busy} loadingText="A criar o teu perfil…" aria-disabled={!valid} className={valid ? "" : idleBtn}>
+              {step === LAST_QUESTION ? "Concluir" : "Continuar"}
+            </PrimaryButton>
+          </>
+        }
       >
-        <div key={id} className="nuvi-step flex flex-1 flex-col justify-center py-10">
+        <div className="flex items-center gap-3">
+          {step > 0 ? (
+            <button
+              type="button"
+              onClick={() => go(step - 1)}
+              aria-label="Passo anterior"
+              className="lg-control flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--nv-text-2) hover:text-(--nv-text)"
+            >
+              <HugeiconsIcon icon={ArrowLeft01Icon} size={17} strokeWidth={2} />
+            </button>
+          ) : (
+            <span className="h-9 w-9 shrink-0" />
+          )}
+          <div role="progressbar" aria-label="Progresso" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1} className="flex flex-1 gap-1.5">
+            {Array.from({ length: total }, (_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 flex-1 rounded-full transition-colors duration-500 motion-reduce:transition-none ${i <= step ? "bg-[#0076E8] dark:bg-[#4EA7EB]" : "bg-(--nv-fill)"}`}
+              />
+            ))}
+          </div>
+          <span className="w-9 shrink-0 text-right text-[12.5px] font-semibold text-(--nv-text-3) tabular-nums">
+            {step + 1}/{total}
+          </span>
+        </div>
+
+        <div key={id} className="nuvi-step flex flex-1 flex-col justify-center py-8 sm:py-10">
           {id === "nome" && (
             <Question headingRef={headingRef} icon={<RoundIcon icon={UserIcon} />} title="Como te chamas?" subtitle="É assim que as marcas te vão ver.">
               <input
@@ -169,7 +182,7 @@ function Wizard({ defaultName }: { defaultName: string }) {
                 aria-label="O teu nome"
                 placeholder="O teu nome"
                 onChange={(e) => set("name", e.target.value)}
-                className="sq h-14 w-full rounded-[18px] border-2 border-[#4EA7EB] bg-(--nv-solid) px-5 text-[17px] font-semibold text-(--nv-text) outline-none placeholder:font-medium placeholder:text-(--nv-text-3) focus:shadow-[0_0_0_5px_rgba(78,167,235,0.18)]"
+                className="sq h-14 w-full rounded-[18px] bg-(--nv-bg) px-5 text-center text-[18px] font-semibold text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line-strong)] outline-none transition-shadow placeholder:font-medium placeholder:text-(--nv-text-3) focus:shadow-[0_0_0_2px_#0076E8,0_0_0_6px_rgba(0,118,232,0.14)]"
               />
             </Question>
           )}
@@ -232,13 +245,25 @@ function Wizard({ defaultName }: { defaultName: string }) {
           )}
         </div>
 
-        {error && <Notice>{error}</Notice>}
-        <div className="sticky bottom-4 mt-4">
-          <PrimaryButton type="submit" loading={busy} loadingText="A criar o teu perfil…" aria-disabled={!valid} className={valid ? "" : "!opacity-60"}>
-            {step === LAST_QUESTION ? "Concluir" : "Continuar"}
-          </PrimaryButton>
-        </div>
-      </form>
+      </Frame>
+    </form>
+  );
+}
+
+/** Botão principal ainda sem efeito: cinzento, para não parecer avariado. */
+const idleBtn = "!cursor-not-allowed !bg-none !bg-(--nv-fill) !text-(--nv-text-3) !shadow-none";
+
+/** O cartão do onboarding sobre o céu da Nuvi: logótipo em cima, conteúdo e botão dentro do cartão. */
+function Frame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
+  return (
+    <div className="relative z-10 flex min-h-dvh flex-col px-3 pt-4 pb-3 sm:px-6 sm:pt-7 sm:pb-10">
+      <div className="mx-auto w-full max-w-[600px] px-2">
+        <Image src="/Logo-icon.svg" alt="Nuvi" width={250} height={167} priority unoptimized className="h-10 w-auto sm:h-11" />
+      </div>
+      <div className="sq mx-auto mt-4 flex w-full max-w-[600px] flex-1 flex-col rounded-[32px] bg-(--nv-solid)/92 p-5 shadow-[0_0_0_0.5px_rgba(15,23,42,0.08),0_30px_80px_-30px_rgba(0,70,150,0.45)] backdrop-blur-xl sm:mt-8 sm:flex-none sm:p-9">
+        <div className="flex flex-1 flex-col">{children}</div>
+        <div className="mt-6 flex flex-col items-center gap-3">{footer}</div>
+      </div>
     </div>
   );
 }
@@ -248,8 +273,8 @@ function Wizard({ defaultName }: { defaultName: string }) {
 const choiceCls = (sel: boolean) =>
   `sq flex min-h-[58px] cursor-pointer items-center gap-3 rounded-[18px] px-3.5 text-left text-[14.5px] font-semibold transition-all ${
     sel
-      ? "bg-(--nv-solid) text-(--nv-text) shadow-[0_0_0_2px_#4EA7EB,0_10px_24px_-14px_rgba(0,118,232,0.6)]"
-      : "bg-(--nv-solid)/85 text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line),0_4px_14px_-10px_var(--nv-shadow)] hover:shadow-[0_0_0_1px_var(--nv-line-strong)]"
+      ? "bg-(--nv-accent-soft) text-(--nv-text) shadow-[0_0_0_2px_#0076E8] dark:shadow-[0_0_0_2px_#4EA7EB]"
+      : "bg-(--nv-bg) text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line)] hover:bg-(--nv-fill)"
   }`;
 
 function ChoiceIcon({ icon, selected }: { icon: typeof UserIcon; selected: boolean }) {
@@ -267,8 +292,8 @@ function ChoiceIcon({ icon, selected }: { icon: typeof UserIcon; selected: boole
 
 function RoundIcon({ icon }: { icon: typeof UserIcon }) {
   return (
-    <span aria-hidden className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-[linear-gradient(180deg,#5DB6F5,#0076E8)] text-white shadow-[inset_0_-4px_0_rgba(0,0,0,0.12),0_14px_30px_-12px_rgba(0,118,232,0.7)]">
-      <HugeiconsIcon icon={icon} size={36} strokeWidth={2} />
+    <span aria-hidden className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[linear-gradient(180deg,#5DB6F5,#0076E8)] text-white shadow-[inset_0_-4px_0_rgba(0,0,0,0.12),0_14px_30px_-12px_rgba(0,118,232,0.7)]">
+      <HugeiconsIcon icon={icon} size={30} strokeWidth={2} />
     </span>
   );
 }
@@ -289,7 +314,7 @@ function Question({
   return (
     <section className="text-center">
       {icon}
-      <h1 ref={headingRef} tabIndex={-1} className="text-[30px] leading-[1.12] font-bold tracking-[-0.03em] text-balance outline-none sm:text-[36px]">
+      <h1 ref={headingRef} tabIndex={-1} className="text-[28px] leading-[1.12] font-bold tracking-[-0.03em] text-balance outline-none sm:text-[32px]">
         {title}
       </h1>
       <p className="mt-2 text-[15px] text-(--nv-text-2)">{subtitle}</p>
@@ -369,12 +394,12 @@ function Explainer({
         {art}
       </div>
       <div className="w-full">
-        <h1 ref={headingRef} tabIndex={-1} className="text-center text-[30px] leading-[1.12] font-bold tracking-[-0.03em] text-balance outline-none sm:text-[34px]">
+        <h1 ref={headingRef} tabIndex={-1} className="text-center text-[28px] leading-[1.12] font-bold tracking-[-0.03em] text-balance outline-none sm:text-[32px]">
           {title}
         </h1>
         <ul className="mt-5 flex flex-col gap-2.5">
           {points.map((p) => (
-            <li key={p} className="lg-surface sq flex items-start gap-3 rounded-[18px] px-4 py-3 text-[14.5px] font-medium text-(--nv-text-2)">
+            <li key={p} className="flex items-start gap-3 rounded-[16px] bg-(--nv-bg) px-4 py-3 text-[14.5px] font-medium text-(--nv-text-2)">
               <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} strokeWidth={2} className="mt-px shrink-0 text-[#0076E8] dark:text-[#60B5FF]" />
               {p}
             </li>
@@ -479,11 +504,34 @@ function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
   };
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[600px] flex-col px-4 pt-14 pb-6 sm:pt-20">
+    <Frame
+      footer={
+        <>
+          {failed && <Notice>{failed}</Notice>}
+          {open.length > 0 ? (
+            <>
+              <PrimaryButton type="button" onClick={submit} loading={busy} loadingText="A enviar…" aria-disabled={picked.length === 0} className={picked.length ? "" : idleBtn}>
+                {picked.length === 0 ? "Escolhe uma campanha" : picked.length === 1 ? "Candidatar-me a 1 campanha" : `Candidatar-me a ${picked.length} campanhas`}
+              </PrimaryButton>
+              <button type="button" onClick={onDone} className="cursor-pointer text-[14px] font-semibold text-[#0076E8] hover:underline dark:text-[#60B5FF]">
+                Saltar por agora
+              </button>
+            </>
+          ) : (
+            <PrimaryButton type="button" onClick={onDone}>
+              Ir para o Início
+            </PrimaryButton>
+          )}
+        </>
+      }
+    >
       <Confetti />
       <div className="nuvi-step">
-        <p className="text-[13px] font-bold text-[#0076E8] dark:text-[#60B5FF]">Bem-vindo à Nuvi</p>
-        <h1 className="mt-1 text-[32px] leading-[1.1] font-bold tracking-[-0.03em] sm:text-[38px]">Estás dentro, {name}</h1>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--nv-accent-soft) px-3 py-1 text-[12.5px] font-bold text-[#0076E8] dark:text-[#60B5FF]">
+          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.2} />
+          Perfil criado
+        </span>
+                <h1 className="mt-3 text-[30px] leading-[1.1] font-bold tracking-[-0.03em] sm:text-[34px]">Estás dentro, {name}</h1>
 
         <h2 className="mt-9 text-[19px] font-bold tracking-[-0.02em]">Campanhas abertas agora</h2>
         <p className="mt-0.5 text-[14px] text-(--nv-text-2)">{open.length > 0 ? "Escolhe as que quiseres." : " "}</p>
@@ -515,28 +563,7 @@ function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
         </div>
       </div>
 
-      {failed && (
-        <div className="mt-4">
-          <Notice>{failed}</Notice>
-        </div>
-      )}
-      <div className="sticky bottom-4 mt-auto flex flex-col items-center gap-3 pt-8">
-        {open.length > 0 ? (
-          <>
-            <PrimaryButton type="button" onClick={submit} loading={busy} loadingText="A enviar…" aria-disabled={picked.length === 0} className={picked.length ? "" : "!opacity-60"}>
-              {picked.length === 0 ? "Escolhe uma campanha" : picked.length === 1 ? "Candidatar-me a 1 campanha" : `Candidatar-me a ${picked.length} campanhas`}
-            </PrimaryButton>
-            <button type="button" onClick={onDone} className="cursor-pointer text-[14px] font-semibold text-[#0076E8] hover:underline dark:text-[#60B5FF]">
-              Saltar por agora
-            </button>
-          </>
-        ) : (
-          <PrimaryButton type="button" onClick={onDone}>
-            Ir para o Início
-          </PrimaryButton>
-        )}
-      </div>
-    </div>
+    </Frame>
   );
 }
 

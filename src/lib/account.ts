@@ -23,7 +23,7 @@ interface AccountOptions {
   /** Só este tipo de conta pode usar a rota. */
   role?: Role;
   /** Pedidos por 10 minutos, por conta (escritas e leituras contam à parte). */
-  limit?: { reads: number; writes: number };
+  limit?: { reads: number; writes: number; /** Conta à parte das outras rotas (ex.: envios de vídeo). */ scope?: string };
   /** Tamanho máximo do corpo, em bytes. */
   maxBody?: number;
 }
@@ -45,7 +45,7 @@ export function accountRoute(handler: (ctx: AccountContext) => Promise<NextRespo
 
       if (options.limit) {
         const max = writes ? options.limit.writes : options.limit.reads;
-        const wait = await takeLimit([{ key: `${account.role}:${writes ? "w" : "r"}:${account.accountId}`, max, windowMs: 10 * 60_000 }]);
+        const wait = await takeLimit([{ key: `${account.role}:${writes ? "w" : "r"}:${options.limit.scope ? `${options.limit.scope}:` : ""}${account.accountId}`, max, windowMs: 10 * 60_000 }]);
         if (wait > 0) return tooMany(wait);
       }
 

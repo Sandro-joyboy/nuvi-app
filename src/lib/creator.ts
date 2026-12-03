@@ -131,17 +131,17 @@ export async function saveProfile(accountId: string, body: Record<string, unknow
 
 /* ---------------- Campanhas ---------------- */
 
-interface CampaignRow {
+export interface CampaignRow {
   id: string;
   form: CampaignForm;
   company: string;
   applied?: boolean;
 }
 
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+export const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
 
 /** Só o que o criador precisa de ver: nada de orçamentos internos, notas ou contactos. */
-function toOpenCampaign(r: CampaignRow): OpenCampaign {
+export function toOpenCampaign(r: CampaignRow): OpenCampaign {
   const f = asObj(r.form) as Partial<CampaignForm>;
   return {
     id: r.id,
@@ -246,11 +246,12 @@ export async function listApplications(accountId: string): Promise<MyApplication
 
 /** Ganhos em kwanzas. Os pagamentos só são escritos pelo processador, quando existir. */
 export async function earnings(accountId: string) {
-  const { rows } = await query<{ paid: string; pending: string }>(
+  const { rows } = await query<{ paid: string; pending: string; approved: number }>(
     `select coalesce(sum(amount_kz) filter (where status = 'pago'), 0) as paid,
-            coalesce(sum(amount_kz) filter (where status in ('pendente', 'processamento')), 0) as pending
+            coalesce(sum(amount_kz) filter (where status in ('pendente', 'processamento')), 0) as pending,
+            (select count(*)::int from nuvi.submissions where creator_id = $1 and status = 'aprovada') as approved
      from nuvi.payouts where creator_id = $1`,
     [accountId]
   );
-  return { paidKz: Number(rows[0].paid), pendingKz: Number(rows[0].pending) };
+  return { paidKz: Number(rows[0].paid), pendingKz: Number(rows[0].pending), approvedVideos: rows[0].approved };
 }

@@ -106,3 +106,77 @@ export const STATUS_LABEL: Record<ApplicationStatus, string> = {
   aceite: "Aceite",
   recusado: "Não selecionado",
 };
+
+/* ---------------- Entregas ---------------- */
+
+export type DeliveryStatus = "rever" | "criador" | "aprovada" | "recusada";
+
+export const DELIVERY_LABEL: Record<DeliveryStatus, string> = {
+  rever: "Em revisão",
+  criador: "Pede alterações",
+  aprovada: "Aprovado",
+  recusada: "Não aprovado",
+};
+
+/** Os tipos que o browser pode escolher. O servidor confirma de novo. */
+export const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm";
+
+export interface DeliveryVersion {
+  id: string;
+  /** Endereço da Nuvi, que só abre para quem tem acesso. */
+  src: string;
+  poster: string | null;
+  createdAt: string;
+}
+
+export interface DeliveryComment {
+  id: string;
+  versionId: string;
+  /** Segundo do vídeo. */
+  time: number;
+  text: string;
+  createdAt: string;
+  resolved: boolean;
+}
+
+export interface Delivery {
+  id: string;
+  title: string;
+  status: DeliveryStatus;
+  createdAt: string;
+  versions: DeliveryVersion[];
+  comments: DeliveryComment[];
+}
+
+export interface DeliveryPage {
+  campaign: OpenCampaign;
+  /** Vídeos que a marca pede a cada criador. */
+  videos: number;
+  maxBytes: number;
+  /** false quando a marca arquivou a campanha. */
+  open: boolean;
+  items: Delivery[];
+}
+
+/* ---------------- Nível ---------------- */
+
+/** Sobe com os vídeos que as marcas aprovam. */
+export const LEVELS = [
+  { id: "estreante", label: "Estreante", from: 0, color: "#4EA7EB" },
+  { id: "bronze", label: "Bronze", from: 1, color: "#C27A3A" },
+  { id: "prata", label: "Prata", from: 5, color: "#8E9AAF" },
+  { id: "ouro", label: "Ouro", from: 15, color: "#E0A100" },
+] as const;
+
+export function levelOf(approved: number) {
+  const i = LEVELS.findLastIndex((l) => approved >= l.from);
+  const next = LEVELS[i + 1] ?? null;
+  const span = next ? next.from - LEVELS[i].from : 1;
+  return {
+    level: LEVELS[i],
+    next,
+    /** Vídeos aprovados que faltam para o próximo nível. */
+    left: next ? next.from - approved : 0,
+    progress: next ? (approved - LEVELS[i].from) / span : 1,
+  };
+}

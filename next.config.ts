@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 
 const dev = process.env.NODE_ENV !== "production";
 
+// Vídeos das entregas: o browser envia e vê-os direto no Supabase Storage.
+const storage = (() => {
+  try {
+    return process.env.SUPABASE_URL ? ` ${new URL(process.env.SUPABASE_URL).origin}` : "";
+  } catch {
+    return "";
+  }
+})();
+
 // 'unsafe-inline' nos scripts: as páginas são geradas no build e o Next põe lá scripts próprios.
 // Um nonce obrigaria a gerar todas as páginas a cada pedido. O resto impede carregar scripts
 // de outros sites, enviar dados para fora e abrir a Nuvi dentro de outra página.
@@ -11,9 +20,9 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "media-src 'self' blob:",
+  `media-src 'self' blob:${storage}`,
   "font-src 'self'",
-  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  `connect-src 'self'${storage}${dev ? " ws: wss:" : ""}`,
   "object-src 'none'",
   "frame-src 'none'",
   "base-uri 'none'",

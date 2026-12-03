@@ -41,7 +41,7 @@ export function useCreatorApi<T>(url: string): Loaded<T> {
 export const useProfile = () => useCreatorApi<{ profile: CreatorProfileData | null }>("/api/creator/profile");
 export const useOpenCampaigns = () => useCreatorApi<{ items: OpenCampaign[] }>("/api/creator/campaigns");
 export const useApplications = () => useCreatorApi<{ items: MyApplication[] }>("/api/creator/applications");
-export const useEarnings = () => useCreatorApi<{ paidKz: number; pendingKz: number }>("/api/creator/overview");
+export const useEarnings = () => useCreatorApi<{ paidKz: number; pendingKz: number; approvedVideos: number }>("/api/creator/overview");
 
 export interface ProfileInput {
   name: string;
