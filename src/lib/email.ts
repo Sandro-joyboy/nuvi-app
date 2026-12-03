@@ -273,9 +273,27 @@ export async function sendDigestEmail({ email, counts, appUrl }: { email: string
 
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/** Um facto curto por baixo do texto: "Valor · 15 000 Kz". Nunca leva texto de outra conta. */
+export interface EmailFact {
+  label: string;
+  value: string;
+}
+
+/** Cada etiqueta tem o seu símbolo e cor, para o e-mail se reconhecer à primeira vista. */
+const THEMES: Record<string, { glyph: string; color: string; soft: string }> = {
+  Candidatura: { glyph: "✦", color: "#0076E8", soft: "#EAF5FD" },
+  Entrega: { glyph: "▶", color: "#AF52DE", soft: "#F5ECFC" },
+  Mensagem: { glyph: "✉", color: "#0076E8", soft: "#EAF5FD" },
+  Pagamento: { glyph: "Kz", color: "#15803D", soft: "#EAF9EE" },
+  Pedido: { glyph: "☰", color: "#B25E00", soft: "#FFF4E5" },
+  Publicação: { glyph: "★", color: "#AF52DE", soft: "#F5ECFC" },
+};
+const GOOD = /aprovad|aceite|recebeste|pago|confirmad|publicad/i;
+const BAD = /não |recusad|alteraç/i;
+
 /**
- * Um e-mail curto com título, uma frase e um botão para a Nuvi. O texto vem sempre da Nuvi
- * (nunca o conteúdo de uma mensagem entre contas), por isso nunca leva dados de outra pessoa.
+ * Um e-mail curto com símbolo, etiqueta, título, uma frase, factos e um botão para a Nuvi.
+ * O texto vem sempre da Nuvi (nunca o conteúdo de uma mensagem entre contas).
  */
 export async function sendEventEmail({
   email,
@@ -283,22 +301,49 @@ export async function sendEventEmail({
   lead,
   cta,
   url,
+  tag = "",
+  facts = [],
 }: {
   email: string;
   title: string;
   lead: string;
   cta: string;
   url: string;
+  tag?: string;
+  facts?: EmailFact[];
 }): Promise<SendResult> {
   const safeUrl = /^https?:\/\//.test(url) ? url : "";
+  const base = THEMES[tag] ?? { glyph: "●", color: BRAND_BLUE, soft: "#EAF5FD" };
+  const theme =
+    GOOD.test(title) && !BAD.test(title)
+      ? { ...base, color: "#15803D", soft: "#EAF9EE" }
+      : BAD.test(title)
+        ? { ...base, color: "#B25E00", soft: "#FFF4E5" }
+        : base;
+  const rows = facts
+    .filter((f) => f.label && f.value)
+    .slice(0, 4)
+    .map((f, i) => {
+      const line = i === 0 ? "" : " border-top: 1px solid #E9ECF1;";
+      return `
+        <tr>
+          <td style="padding: 9px 0; text-align: left; font-size: 13px; color: #6B7280;${line}">${escapeHtml(f.label)}</td>
+          <td align="right" style="padding: 9px 0; text-align: right; font-size: 14px; font-weight: 600; color: #111827;${line}">${escapeHtml(f.value)}</td>
+        </tr>`;
+    })
+    .join("");
   const html = layoutHtml(
     escapeHtml(title),
     `
+      <div style="display: inline-block; width: 56px; height: 56px; border-radius: 18px; background-color: ${theme.soft}; color: ${theme.color}; font-size: ${theme.glyph.length > 1 ? "18px" : "26px"}; font-weight: 800; line-height: 56px; text-align: center; margin: 0 0 16px 0;">${theme.glyph}</div>
+      ${tag ? `<p style="margin: 0 0 6px 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ${theme.color};">${escapeHtml(tag)}</p>` : ""}
       <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: #111827;">${escapeHtml(title)}</h1>
-      <p style="margin: 0 0 28px 0; font-size: 14px; color: #6B7280; line-height: 1.6;">${escapeHtml(lead)}</p>
+      <p style="margin: 0 0 ${rows ? "22px" : "28px"} 0; font-size: 14.5px; color: #6B7280; line-height: 1.6;">${escapeHtml(lead)}</p>
+      ${rows ? `<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F7F9FC; border-radius: 16px; padding: 6px 18px; margin: 0 0 26px 0;">${rows}</table>` : ""}
       <a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: ${BRAND_BLUE}; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; padding: 14px 28px; border-radius: 999px;">${escapeHtml(cta)}</a>
       <p style="margin: 28px 0 0 0; font-size: 12px; color: #9CA3AF; line-height: 1.5;">Recebeste este e-mail porque tens uma conta na Nuvi. Podes desligar estes avisos em Gerir conta.</p>
     `,
   );
-  return deliver({ to: email, subject: title, html, text: `${title}\n\n${lead}\n\n${cta}: ${safeUrl}` }, "Aviso");
+  const text = `${tag ? `${tag}\n` : ""}${title}\n\n${lead}\n${facts.map((f) => `\n${f.label}: ${f.value}`).join("")}\n\n${cta}: ${safeUrl}`;
+  return deliver({ to: email, subject: title, html, text }, "Aviso");
 }

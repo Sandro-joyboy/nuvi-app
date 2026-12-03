@@ -15,9 +15,9 @@ Estado a 4/12/2026 (madrugada), depois do ciclo completo: mensagens, avisos, ped
 | 1.5 | Login com Google | 🟡 | App em "Testing": só utilizadores de teste entram. Publicar a app no Google (pede domínio próprio e verificação). |
 | 1.6 | Domínio próprio (ex.: nuvi.ao) | ❌ | Comprar, ligar ao Vercel, atualizar `APP_URL`, Google OAuth e e-mail. |
 | 1.7 | Pagamentos às marcas (carregar carteira) | 🟡 | **AppyPay ligada e testada contra um servidor falso** (Multicaixa Express + referência, webhook confirmado pela API, `nuvi.charges`). Falta: contrato com a AppyPay (comercial@appy.co.ao), credenciais em `APPYPAY_*` no Vercel, registar o webhook, testar no ambiente `app-tst`. Faturas. |
-| 1.8 | Pagamentos aos criadores (levantamentos) | 🟡 | Marca paga por vídeo com o saldo (`payments/pay`); criador guarda o método (Express/Unitel/Afrimoney/IBAN) e pede o levantamento (`nuvi.withdrawals`). Falta: a Nuvi marcar como pago (hoje só por SQL; precisa de painel admin) e, mais tarde, pagar via AppyPay. |
+| 1.8 | Pagamentos aos criadores (levantamentos) | ✅ | Marca paga por vídeo com o saldo (`payments/pay`); criador guarda o método (Express/Unitel/Afrimoney/IBAN) e pede o levantamento (`nuvi.withdrawals`). A equipa marca em processamento / pago / recusado em `/admin` (e-mails em `ADMIN_EMAILS`); o criador recebe aviso e e-mail. Mais tarde: pagar via AppyPay. |
 | 1.9 | Notificações em tempo real | 🟡 | Polling leve: mensagens 15–30 s, sino/ganhos 60 s, e ao voltar ao separador. Realtime fica para depois. |
-| 1.10 | E-mails de aviso (não só login) | ✅ | Candidatura, vídeo, pedido, mensagem (só quando não há nada por ler), pagamento, carregamento. O criador pode desligar em Gerir conta. |
+| 1.10 | E-mails de aviso (não só login) | ✅ | Candidatura, vídeo, pedido, mensagem (só quando não há nada por ler), pagamento, carregamento, levantamento. Cada tipo tem símbolo e cor, e os principais levam factos (campanha, marca, valor, método). O criador pode desligar em Gerir conta. |
 | 1.11 | Métricas das redes (visualizações, likes) | 🟡 | Instagram/Facebook por OAuth da Meta (seguidores, token cifrado) **testado contra servidor falso**; criador cola o link do post. Falta: criar a app na Meta (META_APP_ID/SECRET, verificação do negócio), TikTok/YouTube, visualizações por post. |
 | 1.12 | Monitorização de erros | ❌ | Sentry (ou Vercel Observability) com alertas. |
 | 1.13 | Analytics do produto | ❌ | Vercel Analytics ou PostHog: registos, candidaturas, entregas por dia. |
@@ -30,7 +30,7 @@ Estado a 4/12/2026 (madrugada), depois do ciclo completo: mensagens, avisos, ped
 
 Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 
-1. **Marca regista-se** → código por e-mail → onboarding da empresa → painel. ✅
+1. **Marca regista-se** → código por e-mail → onboarding da empresa → painel com "Primeiros passos" (marca, campanha, criador, carteira). ✅
 2. **Marca cria campanha** (tipo, redes, nº de vídeos, pagamento, briefing, capa) → publica. ✅
 3. **Criador regista-se** → código → onboarding (nome, idade, nichos, redes, província) → Início. ✅
 4. **Criador vê a campanha** em Explorar e candidata-se. ✅
@@ -114,7 +114,8 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 - [x] Área do criador sem "em breve". Falta rever Definições da marca (partes "em breve") e Descobrir.
 
 **Operação**
-- [ ] Painel interno (admin): ver contas, campanhas, entregas, pagamentos; bloquear abusos; resolver disputas.
+- [x] Painel interno (admin): levantamentos em `/admin` (lista com número completo, copiar, marcar pago/recusado com nota).
+- [ ] Painel interno (admin): contas, campanhas, entregas; bloquear abusos; resolver disputas.
 - [ ] Suporte: e-mail/WhatsApp de ajuda visível nas duas áreas.
 - [x] Limpeza diária: Vercel Cron às 3h chama `/api/cron/cleanup` (precisa de `CRON_SECRET`).
 - [ ] Testes automáticos (os de `sec/`) a correr antes de cada merge para `main`.
@@ -135,5 +136,5 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 
 1. **AppyPay**: pedir a conta de comerciante (comercial@appy.co.ao), criar os métodos GPO (Express) e REF (referência) no portal, e pôr no Vercel: `APPYPAY_CLIENT_ID`, `APPYPAY_CLIENT_SECRET`, `APPYPAY_RESOURCE`, `APPYPAY_AUTH_URL`, `APPYPAY_API_URL`, `APPYPAY_GPO_METHOD`, `APPYPAY_REF_METHOD`, `APPYPAY_WEBHOOK_TOKEN`. Registar o webhook `https://nuvi-use.vercel.app/api/webhooks/appypay?token=<APPYPAY_WEBHOOK_TOKEN>`. Até lá, "Carregar carteira" diz que abre em breve.
 2. **Meta**: criar a app em developers.facebook.com (Facebook Login, permissões `pages_show_list`, `instagram_basic`, `pages_read_engagement`), redirect `https://nuvi-use.vercel.app/api/creator/social/meta/callback`, e pôr `META_APP_ID` e `META_APP_SECRET` no Vercel. Até lá, o botão "Ligar" não aparece.
-3. **Levantamentos**: quando um criador pede, a Nuvi paga fora da plataforma e marca `nuvi.withdrawals.status = 'pago'` (precisa de painel admin; para já, SQL).
+3. **Levantamentos**: põe o teu e-mail em `ADMIN_EMAILS` na Vercel (vírgulas para vários). Depois abre `/admin` com a tua conta: vês cada pedido com o número ou IBAN, pagas fora da Nuvi e marcas como pago (com a referência) ou recusas com motivo. O criador recebe o aviso e o e-mail.
 4. Domínio próprio, e-mail transacional, senha da BD e chave do Supabase novas (ver secção 1).

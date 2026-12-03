@@ -11,6 +11,7 @@ import {
   Video01Icon,
 } from "@hugeicons/core-free-icons";
 import SquircleTile from "@/app/components/squircle/SquircleTile";
+import FirstSteps from "./FirstSteps";
 import PerformanceCard from "./PerformanceCard";
 import { Card, EmptyState, SectionHeader, ViewAllButton } from "./ui";
 import { useDashboard } from "./dashboard-context";
@@ -42,6 +43,7 @@ export default function HomeView() {
   return (
     <div className="mx-auto grid w-full max-w-[1360px] grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-5">
+        <FirstSteps />
         <PerformanceCard />
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

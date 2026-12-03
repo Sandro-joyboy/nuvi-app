@@ -153,7 +153,13 @@ export async function sendMessage(accountId: string, body: Record<string, unknow
     // E-mail só quando a marca não tinha nada por ler: uma troca rápida não enche a caixa de entrada.
     void notifyCompany(
       companyId,
-      { title: "Nova mensagem", body: `${text(name, 60)} enviou-te uma mensagem.`, tag: "Mensagem", href: "/painel/mensagens" },
+      {
+        title: "Nova mensagem",
+        body: `${text(name, 60)} enviou-te uma mensagem.`,
+        tag: "Mensagem",
+        href: "/painel/mensagens",
+        facts: [{ label: "De", value: text(name, 60) }],
+      },
       unreadBefore.rows[0].n === 0,
     );
     return { conversationId: id, created, message: { id: key, body: message, mine: true, at: rows[0].at.toISOString() } as CreatorMessage };
@@ -191,6 +197,7 @@ export async function tellCreatorAboutMessage(companyId: string, key: string, ha
       body: `${text(c.name, 80) || "Uma marca"} enviou-te uma mensagem.`,
       tag: "Mensagem",
       href: `/criador/mensagens/${c.id}`,
+      facts: [{ label: "De", value: text(c.name, 80) || "Uma marca" }],
     },
     !hadUnread,
   );

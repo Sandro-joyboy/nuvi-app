@@ -1,15 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ACCOUNT_COOKIE } from "@/lib/account-cookie";
+import { isAdmin } from "@/lib/admin-list";
 import { areaOf, homeOf, safeNext } from "@/lib/routes";
-import {
-  accountIdOf,
-  clearSessionCookies,
-  getSession,
-  readSessionToken,
-  SESSION_COOKIE,
-  setAccountCookie,
-  type Session,
-} from "@/lib/session";
+import { accountIdOf, clearSessionCookies, getSession, readSessionToken, SESSION_COOKIE, setAccountCookie, type Session } from "@/lib/session";
 
 /**
  * Cada conta só abre a sua área: marcas em /painel, /campanhas e /onboarding; criadores em /criador.
@@ -23,9 +16,7 @@ export async function proxy(request: NextRequest) {
 
   // Convites são públicos. Um endereço mal escrito (ex.: "%ff") fazia o Next dar erro 500.
   if (pathname.startsWith("/convite/")) {
-    return /^\/convite\/[\w.-]{1,400}$/.test(pathname)
-      ? NextResponse.next()
-      : NextResponse.redirect(new URL("/convite/invalido", request.url));
+    return /^\/convite\/[\w.-]{1,400}$/.test(pathname) ? NextResponse.next() : NextResponse.redirect(new URL("/convite/invalido", request.url));
   }
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
@@ -42,6 +33,14 @@ export async function proxy(request: NextRequest) {
     // Cookie inválido ou expirado: limpa-o.
     if (token) clearSessionCookies(res);
     return res;
+  }
+
+  // Área da equipa: só para os e-mails em ADMIN_EMAILS. Para os outros não existe (404 a sério).
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    if (isAdmin(session.email)) return NextResponse.next();
+    const missing = request.nextUrl.clone();
+    missing.pathname = "/nao-encontrado";
+    return NextResponse.rewrite(missing, { status: 404 });
   }
 
   const res =
@@ -80,6 +79,8 @@ async function findSession(request: NextRequest, token: string | undefined): Pro
 export const config = {
   matcher: [
     "/painel/:path*",
+    "/admin/:path*",
+    "/admin",
     "/onboarding/:path*",
     "/campanhas/:path*",
     "/dashboard/:path*",

@@ -147,6 +147,7 @@ async function settleCharge(id: string) {
     body: `${kz} Kz entraram na tua carteira.`,
     tag: "Pagamento",
     href: "/painel/pagamentos",
+    facts: [{ label: "Valor", value: `${kz} Kz` }],
   });
 }
 
@@ -230,6 +231,11 @@ export async function payPayouts(companyId: string, body: Record<string, unknown
       body: `${kz} Kz por ${text(r.title, 80) || "um vídeo"}${r.campaign ? ` em ${text(r.campaign, 120)}` : ""}. Já podes pedir o levantamento.`,
       tag: "Pagamento",
       href: "/criador/carteira",
+      facts: [
+        { label: "Valor", value: `${kz} Kz` },
+        { label: "Vídeo", value: text(r.title, 80) || "Vídeo" },
+        { label: "Campanha", value: text(r.campaign, 120) },
+      ],
     });
   }
   void activity(
@@ -371,4 +377,105 @@ export async function cancelWithdrawal(accountId: string, id: string) {
   if (!own.rows[0]) throw notFound();
   const { rowCount } = await query("delete from nuvi.withdrawals where id = $1 and creator_id = $2 and status = 'pedido'", [id, accountId]);
   if (rowCount !== 1) throw new ApiError(409, "Este levantamento já está a ser processado.");
+}
+
+/* ---------------- Equipa da Nuvi: pagar os levantamentos ---------------- */
+
+export interface AdminWithdrawal extends Omit<Withdrawal, "method"> {
+  /** Completo, sem máscara: a equipa precisa do número para pagar. */
+  method: PayoutMethod;
+  creator: { id: string; name: string; handle: string; email: string };
+  /** Quanto o criador ainda tem por levantar depois deste pedido. */
+  balanceKz: number;
+}
+
+export async function listAllWithdrawals(): Promise<AdminWithdrawal[]> {
+  const { rows } = await query<{
+    id: string;
+    amount_kz: string;
+    status: Withdrawal["status"];
+    method: PayoutMethod;
+    note: string;
+    created_at: Date;
+    decided_at: Date | null;
+    creator_id: string;
+    name: string;
+    handle: string;
+    email: string;
+    balance: string;
+  }>(
+    `select w.id, w.amount_kz, w.status, w.method, w.note, w.created_at, w.decided_at, c.id as creator_id, c.name, c.handle, a.email,
+       (select coalesce(sum(amount_kz), 0) from nuvi.payouts where creator_id = c.id and status = 'pago')
+       - (select coalesce(sum(amount_kz), 0) from nuvi.withdrawals where creator_id = c.id and status <> 'recusado') as balance
+     from nuvi.withdrawals w join nuvi.creators c on c.id = w.creator_id join nuvi.accounts a on a.id = c.id
+     order by (w.status in ('pedido', 'processamento')) desc, w.created_at desc limit 500`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    amountKz: Number(r.amount_kz),
+    status: r.status,
+    method: r.method,
+    note: r.note,
+    createdAt: r.created_at.toISOString(),
+    decidedAt: r.decided_at?.toISOString() ?? null,
+    creator: { id: r.creator_id, name: r.name, handle: r.handle, email: r.email },
+    balanceKz: Number(r.balance),
+  }));
+}
+
+const KIND_LABEL: Record<PayoutMethod["kind"], string> = {
+  express: "Multicaixa Express",
+  unitel: "Unitel Money",
+  afrimoney: "Afrimoney",
+  transferencia: "Transferência bancária",
+};
+
+const NEXT_STATUS: Record<Withdrawal["status"], Withdrawal["status"][]> = {
+  pedido: ["processamento", "pago", "recusado"],
+  processamento: ["pago", "recusado"],
+  pago: [],
+  recusado: [],
+};
+
+/** A equipa marca um levantamento como em processamento, pago ou recusado: { status, note? }. */
+export async function decideWithdrawal(id: string, body: Record<string, unknown>) {
+  if (!isUuid(id)) throw notFound();
+  const status = (["processamento", "pago", "recusado"] as const).find((s) => s === body.status);
+  if (!status) throw new ApiError(400, "Escolhe um estado válido.");
+  const note = text(body.note, 300);
+  if (status === "recusado" && !note) throw new ApiError(400, "Diz ao criador porque foi recusado.");
+  const r = await transaction(async (q) => {
+    const cur = await q<{ status: Withdrawal["status"]; creator_id: string; amount_kz: string; method: PayoutMethod }>(
+      "select status, creator_id, amount_kz, method from nuvi.withdrawals where id = $1 for update",
+      [id],
+    );
+    const w = cur.rows[0];
+    if (!w) throw notFound();
+    if (!NEXT_STATUS[w.status].includes(status)) throw new ApiError(409, `Este levantamento já está ${w.status}.`);
+    await q(
+      "update nuvi.withdrawals set status = $2, note = $3, decided_at = case when $2 = 'processamento' then null else now() end where id = $1",
+      [id, status, note],
+    );
+    return w;
+  });
+  const kz = Number(r.amount_kz).toLocaleString("pt-PT");
+  if (status === "pago")
+    void notifyCreator(r.creator_id, {
+      title: "Levantamento pago",
+      body: `A Nuvi enviou-te ${kz} Kz${note ? `. ${note}` : "."}`,
+      tag: "Pagamento",
+      href: "/criador/carteira",
+      facts: [
+        { label: "Valor", value: `${kz} Kz` },
+        { label: "Para", value: `${KIND_LABEL[r.method.kind]} · ${r.method.name}` },
+      ],
+    });
+  if (status === "recusado")
+    void notifyCreator(r.creator_id, {
+      title: "Levantamento recusado",
+      body: `O levantamento de ${kz} Kz não foi feito: ${note}`,
+      tag: "Pagamento",
+      href: "/criador/carteira",
+    });
+  return { id, status, note };
 }

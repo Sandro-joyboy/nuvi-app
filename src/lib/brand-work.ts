@@ -84,6 +84,8 @@ export async function decide(kind: keyof typeof WORK, companyId: string, body: R
   if (!status) throw new ApiError(400, "Escolhe uma decisão válida.");
   // `table` vem da lista acima, nunca do pedido. Um pedido que espera pelo criador só muda do lado dele.
   const waiting = kind === "requests" ? "and w.status <> 'criador'" : "";
+  // Quanto cada vídeo aprovado paga, para o e-mail ao criador.
+  const amounts = new Map<string, number>();
   const rows = await transaction(async (q) => {
     const { rows } = await q<Decided>(
       `with mine as (
@@ -108,6 +110,7 @@ export async function decide(kind: keyof typeof WORK, companyId: string, body: R
     if (kind === "submissions") {
       for (const r of rows) {
         if (status === "aprovada") {
+          amounts.set(r.id, 0);
           // Um pagamento por vídeo aprovado, uma só vez.
           const first = await q<{ n: number }>(
             `select count(*)::int as n from nuvi.payouts p join nuvi.submissions s on s.id = p.submission_id
@@ -115,6 +118,7 @@ export async function decide(kind: keyof typeof WORK, companyId: string, body: R
             [r.campaign_id, r.creator_id],
           );
           const amount = payFor(asObj(r.form), first.rows[0].n === 0);
+          amounts.set(r.id, amount);
           if (amount > 0) {
             await q(
               `insert into nuvi.payouts (company_id, creator_id, submission_id, amount_kz, due_at)
@@ -135,13 +139,17 @@ export async function decide(kind: keyof typeof WORK, companyId: string, body: R
   for (const r of rows) {
     const campaign = text(r.campaign, 120) || "a campanha";
     const brand = text(r.brand, 80) || "A marca";
-    const n = noticeFor(kind, status, r, campaign, brand);
+    const n = noticeFor(kind, status, r, campaign, brand, amounts.get(r.id) ?? 0);
     if (n) void notifyCreator(r.creator_id, n);
   }
 }
 
-function noticeFor(kind: keyof typeof WORK, status: string, r: Decided, campaign: string, brand: string) {
+function noticeFor(kind: keyof typeof WORK, status: string, r: Decided, campaign: string, brand: string, amount: number) {
   const title = text(r.title, 80) || "o teu vídeo";
+  const facts = [
+    { label: "Campanha", value: campaign },
+    { label: "Marca", value: brand },
+  ];
   if (kind === "applicants") {
     if (status === "aceite")
       return {
@@ -149,6 +157,7 @@ function noticeFor(kind: keyof typeof WORK, status: string, r: Decided, campaign
         body: `${brand} aceitou-te em ${campaign}. Já podes entregar o teu vídeo.`,
         tag: "Candidatura",
         href: `/criador/campanhas/${r.campaign_id}`,
+        facts,
       };
     if (status === "recusado")
       return {
@@ -161,7 +170,17 @@ function noticeFor(kind: keyof typeof WORK, status: string, r: Decided, campaign
   if (kind === "submissions") {
     const href = `/criador/campanhas/${r.campaign_id}`;
     if (status === "aprovada")
-      return { title: "Vídeo aprovado", body: `${brand} aprovou ${title} em ${campaign}. Publica-o e cola o link do post.`, tag: "Entrega", href };
+      return {
+        title: "Vídeo aprovado",
+        body: `${brand} aprovou ${title} em ${campaign}. Publica-o e cola o link do post.`,
+        tag: "Entrega",
+        href,
+        facts: [
+          { label: "Vídeo", value: title },
+          ...facts,
+          ...(amount > 0 ? [{ label: "Valor", value: `${amount.toLocaleString("pt-PT")} Kz` }] : []),
+        ],
+      };
     if (status === "criador")
       return {
         title: "A marca pediu alterações",

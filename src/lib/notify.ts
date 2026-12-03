@@ -1,6 +1,6 @@
 import "server-only";
 import { query } from "./db";
-import { sendEventEmail } from "./email";
+import { sendEventEmail, type EmailFact } from "./email";
 
 // Avisos dentro da Nuvi (o sino) e por e-mail, para marcas e criadores. Nunca falham o pedido
 // que os origina: um aviso que não sai fica só nos registos do servidor.
@@ -12,6 +12,8 @@ export interface Notice {
   tag: string;
   /** Página da Nuvi para onde o aviso leva. */
   href?: string;
+  /** Só para o e-mail: factos curtos (valor, campanha, marca). */
+  facts?: EmailFact[];
 }
 
 /** Endereço do site para os e-mails. Sem APP_URL (desenvolvimento), usa o endereço local. */
@@ -35,9 +37,15 @@ export async function notifyCreator(accountId: string, n: Notice, email = true) 
   ).catch(() => ({ rows: [] as { email: string; alerts: boolean }[] }));
   const to = rows[0];
   if (!to?.alerts) return;
-  void sendEventEmail({ email: to.email, title: n.title, lead: n.body, cta: "Abrir a Nuvi", url: `${appUrl()}${n.href ?? "/criador"}` }).catch(
-    log("E-mail ao criador"),
-  );
+  void sendEventEmail({
+    email: to.email,
+    title: n.title,
+    lead: n.body,
+    cta: "Abrir a Nuvi",
+    url: `${appUrl()}${n.href ?? "/criador"}`,
+    tag: n.tag,
+    facts: n.facts,
+  }).catch(log("E-mail ao criador"));
 }
 
 /** Aviso no sino da marca e por e-mail à conta da empresa. */
@@ -55,9 +63,15 @@ export async function notifyCompany(companyId: string, n: Notice, email = true) 
     [companyId],
   ).catch(() => ({ rows: [] as { email: string }[] }));
   if (!rows[0]) return;
-  void sendEventEmail({ email: rows[0].email, title: n.title, lead: n.body, cta: "Abrir o painel", url: `${appUrl()}${n.href ?? "/painel"}` }).catch(
-    log("E-mail à marca"),
-  );
+  void sendEventEmail({
+    email: rows[0].email,
+    title: n.title,
+    lead: n.body,
+    cta: "Abrir o painel",
+    url: `${appUrl()}${n.href ?? "/painel"}`,
+    tag: n.tag,
+    facts: n.facts,
+  }).catch(log("E-mail à marca"));
 }
 
 /** Linha na atividade do Início da marca. */
