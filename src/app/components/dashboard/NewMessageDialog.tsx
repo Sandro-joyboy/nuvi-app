@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraft } from "@/app/components/session";
 import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, SentIcon } from "@hugeicons/core-free-icons";
@@ -25,11 +26,16 @@ export default function NewMessageDialog(props: NewMessageDialogProps) {
 
 function DialogBody({ to: fixed, onClose, onSent }: Omit<NewMessageDialogProps, "open">) {
   const [to, setTo] = useState("");
-  const [body, setBody] = useState("");
+  // Guardado enquanto se escreve (sessão que cai, página que recarrega). Fechar ou enviar limpa.
+  const [body, setBody, clearBody] = useDraft(`nova-mensagem:${fixed?.handle ?? ""}`);
+  const close = () => {
+    clearBody();
+    onClose();
+  };
   const panelRef = useRef<HTMLDivElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  useDialog(true, onClose, panelRef, fixed ? bodyRef : toRef);
+  useDialog(true, close, panelRef, fixed ? bodyRef : toRef);
 
   const recipient = fixed ? { name: fixed.name, handle: `@${fixed.handle}` } : to.trim().replace(/^@+/, "") ? parseRecipient(to) : null;
   const canSend = !!recipient && recipient.handle.length > 1 && body.trim().length > 0;
@@ -37,6 +43,7 @@ function DialogBody({ to: fixed, onClose, onSent }: Omit<NewMessageDialogProps, 
   const submit = () => {
     if (!canSend) return;
     const id = startConversation(fixed ?? to, body);
+    clearBody();
     onSent(id);
   };
 
@@ -45,7 +52,7 @@ function DialogBody({ to: fixed, onClose, onSent }: Omit<NewMessageDialogProps, 
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-(--nv-scrim) backdrop-blur-[3px] sm:items-start sm:px-4 sm:pt-[12vh]"
-      onPointerDown={(e) => e.target === e.currentTarget && onClose()}
+      onPointerDown={(e) => e.target === e.currentTarget && close()}
     >
       <div
         ref={panelRef}
@@ -60,7 +67,7 @@ function DialogBody({ to: fixed, onClose, onSent }: Omit<NewMessageDialogProps, 
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Fechar"
             className="lg-control flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-(--nv-text)"
           >
@@ -134,7 +141,7 @@ function DialogBody({ to: fixed, onClose, onSent }: Omit<NewMessageDialogProps, 
             <div className="ml-auto flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={close}
                 className="lg-control sq h-11 cursor-pointer rounded-full px-4 text-[14px] font-semibold text-(--nv-text)"
               >
                 Cancelar

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isAdmin } from "@/lib/admin-list";
 import { videoKeyFor } from "@/lib/deliveries";
 import { takeLimit } from "@/lib/limits";
 import { unavailable } from "@/lib/request";
@@ -17,7 +18,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const wait = await takeLimit([{ key: `video:${session.accountId}`, max: 600, windowMs: 10 * 60_000 }]);
     if (wait > 0) return new NextResponse(null, { status: 429, headers: { "Retry-After": String(wait) } });
     const { id } = await context.params;
-    const key = await videoKeyFor(id, session.accountId, session.role);
+    // A equipa da Nuvi também vê (para decidir disputas e moderar entregas).
+    const key = await videoKeyFor(id, session.accountId, isAdmin(session.email) ? "admin" : session.role);
     if (!key) return new NextResponse(null, { status: 404 });
     return NextResponse.redirect(await viewUrl(key), 302);
   } catch (error) {

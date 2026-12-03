@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { OfflineBanner, Toaster } from "@/app/components/feedback";
+import { SessionExpiredDialog } from "@/app/components/session";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -23,7 +25,7 @@ import { LogoutDialog } from "@/app/components/auth/Logout";
 import { levelOf } from "@/lib/creator-model";
 import { useEarnings } from "./data";
 import { LevelGem, Progress } from "./parts";
-import NotificationsSheet from "./views/NotificationsSheet";
+import Sky from "./Sky";
 
 type Icon = typeof Home03Icon;
 
@@ -129,7 +131,7 @@ function Count({ n, className = "" }: { n: number; className?: string }) {
 }
 
 /** Nível, avaliação e sequência de dias, no topo. Só números reais. */
-function TopPills({ earnings: d, onBell }: { earnings: ReturnType<typeof useEarnings>["data"]; onBell: () => void }) {
+function TopPills({ earnings: d }: { earnings: ReturnType<typeof useEarnings>["data"] }) {
   if (!d) return null;
   const { level, next, left } = levelOf(d.approvedVideos);
   const rated = d.ratings > 0;
@@ -155,37 +157,107 @@ function TopPills({ earnings: d, onBell }: { earnings: ReturnType<typeof useEarn
         <HugeiconsIcon icon={StarIcon} size={19} strokeWidth={2} className="text-[#FFB800]" />
         <span className={`tabular-nums ${rated ? "" : "text-(--nv-text-2)"}`}>{rated ? d.rating.toLocaleString("pt-PT") : "—"}</span>
       </Link>
-      <span
+      <Link
+        href="/criador/ofensiva"
         className={pill}
         title={
           d.streakDays
             ? `${d.streakDays} ${d.streakDays === 1 ? "dia seguido" : "dias seguidos"} a entregar vídeos`
             : "Entrega um vídeo para começar a sequência"
         }
-        aria-label={`Sequência: ${d.streakDays} dias`}
+        aria-label={`Ofensiva: ${d.streakDays} ${d.streakDays === 1 ? "dia" : "dias"}`}
       >
         <HugeiconsIcon icon={FireIcon} size={19} strokeWidth={2} className={d.streakDays ? "text-[#FF6A00]" : "text-[#FF6A00]/60"} />
         <span className="tabular-nums">{d.streakDays}</span>
-      </span>
-      <button
-        type="button"
-        onClick={onBell}
-        aria-haspopup="dialog"
-        aria-label={d.unread ? `Avisos: ${d.unread} por ler` : "Avisos"}
-        title="Avisos"
-        className={`${pill} relative !w-[38px] cursor-pointer justify-center !px-0`}
+      </Link>
+      <Link
+        href="/criador/atividade"
+        aria-label={d.unread ? `Atividade: ${d.unread} por ler` : "Atividade"}
+        title="Atividade"
+        className={`${pill} relative !w-[38px] justify-center !px-0`}
       >
         <HugeiconsIcon icon={Notification02Icon} size={19} strokeWidth={1.9} />
         <Count n={d.unread} className="absolute -top-1 -right-1" />
-      </button>
+      </Link>
     </>
+  );
+}
+
+/** A foto no canto: abre o menu com Perfil, Portfólio, Conta e Sair. */
+function AvatarMenu({ name, avatar, onLeave }: { name: string; avatar: string | null; onLeave: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  // Mudar de página fecha o menu.
+  const [seen, setSeen] = useState(pathname);
+  if (seen !== pathname) {
+    setSeen(pathname);
+    setOpen(false);
+  }
+  const item = "flex h-11 items-center gap-3 rounded-[12px] px-3 text-[14.5px] font-semibold transition-colors hover:bg-(--nv-fill)";
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="A tua conta"
+        onClick={() => setOpen((v) => !v)}
+        className="block cursor-pointer rounded-full shadow-[0_0_0_2px_var(--nv-solid),0_2px_8px_-2px_var(--nv-shadow)] transition-transform duration-300 active:scale-95"
+      >
+        <CreatorAvatar name={name} avatar={avatar} size={38} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="nuvi-pop sq absolute top-[calc(100%+10px)] right-0 z-50 w-[236px] origin-top-right rounded-[20px] bg-(--nv-solid) p-1.5 shadow-[0_0_0_1px_var(--nv-line),0_18px_40px_-16px_var(--nv-shadow)]"
+        >
+          <div className="flex items-center gap-3 px-3 pt-2.5 pb-3">
+            <CreatorAvatar name={name} avatar={avatar} size={40} />
+            <span className="min-w-0 truncate text-[15px] font-bold">{name}</span>
+          </div>
+          <div className="border-t border-(--nv-line) pt-1.5">
+            <Link role="menuitem" href="/criador/perfil" className={item}>
+              <HugeiconsIcon icon={UserCircleIcon} size={20} strokeWidth={1.8} className="text-(--nv-text-2)" /> Perfil
+            </Link>
+            <Link role="menuitem" href="/criador/portfolio" className={item}>
+              <HugeiconsIcon icon={Note01Icon} size={20} strokeWidth={1.8} className="text-(--nv-text-2)" /> Portfólio
+            </Link>
+            <Link role="menuitem" href="/criador/conta" className={item}>
+              <HugeiconsIcon icon={Settings01Icon} size={20} strokeWidth={1.8} className="text-(--nv-text-2)" /> Conta
+            </Link>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onLeave();
+              }}
+              className={`${item} w-full cursor-pointer text-[#D70015] dark:text-[#FF6961]`}
+            >
+              <HugeiconsIcon icon={Logout01Icon} size={20} strokeWidth={1.8} /> Sair
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
 export default function CreatorShell({ name, avatar, children }: { name: string; avatar: string | null; children: ReactNode }) {
   const pathname = usePathname() ?? "/criador";
   const [leaving, setLeaving] = useState(false);
-  const [bell, setBell] = useState(false);
   const earnings = useEarnings();
   const unreadMessages = earnings.data?.unreadMessages ?? 0;
   const badgeOf = (href: string) => (href === "/criador/mensagens" ? unreadMessages : 0);
@@ -247,22 +319,16 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
         </div>
       </aside>
 
-      {/* Área principal: branca, como o resto da plataforma */}
+      {/* Área principal: o céu da Nuvi, parado, com o conteúdo por cima */}
       <div className="relative min-w-0 flex-1">
+        <Sky />
         <header className="relative z-30 px-4 py-4 sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[820px] items-center justify-end gap-2">
             <Link href="/criador" aria-label="Início" className="mr-auto lg:hidden">
               <Image src="/Logo-icon.svg" alt="" width={250} height={167} priority unoptimized className="h-9 w-auto" />
             </Link>
-            <TopPills earnings={earnings.data} onBell={() => setBell(true)} />
-            <Link
-              href="/criador/conta"
-              aria-label="Conta"
-              title="Conta"
-              className="shrink-0 rounded-full shadow-[0_0_0_2px_var(--nv-solid),0_2px_8px_-2px_var(--nv-shadow)] transition-transform duration-300 active:scale-95"
-            >
-              <CreatorAvatar name={name} avatar={avatar} size={38} />
-            </Link>
+            <TopPills earnings={earnings.data} />
+            <AvatarMenu name={name} avatar={avatar} onLeave={() => setLeaving(true)} />
           </div>
         </header>
         <main className="relative z-10 mx-auto w-full max-w-[720px] px-4 pt-4 pb-32 sm:px-6 lg:pb-16">{children}</main>
@@ -299,7 +365,9 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
       </nav>
 
       {leaving && <LogoutDialog onClose={() => setLeaving(false)} />}
-      {bell && <NotificationsSheet onClose={() => setBell(false)} onChanged={earnings.reload} />}
+      <Toaster />
+      <OfflineBanner />
+      <SessionExpiredDialog />
     </div>
   );
 }

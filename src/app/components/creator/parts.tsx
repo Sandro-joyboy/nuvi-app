@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Airplane01Icon,
+  ArrowLeft02Icon,
   ArrowRight01Icon,
   Camera01Icon,
   Coffee02Icon,
@@ -156,6 +157,61 @@ export function PageTitle({ children, text }: { children: ReactNode; text?: stri
     <div>
       <h1 className={ui.pageTitle}>{children}</h1>
       {text && <p className="mt-1 text-[14.5px] text-(--nv-text-2)">{text}</p>}
+    </div>
+  );
+}
+
+/** Título com o botão redondo de voltar (Atividade, Ofensiva) e uma ação à direita. */
+export function BackTitle({ href, children, action }: { href: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3">
+      <Link
+        href={href}
+        aria-label="Voltar"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-(--nv-solid) text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line),0_4px_12px_-6px_var(--nv-shadow)] transition-transform active:scale-95"
+      >
+        <HugeiconsIcon icon={ArrowLeft02Icon} size={20} strokeWidth={2} />
+      </Link>
+      <h1 className={`${ui.pageTitle} min-w-0 flex-1 truncate`}>{children}</h1>
+      {action}
+    </div>
+  );
+}
+
+/** Pílulas de filtro, como em Atividade e Explorar: a escolhida fica azul clara com contorno. */
+export function FilterPills<T extends string>({
+  label,
+  value,
+  onChange,
+  items,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  items: { id: T; label: string; count?: number }[];
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
+      {items.map((i) => {
+        const on = i.id === value;
+        return (
+          <button
+            key={i.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(i.id)}
+            className={`sq inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold transition-shadow ${
+              on
+                ? "bg-(--nv-accent-soft) text-[#0A84D6] shadow-[0_0_0_2px_#4EA7EB] dark:text-[#7CC4F5]"
+                : "bg-(--nv-solid) text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line),0_3px_10px_-6px_var(--nv-shadow)] hover:shadow-[0_0_0_1px_var(--nv-line-strong)]"
+            }`}
+          >
+            {i.label}
+            {i.count !== undefined && i.count > 0 && <span className="text-[12px] opacity-60 tabular-nums">{i.count}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

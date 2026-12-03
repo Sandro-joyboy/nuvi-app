@@ -4,7 +4,7 @@ import { sendWelcomeEmail } from "@/lib/email";
 import { isEmail } from "@/lib/email-address";
 import { appOrigin, redirectInside } from "@/lib/request";
 import { isRole, safeNext, type Role } from "@/lib/routes";
-import { GOOGLE_STATE_COOKIE, startLogin } from "@/lib/session";
+import { GOOGLE_STATE_COOKIE, blockedLogin, startLogin } from "@/lib/session";
 
 interface GoogleIdToken {
   aud: string;
@@ -92,6 +92,7 @@ export async function GET(request: NextRequest) {
     const email = claims.email.toLowerCase();
     const { role } = saved;
     const next = safeNext(saved.next, role);
+    if (await blockedLogin(email, role)) return fail("conta-suspensa");
     const { twoFactor, setCookies } = await startLogin({
       email,
       role,

@@ -1,8 +1,8 @@
 "use client";
 
+import { LoadError } from "@/app/components/feedback";
 import Link from "next/link";
 import GlassIcon from "@/app/components/dashboard/GlassIcon";
-import { Notice } from "@/app/components/auth/ui";
 import { fmtListTime } from "@/app/components/dashboard/messages";
 import { useConversations, type Conversation } from "../data";
 import { PageTitle, Panel, ui } from "../parts";
@@ -59,14 +59,17 @@ function Row({ c }: { c: Conversation }) {
 }
 
 export default function MessagesView() {
-  const { data, error, loading } = useConversations();
+  const { data, error, loading, reload } = useConversations();
   const items = data?.items ?? [];
 
   return (
     <div className="flex flex-col gap-6">
       <PageTitle text="As conversas com as marcas das tuas campanhas.">Mensagens</PageTitle>
-      {error && !data && <Notice>{error}</Notice>}
-      {loading && !data ? (
+      {error && !data ? (
+        <Panel>
+          <LoadError message={error} onRetry={reload} />
+        </Panel>
+      ) : loading && !data ? (
         <Panel className="h-40 animate-pulse motion-reduce:animate-none">{null}</Panel>
       ) : items.length === 0 ? (
         <section className={`${ui.card} flex min-h-[340px] flex-col items-center justify-center px-6 py-12 text-center`}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useDraft } from "@/app/components/session";
+import { LoadError } from "@/app/components/feedback";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -12,7 +14,8 @@ import { BrandMark } from "./MessagesView";
 /** Uma conversa com a marca. As mensagens novas chegam de 15 em 15 segundos. */
 export default function ConversationView({ id }: { id: string }) {
   const { data, error, loading, reload } = useConversation(id);
-  const [text, setText] = useState("");
+  // O que estou a escrever fica guardado se a sessão cair ou a página recarregar.
+  const [text, setText, clearText] = useDraft(`conversa:${id}`);
   const [sending, setSending] = useState(false);
   const [fail, setFail] = useState("");
   // As que acabei de enviar, até o servidor as devolver.
@@ -38,7 +41,7 @@ export default function ConversationView({ id }: { id: string }) {
     setSending(false);
     if (!r.ok || !r.data) return setFail(r.error);
     setSent((l) => [...l, r.data!.message]);
-    setText("");
+    clearText();
     input.current?.focus();
     reload();
   };
@@ -58,7 +61,9 @@ export default function ConversationView({ id }: { id: string }) {
       <div className="flex flex-col gap-6">
         {back}
         <Panel className={loading ? "h-80 animate-pulse motion-reduce:animate-none" : "py-12 text-center"}>
-          {loading ? null : (
+          {loading ? null : error && error !== "Não encontrado." ? (
+            <LoadError compact message={error} onRetry={reload} />
+          ) : (
             <>
               <p className="text-[17px] font-bold">Conversa não encontrada</p>
               <p className="mt-1 text-[13.5px] text-(--nv-text-2)">

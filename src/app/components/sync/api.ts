@@ -1,6 +1,7 @@
 "use client";
 
 import { activeCompany, currentAccount } from "@/app/components/account-storage";
+import { sessionExpired } from "@/app/components/session";
 
 export interface ApiResult<T> {
   /** 0 = sem ligação ao servidor. */
@@ -40,6 +41,8 @@ export async function api<T>(
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
+    // Sem sessão numa área com conta: pede para voltar a entrar (os rascunhos ficam guardados).
+    if (res.status === 401 && /^\/api\/(brand|creator|account|admin)\//.test(url)) sessionExpired();
     const json: unknown = res.status === 204 ? null : await res.json();
     return {
       status: res.status,

@@ -84,6 +84,11 @@ export interface OpenCampaign {
   applied: boolean;
   /** A marca convidou este criador. */
   invited: boolean;
+  /** O criador guardou-a (o coração). */
+  saved: boolean;
+  /** Último dia para candidaturas, ou "" se é contínua. */
+  endsOn: string;
+  createdAt: string;
 }
 
 /** O valor principal e a unidade: "10 000 Kz" + "por vídeo". Sem valor definido, "A combinar". */

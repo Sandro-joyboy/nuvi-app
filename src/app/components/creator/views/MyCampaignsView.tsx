@@ -1,5 +1,7 @@
 "use client";
 
+import ConfirmDialog from "@/app/components/campaigns/ConfirmDialog";
+import { LoadError, toast } from "@/app/components/feedback";
 import type { GlassIconName } from "@/app/components/dashboard/GlassIcon";
 import { useState } from "react";
 import Link from "next/link";
@@ -25,12 +27,16 @@ export function ApplicationRow({ application: a, onChanged }: { application: MyA
   const done = tabOf(a) === "concluida";
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState("");
+  const [asking, setAsking] = useState(false);
   const cancel = async () => {
-    if (!confirm("Cancelar esta candidatura? A marca deixa de te ver nesta campanha.")) return;
+    if (busy) return;
     setBusy(true);
+    setFail("");
     const r = await cancelApplication(a.id);
     setBusy(false);
     if (!r.ok) return setFail(r.error);
+    setAsking(false);
+    toast("Candidatura cancelada");
     onChanged?.();
   };
   const body = (
@@ -78,14 +84,26 @@ export function ApplicationRow({ application: a, onChanged }: { application: MyA
           </Link>
           <button
             type="button"
-            onClick={cancel}
+            onClick={() => setAsking(true)}
             disabled={busy}
             className="cursor-pointer text-[13.5px] font-semibold text-(--nv-text-2) hover:text-(--nv-danger)"
           >
             {busy ? "A cancelar…" : "Cancelar candidatura"}
           </button>
-          {fail && <span className="text-[12.5px] font-medium text-(--nv-danger)">{fail}</span>}
+          {fail && !asking && <span className="text-[12.5px] font-medium text-(--nv-danger)">{fail}</span>}
         </div>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title="Cancelar a candidatura?"
+          body={`A ${a.campaign.brand} deixa de te ver em “${a.campaign.name}”. Podes voltar a candidatar-te enquanto a campanha estiver aberta.`}
+          error={fail || undefined}
+          confirmLabel={busy ? "A cancelar…" : "Cancelar candidatura"}
+          cancelLabel="Manter"
+          busy={busy}
+          onClose={() => !busy && setAsking(false)}
+          onConfirm={cancel}
+        />
       )}
     </div>
   );
@@ -150,13 +168,11 @@ export default function MyCampaignsView() {
         </Link>
       </div>
 
-      {error && !data && (
-        <p role="alert" className="text-[14px] font-medium text-(--nv-danger)">
-          {error}
-        </p>
-      )}
-
-      {loading && !data ? (
+      {error && !data ? (
+        <Panel>
+          <LoadError message={error} onRetry={reload} />
+        </Panel>
+      ) : loading && !data ? (
         <Panel className="h-40 animate-pulse motion-reduce:animate-none">{null}</Panel>
       ) : items.length === 0 ? (
         <Panel>

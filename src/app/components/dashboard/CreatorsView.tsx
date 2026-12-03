@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/app/components/feedback";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -510,7 +511,7 @@ export default function CreatorsView() {
                         {r.contact && (
                           <button
                             type="button"
-                            onClick={() => removeFromRoster(id)}
+                            onClick={() => removeFromRoster(id) && toast(`${name} saiu da lista`)}
                             aria-label={`Remover ${name}`}
                             title="Remover da lista"
                             className="ml-auto flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--nv-text-3) hover:bg-(--nv-fill) hover:text-[#D70015]"

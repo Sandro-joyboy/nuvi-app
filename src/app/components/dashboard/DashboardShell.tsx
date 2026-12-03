@@ -18,6 +18,8 @@ import { DashboardContext, type ComposeTo } from "./dashboard-context";
 import TrialDialog from "./TrialDialog";
 import PlanGate from "./PlanGate";
 import BrandSync from "@/app/components/sync/BrandSync";
+import { Toaster } from "@/app/components/feedback";
+import { SessionExpiredDialog } from "@/app/components/session";
 import { readNotifications } from "@/app/components/sync/live";
 import { serverNotifications, useWallet } from "./home-data";
 import { useList } from "./inbox";
@@ -345,6 +347,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
         <PlanGate />
         <BrandSync />
+        <Toaster />
+        <SessionExpiredDialog />
         <TrialDialog open={trialOpen} onClose={closeTrial} />
         <WalletModal open={walletOpen} onClose={() => setWalletOpen(false)} balance={balance} owed={owed} />
       </div>

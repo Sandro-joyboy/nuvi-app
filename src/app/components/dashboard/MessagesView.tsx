@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraft } from "@/app/components/session";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -292,7 +293,7 @@ function Thread({
   onBack: () => void;
   onDelete: () => void;
 }) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft, clearDraft] = useDraft(`marca-conversa:${convo.id}`);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -315,7 +316,7 @@ function Thread({
   const send = () => {
     if (!draft.trim()) return;
     sendMessage(convo.id, draft);
-    setDraft("");
+    clearDraft();
     inputRef.current?.focus();
   };
 

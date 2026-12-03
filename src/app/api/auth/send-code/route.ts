@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { sendVerificationCodeEmail } from "@/lib/email";
-import { isEmail } from "@/lib/email-address";
+import { isDisposable, isEmail } from "@/lib/email-address";
 import { cleanupSometimes, takeLimit } from "@/lib/limits";
 import { createChallenge, dropChallenge, OTP_COOKIE_NAME, OTP_TTL_MS } from "@/lib/otp";
 import { clientIp, readJson } from "@/lib/request";
@@ -15,6 +15,9 @@ export async function POST(request: NextRequest) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!isEmail(email)) {
     return NextResponse.json({ error: "Escreve um e-mail válido." }, { status: 400 });
+  }
+  if (isDisposable(email)) {
+    return NextResponse.json({ error: "Usa o teu e-mail de sempre. E-mails temporários não são aceites na Nuvi." }, { status: 400 });
   }
 
   try {

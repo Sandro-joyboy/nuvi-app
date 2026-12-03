@@ -1,6 +1,7 @@
 "use client";
 
 // Vídeo aberto em Entregas: leitor, decisão e comentários com o momento do vídeo.
+import { useDraft } from "@/app/components/session";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -96,7 +97,7 @@ export default function SubmissionReview({ submission: s }: { submission: Submis
   const latest = s.versions[s.versions.length - 1];
   const [versionId, setVersionId] = useState(latest.id);
   const [time, setTime] = useState(0);
-  const [text, setText] = useState("");
+  const [text, setText, clearText] = useDraft(`comentario:${s.id}`);
   const [needsNote, setNeedsNote] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -138,7 +139,7 @@ export default function SubmissionReview({ submission: s }: { submission: Submis
       createdAt: new Date().toISOString(),
     };
     addComment(s.id, comment);
-    setText("");
+    clearText();
     setNeedsNote(false);
   };
   const toggleResolved = (id: string) => resolveComment(s.id, id, !s.comments.find((c) => c.id === id)?.resolved);

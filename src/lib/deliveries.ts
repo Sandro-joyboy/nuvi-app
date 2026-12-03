@@ -255,7 +255,7 @@ export async function videoKeyFor(versionId: string, accountId: string, role: st
      join nuvi.submissions s on s.id = v.submission_id
      join nuvi.campaigns ca on ca.id = s.campaign_id
      join nuvi.companies co on co.id = ca.company_id
-     where v.id = $1 and case $3 when 'criador' then s.creator_id = $2 when 'marca' then co.account_id = $2 else false end`,
+     where v.id = $1 and case $3 when 'criador' then s.creator_id = $2 when 'marca' then co.account_id = $2 when 'admin' then true else false end`,
     [versionId, accountId, role],
   );
   return rows[0]?.object_key ?? null;

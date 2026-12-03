@@ -401,16 +401,20 @@ export function startSync(): () => void {
   const onBack = () => {
     if (document.visibilityState === "visible" && !running) schedule(500);
   };
+  // Perder a rede mostra logo o aviso, sem esperar pela próxima tentativa falhada.
+  const onLost = () => setProblem("offline");
   started++;
   if (started === 1) void round();
   window.addEventListener(DIRTY_EVENT, onChange);
   window.addEventListener("online", onBack);
+  window.addEventListener("offline", onLost);
   document.addEventListener("visibilitychange", onBack);
   return () => {
     started--;
     if (started === 0) clearTimeout(timer);
     window.removeEventListener(DIRTY_EVENT, onChange);
     window.removeEventListener("online", onBack);
+    window.removeEventListener("offline", onLost);
     document.removeEventListener("visibilitychange", onBack);
   };
 }

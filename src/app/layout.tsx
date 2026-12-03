@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import Analytics from "./components/Analytics";
 import SessionKeeper from "./components/auth/SessionKeeper";
 import { THEME_BOOT_SCRIPT } from "./components/dashboard/theme-boot";
 
@@ -74,6 +75,8 @@ export default function RootLayout({
       <body className="antialiased font-sans text-white">
         {children}
         <SessionKeeper />
+        {/* Só na Vercel: noutro sítio os scripts /_vercel/... não existem. */}
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   );

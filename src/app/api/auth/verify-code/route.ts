@@ -4,7 +4,7 @@ import { isEmail } from "@/lib/email-address";
 import { OTP_COOKIE_NAME, verifyChallenge } from "@/lib/otp";
 import { appOrigin, readJson } from "@/lib/request";
 import { isRole } from "@/lib/routes";
-import { startLogin } from "@/lib/session";
+import { blockedLogin, startLogin } from "@/lib/session";
 
 export async function POST(request: NextRequest) {
   const body = await readJson(request);
@@ -23,6 +23,8 @@ export async function POST(request: NextRequest) {
   try {
     const result = await verifyChallenge(request.cookies.get(OTP_COOKIE_NAME)?.value, email, code);
     if (!result.valid) return NextResponse.json({ error: result.reason }, { status: 400 });
+    const blocked = await blockedLogin(email, role);
+    if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
 
     const { twoFactor, setCookies } = await startLogin({ email, role, provider: "email" });
     const res = NextResponse.json({ ok: true, twoFactor });

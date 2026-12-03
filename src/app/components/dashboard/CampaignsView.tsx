@@ -19,6 +19,7 @@ import {
 import CampaignCreatedModal from "@/app/components/campaigns/CampaignCreatedModal";
 import { Cover } from "@/app/components/campaigns/fields";
 import ConfirmDialog from "@/app/components/campaigns/ConfirmDialog";
+import { toast } from "@/app/components/feedback";
 import {
   STEPS,
   TEMPLATES,
@@ -240,7 +241,14 @@ function CampaignsBody() {
                   <Link href={`/campanhas/nova?editar=${encodeURIComponent(c.id)}`} className={cardBtn}>
                     Ver e editar
                   </Link>
-                  <button type="button" onClick={() => updateCampaign(c.id, { archived: !c.archived })} className={cardBtn}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateCampaign(c.id, { archived: !c.archived });
+                      toast(c.archived ? "Campanha reativada" : "Campanha arquivada. Encontras em Arquivadas.");
+                    }}
+                    className={cardBtn}
+                  >
                     <HugeiconsIcon icon={Archive02Icon} size={15} strokeWidth={2} />
                     {c.archived ? "Reativar" : "Arquivar"}
                   </button>

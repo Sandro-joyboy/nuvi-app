@@ -18,6 +18,7 @@ const ERRORS: Record<string, string> = {
   "google-cancelado": "Cancelaste o login com Google. Podes tentar de novo.",
   "google-sem-email": "A tua conta Google não tem um e-mail confirmado.",
   "google-falhou": "Não foi possível entrar com o Google. Tenta de novo.",
+  "conta-suspensa": "Esta conta foi suspensa pela equipa da Nuvi. Se achas que é um engano, escreve para o suporte.",
 };
 
 /** Erro devolvido pelo regresso do Google (?erro=…). */

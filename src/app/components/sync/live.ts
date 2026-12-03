@@ -2,6 +2,7 @@
 
 // Dados que só existem no servidor: o trabalho dos criadores, os números, o dinheiro e os avisos.
 // Nas decisões, o ecrã muda logo. Se o servidor recusar, volta ao que estava e aparece um aviso.
+import { toast } from "@/app/components/feedback";
 import { activities, dailyStats, payouts, serverNotifications, topPosts, wallet } from "@/app/components/dashboard/home-data";
 import type { Activity, DailyStats, Payout, ServerNotification, TopPost, Wallet } from "@/app/components/dashboard/home-data";
 import { applicants, requests, submissions } from "@/app/components/dashboard/inbox";
@@ -60,19 +61,42 @@ export async function refreshOverview() {
 }
 
 /** Faz a ação. Se falhar, avisa e mostra outra vez o que está no servidor. */
-async function save(request: Promise<ApiResult<unknown>>, undo: () => void) {
+async function save(request: Promise<ApiResult<unknown>>, undo: () => void, done?: string) {
   version++;
   saving++;
   const r = await request;
   saving--;
   version++;
-  if (r.ok) return;
+  if (r.ok) {
+    if (done) toast(done);
+    return;
+  }
   undo();
   notify(r.error);
   void refreshInbox();
 }
 
 type Status = { applicants: ApplicantStatus; requests: RequestStatus; submissions: SubmissionStatus };
+
+// O que a marca lê depois de decidir, quando o servidor confirma. O criador é avisado por e-mail e no sino.
+const DONE: { [K in keyof Status]: Partial<Record<Status[K], (n: number) => string>> } = {
+  applicants: {
+    aceite: (n) => (n === 1 ? "Candidato aceite. Avisámos o criador." : `${n} candidatos aceites. Avisámos os criadores.`),
+    recusado: (n) => (n === 1 ? "Candidatura recusada" : `${n} candidaturas recusadas`),
+    pendente: () => "Voltou a ficar por decidir",
+  },
+  requests: {
+    aprovado: (n) => (n === 1 ? "Pedido aprovado" : `${n} pedidos aprovados`),
+    recusado: (n) => (n === 1 ? "Pedido recusado" : `${n} pedidos recusados`),
+    criador: () => "Devolvido ao criador",
+  },
+  submissions: {
+    aprovada: (n) => (n === 1 ? "Vídeo aprovado. Avisámos o criador." : `${n} vídeos aprovados. Avisámos os criadores.`),
+    criador: () => "Alterações pedidas ao criador",
+    recusada: (n) => (n === 1 ? "Vídeo recusado" : `${n} vídeos recusados`),
+    rever: () => "Voltou para revisão",
+  },
+};
 
 function decide<K extends keyof Status>(
   kind: K,
@@ -88,7 +112,11 @@ function decide<K extends keyof Status>(
       .map((x) => [x.id, x.status]),
   );
   list.update(ids, () => ({ status }));
-  void save(api("PATCH", companyPath(`/${kind}`), { ids, status }), () => list.update([...before.keys()], (x) => ({ status: before.get(x.id)! })));
+  void save(
+    api("PATCH", companyPath(`/${kind}`), { ids, status }),
+    () => list.update([...before.keys()], (x) => ({ status: before.get(x.id)! })),
+    (DONE[kind] as Partial<Record<string, (n: number) => string>>)[status]?.(ids.length),
+  );
 }
 
 export const decideApplicants = (ids: string[], status: ApplicantStatus) => decide("applicants", applicants, ids, status);

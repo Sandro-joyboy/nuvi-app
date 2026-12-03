@@ -74,7 +74,7 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 |---|---|---|
 | Onboarding | ✅ | — |
 | Início (ganhos, pendências, perfil, campanhas, próximos passos) | ✅ | Pendências reais: alterações pedidas, entrega, link por colar, pedido devolvido. |
-| Explorar (destaque, filtros, candidatar) | ✅ | Página de detalhe ✅. Convites das marcas aparecem primeiro ✅. Guardar campanhas (favoritos). |
+| Explorar (Para ti, Guardadas, pesquisa, painel de filtros, destaque) | ✅ | Página de detalhe ✅. Convites primeiro ✅. Guardar campanhas (coração) ✅. |
 | As minhas campanhas | ✅ | Concluídas e cancelar candidatura ✅. |
 | Entrega de vídeo (enviar, versões, comentários) | ✅ | Link do post, pedidos à marca e "Falar com a marca" ✅. Testar com vídeo real no telemóvel. |
 | Mensagens | ✅ | Lista e conversa, com por ler no menu. |
@@ -83,27 +83,28 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 | Perfil → Progresso | ✅ | — |
 | Conta (foto, redes, vídeos em destaque, pessoal) | ✅ | Instagram/Facebook por OAuth ✅ (quando `META_*` estiver no Vercel). |
 | Gerir conta (e-mail, 2FA, avisos por e-mail, aspeto, sair) | ✅ | Apagar conta ✅. |
-| Portfólio | ✅ | Página pública `/c/@` e "Copiar link" ✅. |
-| Notificações (o sino) | ✅ | Lista de avisos com links. |
+| Portfólio | ✅ | Página pública `/c/@` e "Copiar link" ✅. Desempenho por período (Tudo/6M/3M/1M/1S), visão geral, redes ✅. Visualizações e gostos só com as métricas da Meta. |
+| Atividade (o sino) | ✅ | Página com filtros, novas/anteriores e "Marcar lidas". |
+| Ofensiva | ✅ | Dias seguidos com entregas, semana, desafio 7/14/30 e marcos (sem prémios falsos). |
 
 ---
 
 ## 5. Detalhes que não podem passar
 
 **Estados em todos os ecrãs**
-- [ ] A carregar (esqueleto), vazio (com ação), erro (com "Tentar de novo"), sem internet.
-- [ ] Botões com estado "a enviar…" e bloqueados contra duplo clique.
-- [ ] Confirmação antes de ações sem volta (recusar, arquivar, apagar, sair).
-- [ ] Mensagem de sucesso depois de cada ação (guardado, enviado, aceite).
+- [x] A carregar (esqueleto), vazio (com ação), erro (com "Tentar de novo"), sem internet (faixa em baixo).
+- [x] Botões com estado "a enviar…" e bloqueados contra duplo clique.
+- [x] Confirmação antes de ações sem volta (cancelar candidatura, cancelar levantamento, desligar rede, arquivar, apagar, sair).
+- [x] Mensagem de sucesso depois de cada ação (guardado, enviado, aceite).
 
 **Telemóvel**
 - [x] Testar todos os ecrãs a 360 px (Android barato é o público principal): 32 ecrãs sem nada a sair da largura. Falta testar num telemóvel real.
 - [ ] Envio de vídeo pela galeria e pela câmara, com rede lenta (3G) e retoma.
-- [ ] Teclado não tapa campos; barra de baixo não tapa botões.
+- [x] Teclado não tapa campos; barra de baixo não tapa botões (fundo do criador fixo, céu azul com nuvens).
 
 **Contas e segurança**
 - [ ] Mesmo e-mail como marca e criador: escolha clara ao entrar. ✅
-- [ ] Sessão expira → volta ao login sem perder o que estava a escrever.
+- [x] Sessão expira → aviso "A tua sessão terminou" e volta ao login no mesmo sítio; mensagens e comentários ficam guardados como rascunho.
 - [x] 2FA ✅ · Códigos de recuperação ✅ · Apagar conta e dados (Lei 22/11) ✅: dados pessoais saem; o que outras contas precisam fica como "Conta apagada". Com dinheiro em curso, não apaga.
 - [ ] Trocar senha da BD e a chave secreta do Supabase antes do lançamento.
 
@@ -115,8 +116,10 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 
 **Operação**
 - [x] Painel interno (admin): levantamentos em `/admin` (lista com número completo, copiar, marcar pago/recusado com nota).
-- [ ] Painel interno (admin): contas, campanhas, entregas; bloquear abusos; resolver disputas.
-- [ ] Suporte: e-mail/WhatsApp de ajuda visível nas duas áreas.
+- [x] Painel interno (admin): contas (suspender/reabrir), campanhas (esconder), entregas, disputas (a marca contesta um pagamento, a equipa decide). Tudo fica registado.
+- [x] E-mails descartáveis recusados no registo.
+- [x] Vercel Web Analytics e Speed Insights (sem a parte do endereço depois do "?").
+- [ ] Suporte: e-mail/WhatsApp de ajuda visível nas duas áreas (falta o contacto).
 - [x] Limpeza diária: Vercel Cron às 3h chama `/api/cron/cleanup` (precisa de `CRON_SECRET`).
 - [ ] Testes automáticos (os de `sec/`) a correr antes de cada merge para `main`.
 
@@ -137,4 +140,6 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 1. **AppyPay**: pedir a conta de comerciante (comercial@appy.co.ao), criar os métodos GPO (Express) e REF (referência) no portal, e pôr no Vercel: `APPYPAY_CLIENT_ID`, `APPYPAY_CLIENT_SECRET`, `APPYPAY_RESOURCE`, `APPYPAY_AUTH_URL`, `APPYPAY_API_URL`, `APPYPAY_GPO_METHOD`, `APPYPAY_REF_METHOD`, `APPYPAY_WEBHOOK_TOKEN`. Registar o webhook `https://nuvi-use.vercel.app/api/webhooks/appypay?token=<APPYPAY_WEBHOOK_TOKEN>`. Até lá, "Carregar carteira" diz que abre em breve.
 2. **Meta**: criar a app em developers.facebook.com (Facebook Login, permissões `pages_show_list`, `instagram_basic`, `pages_read_engagement`), redirect `https://nuvi-use.vercel.app/api/creator/social/meta/callback`, e pôr `META_APP_ID` e `META_APP_SECRET` no Vercel. Até lá, o botão "Ligar" não aparece.
 3. **Levantamentos**: põe o teu e-mail em `ADMIN_EMAILS` na Vercel (vírgulas para vários). Depois abre `/admin` com a tua conta: vês cada pedido com o número ou IBAN, pagas fora da Nuvi e marcas como pago (com a referência) ou recusas com motivo. O criador recebe o aviso e o e-mail.
-4. Domínio próprio, e-mail transacional, senha da BD e chave do Supabase novas (ver secção 1).
+4. **Analytics**: na Vercel, em app-nuvi → Analytics e Speed Insights, carregar em "Enable" (se ainda não estiver).
+5. **Suporte**: dizer qual o e-mail e o WhatsApp de ajuda.
+6. Domínio próprio, e-mail transacional, senha da BD e chave do Supabase novas (ver secção 1).

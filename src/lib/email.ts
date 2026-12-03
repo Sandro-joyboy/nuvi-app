@@ -285,6 +285,7 @@ const THEMES: Record<string, { glyph: string; color: string; soft: string }> = {
   Convite: { glyph: "✦", color: "#0076E8", soft: "#EAF5FD" },
   Entrega: { glyph: "▶", color: "#AF52DE", soft: "#F5ECFC" },
   Mensagem: { glyph: "✉", color: "#0076E8", soft: "#EAF5FD" },
+  Nuvi: { glyph: "●", color: "#0076E8", soft: "#EAF5FD" },
   Pagamento: { glyph: "Kz", color: "#15803D", soft: "#EAF9EE" },
   Pedido: { glyph: "☰", color: "#B25E00", soft: "#FFF4E5" },
   Publicação: { glyph: "★", color: "#AF52DE", soft: "#F5ECFC" },

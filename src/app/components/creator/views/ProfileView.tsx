@@ -1,5 +1,7 @@
 "use client";
 
+import ConfirmDialog from "@/app/components/campaigns/ConfirmDialog";
+import { LoadError, toast } from "@/app/components/feedback";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -37,13 +39,17 @@ function shrinkPhoto(file: File): Promise<string> {
 }
 
 export default function ProfileView() {
-  const { data } = useProfile();
-  const profile = data?.profile;
+  const q = useProfile();
+  const profile = q.data?.profile;
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Conta</h1>
       {profile ? (
         <ProfileForm key={profile.handle} profile={profile} />
+      ) : q.error ? (
+        <Panel>
+          <LoadError message={q.error} onRetry={q.reload} />
+        </Panel>
       ) : (
         <Panel className="h-72 animate-pulse motion-reduce:animate-none">{null}</Panel>
       )}
@@ -70,9 +76,26 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
   const videos = usePortfolio().data?.videos ?? [];
   const social = useSocial();
   const connected = social.data?.items ?? [];
-  const [tab, setTab] = useState<Tab>("redes");
+  // /criador/conta?ver=videos abre logo esse separador (o lápis do Portfólio vem para aqui).
+  const ver = useSearchParams().get("ver");
+  const [tab, setTab] = useState<Tab>(ver === "videos" || ver === "pessoal" ? ver : "redes");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Desligar uma rede pede confirmação: os seguidores deixam de aparecer às marcas.
+  const [unlink, setUnlink] = useState<{ id: PlatformId; label: string } | null>(null);
+  const [unlinking, setUnlinking] = useState(false);
+  const [unlinkFail, setUnlinkFail] = useState("");
+  const confirmUnlink = async () => {
+    if (!unlink || unlinking) return;
+    setUnlinking(true);
+    setUnlinkFail("");
+    const r = await disconnectSocial(unlink.id);
+    setUnlinking(false);
+    if (!r.ok) return setUnlinkFail(r.error);
+    toast(`${unlink.label} desligado`);
+    setUnlink(null);
+    social.reload();
+  };
   // Ao voltar do Facebook/Instagram, a rota traz ?rede=... com o resultado.
   const rede = useSearchParams().get("rede");
   useEffect(() => {
@@ -172,6 +195,7 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
     });
     setName((n) => n.trim().replace(/\s+/g, " "));
     setMsg({ ok: true, text: "Perfil guardado." });
+    toast("Perfil guardado");
     // O menu e o topo mostram o nome e a foto: atualiza-os.
     router.refresh();
   };
@@ -228,7 +252,23 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
             @{profile.handle}
             {province && ` · ${province}`}
           </p>
-          <Link href="/criador/conta/gerir" className={`${ui.secondaryBtn} mt-5`}>
+          {missing.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => (missing[0].id === "foto" ? fileRef.current?.click() : setTab(missing[0].id === "redes" ? "redes" : "pessoal"))}
+              className="mt-3 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-(--nv-accent-soft) px-3 text-[13px] font-semibold text-[#0A84D6] dark:text-[#7CC4F5]"
+            >
+              <span className="tabular-nums">{pct}% completo</span>
+              <span aria-hidden>·</span>
+              <span>Adiciona {missing[0].label.toLowerCase()}</span>
+            </button>
+          ) : (
+            <span className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#34C759]/14 px-3 text-[13px] font-semibold text-(--nv-success)">
+              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.2} />
+              Perfil completo
+            </span>
+          )}
+          <Link href="/criador/conta/gerir" className={`${ui.secondaryBtn} mt-4`}>
             Gerir conta
           </Link>
           {avatar && (
@@ -281,9 +321,9 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
                       {link ? (
                         <button
                           type="button"
-                          onClick={async () => {
-                            await disconnectSocial(p.id);
-                            social.reload();
+                          onClick={() => {
+                            setUnlinkFail("");
+                            setUnlink({ id: p.id, label: p.label });
                           }}
                           className="cursor-pointer text-[13px] font-semibold text-(--nv-text-2) hover:text-(--nv-danger)"
                         >
@@ -406,6 +446,19 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
             </PrimaryButton>
           </div>
         </div>
+      )}
+
+      {unlink && (
+        <ConfirmDialog
+          title={`Desligar o ${unlink.label}?`}
+          body="As marcas deixam de ver os teus seguidores desta rede. Podes voltar a ligar quando quiseres."
+          error={unlinkFail || undefined}
+          confirmLabel={unlinking ? "A desligar…" : "Desligar"}
+          busy={unlinking}
+          icon={Link04Icon}
+          onClose={() => !unlinking && setUnlink(null)}
+          onConfirm={confirmUnlink}
+        />
       )}
     </form>
   );

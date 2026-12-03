@@ -60,6 +60,8 @@ const PREF_OF: Record<string, string> = {
 
 /** A marca quer este aviso neste canal? Sem preferências guardadas, sim. */
 function wants(settings: unknown, channel: "email" | "app", tag: string) {
+  // Decisões da equipa da Nuvi (campanha escondida, disputa decidida) chegam sempre.
+  if (tag === "Nuvi") return true;
   const prefs = (settings as { notifications?: Record<string, Record<string, unknown>> } | null)?.notifications?.[channel];
   if (!prefs) return true;
   if (prefs.all === false) return false;

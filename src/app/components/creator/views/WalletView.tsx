@@ -1,5 +1,7 @@
 "use client";
 
+import ConfirmDialog from "@/app/components/campaigns/ConfirmDialog";
+import { failedOf, LoadError, toast } from "@/app/components/feedback";
 import Link from "next/link";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -19,7 +21,7 @@ import {
   type PayoutMethodView,
   type Withdrawal,
 } from "../data";
-import { LevelGem, Chevron, ProfileTabs, RowText, ui } from "../parts";
+import { LevelGem, Chevron, Panel, ProfileTabs, RowText, ui } from "../parts";
 
 const card = ui.card;
 const row = `${ui.card} flex items-center gap-3.5 p-4`;
@@ -50,18 +52,46 @@ export default function WalletView() {
   const balance = data?.balanceKz ?? 0;
   const approved = data?.approvedVideos ?? 0;
   const { level } = levelOf(approved);
-  const payments = usePortfolio().data?.payments;
+  const portfolio = usePortfolio();
+  const payments = portfolio.data?.payments;
   const wallet = useWallet();
+  const failed = failedOf([earnings, wallet, portfolio]);
   const method = wallet.data?.method ?? null;
   const withdrawals = wallet.data?.withdrawals ?? [];
   const openWithdrawal = withdrawals.find((w) => w.status === "pedido" || w.status === "processamento");
   const [editing, setEditing] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  // Cancelar um levantamento pede confirmação e não aceita duplo clique.
+  const [undoing, setUndoing] = useState<{ id: string; amountKz: number } | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [undoFail, setUndoFail] = useState("");
+  const confirmUndo = async () => {
+    if (!undoing || undoBusy) return;
+    setUndoBusy(true);
+    setUndoFail("");
+    const r = await cancelWithdrawal(undoing.id);
+    setUndoBusy(false);
+    if (!r.ok) return setUndoFail(r.error);
+    setUndoing(null);
+    changed();
+    toast("Levantamento cancelado. O dinheiro voltou ao saldo.");
+  };
 
   const changed = () => {
     wallet.reload();
     earnings.reload();
   };
+
+  if (failed)
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="sr-only">Dinheiro</h1>
+        <ProfileTabs current="/criador/carteira" />
+        <Panel>
+          <LoadError message={failed.message} onRetry={failed.retry} />
+        </Panel>
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -182,11 +212,11 @@ export default function WalletView() {
                     {w.status === "pedido" && (
                       <button
                         type="button"
-                        onClick={async () => {
-                          await cancelWithdrawal(w.id);
-                          changed();
+                        onClick={() => {
+                          setUndoFail("");
+                          setUndoing({ id: w.id, amountKz: w.amountKz });
                         }}
-                        className="shrink-0 text-[12.5px] font-semibold text-(--nv-text-2) hover:text-(--nv-danger)"
+                        className="shrink-0 cursor-pointer text-[12.5px] font-semibold text-(--nv-text-2) hover:text-(--nv-danger)"
                       >
                         Cancelar
                       </button>
@@ -227,6 +257,7 @@ export default function WalletView() {
           onSaved={(hadNone) => {
             setEditing(false);
             changed();
+            toast("Método de pagamento guardado");
             if (hadNone && balance >= MIN_WITHDRAW) setWithdrawing(true);
           }}
         />
@@ -239,7 +270,21 @@ export default function WalletView() {
           onDone={() => {
             setWithdrawing(false);
             changed();
+            toast("Levantamento pedido. Avisamos-te quando for pago.");
           }}
+        />
+      )}
+      {undoing && (
+        <ConfirmDialog
+          title="Cancelar o levantamento?"
+          body={`Os ${fmtNum(undoing.amountKz)} Kz voltam ao teu saldo. Podes pedir outra vez quando quiseres.`}
+          error={undoFail || undefined}
+          confirmLabel={undoBusy ? "A cancelar…" : "Cancelar pedido"}
+          cancelLabel="Manter"
+          busy={undoBusy}
+          icon={MoneyReceive01Icon}
+          onClose={() => !undoBusy && setUndoing(null)}
+          onConfirm={confirmUndo}
         />
       )}
     </div>
@@ -280,6 +325,7 @@ function MethodDialog({ method, onClose, onSaved }: { method: PayoutMethodView |
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setFail("");
     const r = await savePayoutMethod(kind === "transferencia" ? { kind, name, iban } : { kind, name, phone });
@@ -375,6 +421,7 @@ function WithdrawDialog({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setFail("");
     const r = await requestWithdrawal(value);

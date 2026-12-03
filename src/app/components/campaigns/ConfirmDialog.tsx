@@ -11,6 +11,8 @@ export default function ConfirmDialog({
   body,
   error,
   confirmLabel,
+  cancelLabel = "Cancelar",
+  busy = false,
   icon = Delete02Icon,
   onConfirm,
   onClose,
@@ -19,6 +21,9 @@ export default function ConfirmDialog({
   body: string;
   error?: string;
   confirmLabel: string;
+  cancelLabel?: string;
+  /** A ação está a decorrer: os botões ficam bloqueados (nada de duplo clique). */
+  busy?: boolean;
   icon?: typeof Delete02Icon;
   onConfirm: () => void;
   onClose: () => void;
@@ -61,14 +66,16 @@ export default function ConfirmDialog({
             ref={cancel}
             type="button"
             onClick={onClose}
+            disabled={busy}
             className="lg-control sq h-11 cursor-pointer rounded-full text-[14px] font-semibold"
           >
-            Cancelar
+            {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="sq h-11 cursor-pointer rounded-full bg-[#D70015] text-[14px] font-semibold text-white"
+            disabled={busy}
+            className="sq h-11 cursor-pointer rounded-full bg-[#D70015] text-[14px] font-semibold text-white disabled:cursor-wait disabled:opacity-60"
           >
             {confirmLabel}
           </button>

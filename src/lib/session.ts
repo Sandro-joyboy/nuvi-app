@@ -93,10 +93,19 @@ export async function getSession(token: string | undefined | null): Promise<Acco
   const { rows } = await query<AccountRow>(
     `select a.id, a.email, a.role, a.name, a.picture
      from nuvi.sessions s join nuvi.accounts a on a.id = s.account_id
-     where s.id_hash = $1 and s.expires_at > now()`,
+     where s.id_hash = $1 and s.expires_at > now() and a.blocked_at is null`,
     [hashId(s.id)]
   );
   return rows[0] ? toSession(s, rows[0]) : null;
+}
+
+/** Conta bloqueada pela equipa da Nuvi: não volta a entrar. Mensagem para mostrar, ou null. */
+export async function blockedLogin(email: string, role: Role): Promise<string | null> {
+  const { rows } = await query<{ blocked: boolean }>(
+    "select blocked_at is not null as blocked from nuvi.accounts where email = $1 and role = $2",
+    [email, role]
+  );
+  return rows[0]?.blocked ? "Esta conta foi suspensa pela equipa da Nuvi. Se achas que é um engano, escreve para o suporte." : null;
 }
 
 /* ---------------- Cookies ---------------- */

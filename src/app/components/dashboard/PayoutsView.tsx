@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -19,7 +19,9 @@ import { useDashboard } from "./dashboard-context";
 import { requirePlan } from "./plan-gate";
 import { useCompany } from "./companies";
 import { payouts, useWallet, type Payout } from "./home-data";
-import { payCreators } from "@/app/components/sync/live";
+import { payCreators, refreshOverview } from "@/app/components/sync/live";
+import { api, companyPath } from "@/app/components/sync/api";
+import { toast } from "@/app/components/feedback";
 import { useDialog } from "./useDialog";
 import { fmtShortDay, useList } from "./inbox";
 import { PersonAvatar, searchText } from "./inbox-ui";
@@ -54,12 +56,14 @@ const TAB_OF: Record<Payout["status"], PayoutTab> = {
   processamento: "pendentes",
   pago: "historico",
   disputa: "disputas",
+  cancelado: "disputas",
 };
 const STATUS_LABEL: Record<Payout["status"], string> = {
   pendente: "Por pagar",
   processamento: "Em processamento",
   pago: "Pago",
-  disputa: "Em disputa",
+  disputa: "Em análise",
+  cancelado: "Cancelado",
 };
 
 /** `now` = 0 enquanto a página não está no browser. */
@@ -82,6 +86,7 @@ export default function PayoutsView() {
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const [contesting, setContesting] = useState<Payout | null>(null);
   const money = useWallet();
   const all = useList(payouts);
   const pending = all.filter((p) => p.status === "pendente");
@@ -237,10 +242,25 @@ export default function PayoutsView() {
                     <span className="block truncate text-[12.5px] text-(--nv-text-2)">
                       {[p.title || (p.bonus ? "Bónus" : "Pagamento"), fmtShortDay(p.paidAt ?? p.createdAt)].join(" · ")}
                     </span>
+                    {p.status === "disputa" && (
+                      <span className="mt-0.5 block text-[12px] text-(--nv-text-3)">A equipa da Nuvi está a analisar. Motivo: {p.disputeReason}</span>
+                    )}
+                    {p.resolution && p.status !== "disputa" && (
+                      <span className="mt-0.5 block text-[12px] text-(--nv-text-3)">Decisão da Nuvi: {p.resolution}</span>
+                    )}
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block text-[14px] font-bold text-(--nv-text) tabular-nums">{fmtKz(p.amount)}</span>
                     <span className="block text-[12px] text-(--nv-text-2)">{STATUS_LABEL[p.status]}</span>
+                    {p.status === "pendente" && (
+                      <button
+                        type="button"
+                        onClick={() => setContesting(p)}
+                        className="mt-0.5 cursor-pointer text-[12px] font-semibold text-(--nv-text-3) hover:text-[#D70015]"
+                      >
+                        Contestar
+                      </button>
+                    )}
                   </span>
                 </li>
               ))}
@@ -264,7 +284,7 @@ export default function PayoutsView() {
                     ? "Os pagamentos aparecem aqui assim que aprovares conteúdos de criadores nas tuas campanhas."
                     : tab === "historico"
                       ? "Todos os comprovativos e transferências em Kwanzas ficam guardados aqui."
-                      : "Qualquer revisão de pagamento com um criador é tratada de forma simples por aqui."}
+                      : "Se um vídeo aprovado tiver um problema, carrega em “Contestar” no pagamento. A equipa da Nuvi decide e avisa os dois lados."}
               </p>
 
               {tab === "pendentes" && !noMatch && (
@@ -362,6 +382,83 @@ export default function PayoutsView() {
           }}
         />
       )}
+      {contesting && <DisputeDialog payout={contesting} onClose={() => setContesting(null)} />}
+    </div>
+  );
+}
+
+/** A marca contesta um pagamento por fazer. A equipa da Nuvi analisa e decide. */
+function DisputeDialog({ payout: p, onClose }: { payout: Payout; onClose: () => void }) {
+  const panel = useRef<HTMLFormElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const busyRef = useRef(false);
+  useDialog(true, () => !busyRef.current && onClose(), panel, field);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
+  const ready = reason.trim().length >= 15;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready || busy) return;
+    busyRef.current = true;
+    setBusy(true);
+    setFail("");
+    const r = await api("POST", companyPath(`/payments/${p.id}/dispute`), { reason: reason.trim() });
+    busyRef.current = false;
+    setBusy(false);
+    if (!r.ok) return setFail(r.error);
+    void refreshOverview();
+    toast("Disputa aberta. A equipa da Nuvi vai analisar.");
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-(--nv-scrim) backdrop-blur-[3px] sm:items-center sm:p-4"
+      onPointerDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <form
+        ref={panel}
+        onSubmit={submit}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="disputa-titulo"
+        className="sq w-full max-w-[460px] rounded-t-[28px] bg-(--nv-panel) p-5 text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_30px_80px_-20px_var(--nv-shadow)] sm:rounded-[28px] sm:p-6"
+      >
+        <h2 id="disputa-titulo" className="text-[20px] leading-tight font-bold tracking-[-0.025em]">
+          Contestar pagamento
+        </h2>
+        <p className="mt-1 text-[13.5px] text-(--nv-text-2)">
+          {fmtKz(p.amount)} a {p.creator.name} por {p.title || "um vídeo"}. Fica em análise e não o pagas até a equipa da Nuvi decidir.
+        </p>
+        <label className="mt-4 block">
+          <span className="mb-1.5 block text-[12.5px] font-semibold text-(--nv-text-2)">O que se passa?</span>
+          <textarea
+            ref={field}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={4}
+            maxLength={500}
+            placeholder="Ex.: o criador apagou o post dois dias depois de publicar."
+            className="lg-control sq w-full resize-none rounded-[16px] px-3.5 py-3 text-[14.5px] outline-none"
+          />
+        </label>
+        <p className="mt-1 text-[12px] text-(--nv-text-3)">O criador é avisado de que o pagamento está em análise.</p>
+        {fail && (
+          <p role="alert" className="mt-2 text-[13px] font-medium text-[#D70015] dark:text-[#FF6961]">
+            {fail}
+          </p>
+        )}
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onClose} disabled={busy} className="lg-control sq h-11 cursor-pointer rounded-full text-[14px] font-semibold">
+            Cancelar
+          </button>
+          <button type="submit" disabled={!ready || busy} className="nuvi-btn sq !h-11 justify-center disabled:cursor-not-allowed disabled:opacity-50">
+            {busy ? "A enviar…" : "Abrir disputa"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/app/components/feedback";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
@@ -49,6 +50,16 @@ export default function DeliveryView({ campaignId }: { campaignId: string }) {
         <BackLink />
         <Panel className="h-28 animate-pulse motion-reduce:animate-none">{null}</Panel>
         <Panel className="h-56 animate-pulse motion-reduce:animate-none">{null}</Panel>
+      </div>
+    );
+  }
+  if (!data && error && error !== "Não encontrado.") {
+    return (
+      <div className="flex flex-col gap-6">
+        <BackLink />
+        <Panel>
+          <LoadError message={error} onRetry={reload} />
+        </Panel>
       </div>
     );
   }

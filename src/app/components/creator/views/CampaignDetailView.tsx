@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError, toast } from "@/app/components/feedback";
 import Link from "next/link";
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -56,7 +57,9 @@ export default function CampaignDetailView({ id }: { id: string }) {
       <div className="flex flex-col gap-6">
         {back}
         <Panel className={loading ? "h-80 animate-pulse motion-reduce:animate-none" : "py-12 text-center"}>
-          {loading ? null : (
+          {loading ? null : error && error !== "Não encontrado." ? (
+            <LoadError compact message={error} onRetry={reload} />
+          ) : (
             <>
               <p className="text-[17px] font-bold">Campanha não encontrada</p>
               <p className="mt-1 text-[13.5px] text-(--nv-text-2)">
@@ -70,11 +73,13 @@ export default function CampaignDetailView({ id }: { id: string }) {
   }
 
   const apply = async () => {
+    if (busy) return;
     setBusy(true);
     setFail("");
     const r = await applyTo([c.id]);
     setBusy(false);
     if (!r.ok) return setFail(r.error);
+    toast(`Candidatura enviada à ${c.brand}`);
     reload();
   };
 

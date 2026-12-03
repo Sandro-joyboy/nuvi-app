@@ -73,6 +73,8 @@ export interface Earnings {
   balanceKz: number;
   approvedVideos: number;
   streakDays: number;
+  /** Dias (AAAA-MM-DD, hora de Luanda) com entregas nas últimas 6 semanas, hoje e o recorde. */
+  streak: { today: string; days: string[]; best: number };
   alerts: number;
   unread: number;
   unreadMessages: number;
@@ -101,6 +103,8 @@ export const saveProfile = (input: ProfileInput) => api<{ profile: CreatorProfil
 export const setEmailAlerts = (on: boolean) => api<null>("PUT", "/api/creator/alerts", { on });
 
 export const applyTo = (campaignIds: string[]) => api<{ added: number }>("POST", "/api/creator/applications", { campaignIds });
+export const saveCampaign = (id: string, saved: boolean) =>
+  saved ? api<{ saved: boolean }>("PUT", `/api/creator/campaigns/${id}/save`, {}) : api<{ saved: boolean }>("DELETE", `/api/creator/campaigns/${id}/save`);
 export const cancelApplication = (id: string) => api<null>("DELETE", `/api/creator/applications/${id}`);
 
 /* ---------------- Avisos ---------------- */

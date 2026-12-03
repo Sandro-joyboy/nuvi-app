@@ -56,6 +56,7 @@ export async function deleteAccount(account: AccountSession) {
       await q("delete from nuvi.applications where creator_id = $1 and status = 'pendente'", [id]);
       await q("delete from nuvi.creator_requests where creator_id = $1 and status in ('pendente', 'criador')", [id]);
       await q("delete from nuvi.campaign_invites where creator_id = $1", [id]);
+      await q("delete from nuvi.campaign_saves where creator_id = $1", [id]);
       await q("delete from nuvi.social_accounts where creator_id = $1", [id]);
       await q("delete from nuvi.notifications where account_id = $1", [id]);
       // A marca guarda a conversa (também é dela), mas deixa de saber quem era e de lhe poder escrever.

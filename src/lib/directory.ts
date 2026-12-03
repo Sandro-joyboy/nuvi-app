@@ -7,6 +7,7 @@ import { NICHES, type NicheId } from "./creator-model";
 import { query, transaction } from "./db";
 import type { CreatorProfileForBrand, DirectoryCreator, InviteCampaign } from "./directory-model";
 import { notifyCreator } from "./notify";
+import { CAMPAIGN_LIVE, creatorLive } from "./visibility";
 
 // Descobrir: os criadores que publicaram o perfil, com o que fizeram na Nuvi.
 // Nunca devolve e-mails, idade exata nem dados da conta.
@@ -61,7 +62,7 @@ const toCreator = (r: Row): DirectoryCreator => ({
 /** As campanhas desta marca abertas a candidaturas (e por isso a convites). */
 async function openCampaigns(companyId: string): Promise<InviteCampaign[]> {
   const { rows } = await query<{ key: string; form: Partial<CampaignForm> }>(
-    `select key, form - 'cover' as form from nuvi.campaigns where company_id = $1 and ready and not archived order by updated_at desc limit 50`,
+    `select key, form - 'cover' as form from nuvi.campaigns ca where company_id = $1 and ready and not archived and ${CAMPAIGN_LIVE} order by updated_at desc limit 50`,
     [companyId],
   );
   return rows.filter((r) => isOpen(r.form)).map((r) => ({ id: r.key, name: text(r.form.name, 120) || "Campanha" }));
@@ -71,7 +72,7 @@ export async function listDirectory(companyId: string) {
   const [creators, campaigns, sent] = await Promise.all([
     query<Row>(
       `select cr.id, cr.name, cr.handle, cr.avatar, cr.location, cr.niches, cr.platforms, cr.created_at, ${STATS}
-       from nuvi.creators cr where cr.listed and cr.onboarded_at is not null
+       from nuvi.creators cr where cr.listed and cr.onboarded_at is not null and ${creatorLive("cr")}
        order by cr.created_at desc limit 300`,
       [companyId],
     ),
@@ -106,7 +107,7 @@ export async function creatorForBrand(companyId: string, rawHandle: string): Pro
     `select cr.id, cr.name, cr.handle, cr.avatar, cr.location, cr.niches, cr.platforms, cr.created_at, ${STATS}
      from nuvi.creators cr
      where cr.handle = $2 and cr.onboarded_at is not null
-       and not exists (select 1 from nuvi.accounts ac where ac.id = cr.id and ac.deleted_at is not null) and (
+       and ${creatorLive("cr")} and (
        cr.listed
        or exists (select 1 from nuvi.applications a join nuvi.campaigns ca on ca.id = a.campaign_id where a.creator_id = cr.id and ca.company_id = $1)
        or exists (select 1 from nuvi.conversations c where c.creator_id = cr.id and c.company_id = $1)
@@ -164,12 +165,15 @@ export async function inviteCreator(companyId: string, rawHandle: string, body: 
   const sent = await transaction(async (q) => {
     // Um convite de cada vez por marca: a contagem do limite não pode ser ultrapassada em paralelo.
     await q("select pg_advisory_xact_lock(hashtext('invites:' || $1))", [companyId]);
-    const creator = await q<{ id: string }>("select id from nuvi.creators where handle = $1 and listed and onboarded_at is not null", [handle]);
+    const creator = await q<{ id: string }>(
+      `select id from nuvi.creators cr where handle = $1 and listed and onboarded_at is not null and ${creatorLive("cr")}`,
+      [handle],
+    );
     if (!creator.rows[0]) throw notFound();
     const campaign = await q<{ id: string; form: Partial<CampaignForm>; brand: string }>(
       `select ca.id, ca.form - 'cover' as form, coalesce(nullif(ca.form ->> 'brand', ''), co.name) as brand
        from nuvi.campaigns ca join nuvi.companies co on co.id = ca.company_id
-       where ca.company_id = $1 and ca.key = $2 and ca.ready and not ca.archived`,
+       where ca.company_id = $1 and ca.key = $2 and ca.ready and not ca.archived and ${CAMPAIGN_LIVE}`,
       [companyId, body.campaign],
     );
     const c = campaign.rows[0];

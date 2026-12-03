@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError, toast } from "@/app/components/feedback";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { BankIcon, Copy01Icon, MoneySend01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
@@ -72,8 +73,9 @@ export default function AdminWithdrawals() {
         ))}
       </div>
 
-      {list.error && <p className="text-[13.5px] font-semibold text-(--nv-danger)">{list.error}</p>}
-      {!list.loading && shown.length === 0 && (
+      {list.error && !list.data && <LoadError message={list.error} onRetry={list.reload} />}
+      {list.error && list.data && <p className="text-[13.5px] font-semibold text-(--nv-danger)">{list.error}</p>}
+      {!list.loading && !(list.error && !list.data) && shown.length === 0 && (
         <div className={`${ui.card} p-8 text-center text-[14px] text-(--nv-text-2)`}>
           {tab === "abertos" ? "Nenhum levantamento à espera. Está tudo pago." : "Ainda sem histórico."}
         </div>
@@ -206,12 +208,14 @@ function DecideDialog({
   const [fail, setFail] = useState("");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setFail("");
     const r = await api("PATCH", `/api/admin/withdrawals/${w.id}`, { status, note });
     setBusy(false);
-    if (r.ok) onDone();
-    else setFail(r.error);
+    if (!r.ok) return setFail(r.error);
+    toast(status === "pago" ? "Marcado como pago. Avisámos o criador." : status === "recusado" ? "Levantamento recusado" : "Em processamento");
+    onDone();
   };
   return (
     <Sheet title={TITLE[status]} onClose={onClose}>

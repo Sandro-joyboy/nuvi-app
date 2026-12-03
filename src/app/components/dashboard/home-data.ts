@@ -61,7 +61,10 @@ export interface Payout {
   title: string;
   amount: number;
   bonus: boolean;
-  status: "pendente" | "processamento" | "pago" | "disputa";
+  status: "pendente" | "processamento" | "pago" | "disputa" | "cancelado";
+  /** O que a marca escreveu ao contestar; e o que a equipa da Nuvi decidiu. */
+  disputeReason?: string | null;
+  resolution?: string | null;
   dueAt: string | null;
   createdAt: string;
   paidAt: string | null;

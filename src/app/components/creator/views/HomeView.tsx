@@ -18,6 +18,7 @@ import {
 import { fmtNum } from "@/app/components/campaigns/campaign-model";
 import { profileSteps } from "@/lib/creator-model";
 import { useApplications, useEarnings, useOpenCampaigns, useProfile, type TodoItem } from "../data";
+import { LoadError } from "@/app/components/feedback";
 import { CampaignThumb, NuviEmpty, Panel, Pay, Progress, Section, ui } from "../parts";
 import { ApplicationRow } from "./MyCampaignsView";
 
@@ -31,10 +32,15 @@ const TODO: Record<TodoItem["kind"], { title: string; action: string; icon: type
 };
 
 export default function HomeView() {
-  const profile = useProfile().data?.profile;
-  const earnings = useEarnings().data;
+  const profileQ = useProfile();
+  const earningsQ = useEarnings();
+  const profile = profileQ.data?.profile;
+  const earnings = earningsQ.data;
   const apps = useApplications();
   const open = useOpenCampaigns();
+  // Sem dados por causa de um erro: mais vale dizer que falhou do que mostrar 0 Kz ou "sem campanhas".
+  const all = [profileQ, earningsQ, apps, open];
+  const failed = all.find((q) => q.error && !q.data);
   const firstName = profile?.name.split(" ")[0] ?? "";
   const steps = profile ? profileSteps(profile) : [];
   const done = steps.filter((s) => s.done).length;
@@ -43,6 +49,16 @@ export default function HomeView() {
   const myApps = apps.data?.items ?? [];
   const todo = earnings?.todo ?? [];
   const suggestions = (open.data?.items ?? []).filter((c) => !c.applied).slice(0, 3);
+
+  if (failed)
+    return (
+      <div className="flex flex-col gap-8">
+        <h1 className={`${ui.pageTitle} min-h-9`}>Início</h1>
+        <Panel>
+          <LoadError message={failed.error} onRetry={() => all.forEach((q) => q.reload())} />
+        </Panel>
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-8">

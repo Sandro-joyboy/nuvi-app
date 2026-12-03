@@ -28,7 +28,8 @@ export const GET = brandRoute<{ company: string }>({}, async ({ companyId }) => 
     query(
       `select p.id, json_build_object('name', cr.name, 'handle', cr.handle, 'avatar', cr.avatar) as creator,
          coalesce(s.title, '') as title, p.amount_kz::float8 as amount, p.bonus, p.status,
-         p.due_at as "dueAt", p.created_at as "createdAt", p.paid_at as "paidAt"
+         p.due_at as "dueAt", p.created_at as "createdAt", p.paid_at as "paidAt",
+         p.dispute_reason as "disputeReason", p.resolution
        from nuvi.payouts p join nuvi.creators cr on cr.id = p.creator_id
        left join nuvi.submissions s on s.id = p.submission_id
        where p.company_id = $1 order by (p.status = 'pendente') desc, p.created_at desc limit 500`,

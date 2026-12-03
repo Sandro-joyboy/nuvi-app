@@ -1,5 +1,6 @@
 "use client";
 
+import { failedOf, LoadError } from "@/app/components/feedback";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, Briefcase01Icon, CheckmarkCircle02Icon, FireIcon, LockIcon, Money03Icon } from "@hugeicons/core-free-icons";
@@ -18,12 +19,23 @@ interface Badge {
 
 /** O nível do criador: o que já conquistou e o que falta. Tudo vem do que fez na Nuvi. */
 export default function LevelView({ tab }: { tab: "perfil" | "progresso" }) {
-  const earnings = useEarnings().data;
-  const profile = useProfile().data?.profile;
-  const apps = useApplications().data?.items;
-  const videos = usePortfolio().data?.videos;
+  const qs = [useEarnings(), useProfile(), useApplications(), usePortfolio()] as const;
+  const earnings = qs[0].data;
+  const profile = qs[1].data?.profile;
+  const apps = qs[2].data?.items;
+  const videos = qs[3].data?.videos;
+  const failed = failedOf([...qs]);
 
   const tabs = <ProfileTabs current={tab === "perfil" ? "/criador/perfil" : "/criador/nivel"} />;
+  if (failed)
+    return (
+      <div className="flex flex-col gap-6">
+        {tabs}
+        <Panel>
+          <LoadError message={failed.message} onRetry={failed.retry} />
+        </Panel>
+      </div>
+    );
   if (!earnings || !profile || !apps)
     return (
       <div className="flex flex-col gap-6">

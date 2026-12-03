@@ -2,6 +2,7 @@
 
 // Descobrir: os criadores que publicaram o perfil na Nuvi. Tudo o que aparece vem do que
 // fizeram na plataforma (vídeos aprovados, notas das marcas, redes ligadas): nada é estimado.
+import { LoadError } from "@/app/components/feedback";
 import { useMemo, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { FilterHorizontalIcon, Mail01Icon, SparklesIcon, Tick02Icon } from "@hugeicons/core-free-icons";
@@ -123,9 +124,9 @@ export default function DiscoverView() {
         </p>
       )}
 
-      {dir.error && !dir.data && <p className="text-[14px] font-semibold text-(--nv-danger)">{dir.error}</p>}
-
-      {dir.loading && !dir.data ? (
+      {dir.error && !dir.data ? (
+        <LoadError message={dir.error} onRetry={dir.reload} />
+      ) : dir.loading && !dir.data ? (
         <ul aria-hidden className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <li key={i} className={`h-[248px] animate-pulse ${solidCard}`} />

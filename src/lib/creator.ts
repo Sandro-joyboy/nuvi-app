@@ -17,6 +17,7 @@ import {
 } from "./creator-model";
 import { query } from "./db";
 import { notifyCompany } from "./notify";
+import { CAMPAIGN_LIVE, creatorLive } from "./visibility";
 
 // Tudo o que a área do criador lê e grava. Cada função recebe o id da conta já confirmado
 // pela sessão: nunca um id vindo do browser.
@@ -139,6 +140,8 @@ export interface CampaignRow {
   company: string;
   applied?: boolean;
   invited?: boolean;
+  saved?: boolean;
+  created_at?: Date;
 }
 
 export const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
@@ -161,6 +164,9 @@ export function toOpenCampaign(r: CampaignRow): OpenCampaign {
     where: f.nationwide !== false ? "Todo o país" : (f.provinces ?? []).slice(0, 3).join(", "),
     applied: r.applied === true,
     invited: r.invited === true,
+    saved: r.saved === true,
+    endsOn: f.ongoing === false ? text(f.endsOn, 10) : "",
+    createdAt: r.created_at?.toISOString() ?? "",
   };
 }
 
@@ -172,9 +178,10 @@ export async function listOpenCampaigns(accountId: string): Promise<OpenCampaign
     `select ca.id, ca.form - 'cover' || jsonb_build_object('cover', case when ca.form ? 'cover' and ca.form ->> 'cover' <> '' then '1' else '' end) as form,
        co.name as company,
        exists (select 1 from nuvi.applications a where a.campaign_id = ca.id and a.creator_id = $1) as applied,
-       exists (select 1 from nuvi.campaign_invites i where i.campaign_id = ca.id and i.creator_id = $1) as invited
+       exists (select 1 from nuvi.campaign_invites i where i.campaign_id = ca.id and i.creator_id = $1) as invited,
+       exists (select 1 from nuvi.campaign_saves v where v.campaign_id = ca.id and v.creator_id = $1) as saved, ca.created_at
      from nuvi.campaigns ca join nuvi.companies co on co.id = ca.company_id
-     where ca.ready and not ca.archived
+     where ca.ready and not ca.archived and ${CAMPAIGN_LIVE}
      order by ca.updated_at desc limit 60`,
     [accountId],
   );
@@ -191,6 +198,23 @@ export async function campaignCover(campaignId: string): Promise<{ type: string;
   return match ? { type: match[1], bytes: Buffer.from(match[2], "base64") } : null;
 }
 
+/** Guarda (ou deixa de guardar) uma campanha aberta, para ver depois em "Guardadas". */
+export async function saveCampaign(accountId: string, campaignId: string, saved: boolean) {
+  if (!isUuid(campaignId)) return false;
+  if (!saved) {
+    await query("delete from nuvi.campaign_saves where creator_id = $1 and campaign_id = $2", [accountId, campaignId]);
+    return true;
+  }
+  const { rowCount } = await query(
+    `insert into nuvi.campaign_saves (creator_id, campaign_id)
+     select $1, ca.id from nuvi.campaigns ca where ca.id = $2 and ca.ready and not ca.archived and ${CAMPAIGN_LIVE}
+       and exists (select 1 from nuvi.creators where id = $1)
+     on conflict do nothing`,
+    [accountId, campaignId],
+  );
+  return (rowCount ?? 0) > 0 || (await query("select 1 from nuvi.campaign_saves where creator_id = $1 and campaign_id = $2", [accountId, campaignId])).rows.length > 0;
+}
+
 /* ---------------- Candidaturas ---------------- */
 
 /** Candidata-se a várias campanhas de uma vez. Repetir não duplica. Devolve quantas são novas. */
@@ -201,7 +225,7 @@ export async function apply(accountId: string, campaignIds: string[]): Promise<n
      ), added as (
        insert into nuvi.applications (campaign_id, creator_id)
        select ca.id, me.id from nuvi.campaigns ca, me
-       where ca.id = any($2::uuid[]) and ca.ready and not ca.archived
+       where ca.id = any($2::uuid[]) and ca.ready and not ca.archived and ${CAMPAIGN_LIVE}
        on conflict (campaign_id, creator_id) do nothing
        returning campaign_id
      ), told as (
@@ -279,10 +303,11 @@ export async function cancelApplication(accountId: string, id: string) {
 export async function getOpenCampaign(accountId: string, campaignId: string): Promise<(OpenCampaign & { brief: CampaignBrief }) | null> {
   if (!isUuid(campaignId)) return null;
   const { rows } = await query<CampaignRow & { archived: boolean; ready: boolean }>(
-    `select ca.id, ca.archived, ca.ready, ca.form - 'cover' || jsonb_build_object('cover', case when ca.form ->> 'cover' <> '' then '1' else '' end) as form,
+    `select ca.id, ca.archived or not (${CAMPAIGN_LIVE}) as archived, ca.ready, ca.form - 'cover' || jsonb_build_object('cover', case when ca.form ->> 'cover' <> '' then '1' else '' end) as form,
        co.name as company,
        exists (select 1 from nuvi.applications a where a.campaign_id = ca.id and a.creator_id = $1) as applied,
-       exists (select 1 from nuvi.campaign_invites i where i.campaign_id = ca.id and i.creator_id = $1) as invited
+       exists (select 1 from nuvi.campaign_invites i where i.campaign_id = ca.id and i.creator_id = $1) as invited,
+       exists (select 1 from nuvi.campaign_saves v where v.campaign_id = ca.id and v.creator_id = $1) as saved, ca.created_at
      from nuvi.campaigns ca join nuvi.companies co on co.id = ca.company_id where ca.id = $2`,
     [accountId, campaignId],
   );
@@ -320,6 +345,21 @@ function streakOf(days: string[], today: string): number {
     d.setUTCDate(d.getUTCDate() - 1);
   }
   return n;
+}
+
+/** A maior sequência de dias seguidos com entregas, nos dias dados. */
+function bestStreakOf(days: string[]): number {
+  const sorted = [...new Set(days)].sort();
+  let best = 0;
+  let run = 0;
+  let prev = 0;
+  for (const day of sorted) {
+    const t = Date.parse(`${day}T12:00:00Z`);
+    run = prev && t - prev === 86_400_000 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = t;
+  }
+  return best;
 }
 
 /**
@@ -372,6 +412,12 @@ export async function earnings(accountId: string) {
     balanceKz: Math.max(0, Number(r.paid) - Number(r.withdrawn)),
     approvedVideos: r.approved,
     streakDays: streakOf(r.days, r.today),
+    // Para a página da Ofensiva: os dias com entregas das últimas semanas, hoje e o recorde.
+    streak: {
+      today: r.today,
+      days: r.days.filter((d) => d >= new Date(Date.parse(`${r.today}T12:00:00Z`) - 42 * 86_400_000).toISOString().slice(0, 10)).sort(),
+      best: bestStreakOf(r.days),
+    },
     alerts: r.alerts + r.waitingRequests + r.toPublish,
     unread: r.unread,
     unreadMessages: r.unreadMessages,
@@ -491,7 +537,7 @@ export async function publicProfile(handle: string): Promise<PublicProfile | nul
     platforms: string[];
     created_at: Date;
   }>(
-    "select id, name, handle, avatar, location, niches, platforms, created_at from nuvi.creators c where handle = $1 and onboarded_at is not null and not exists (select 1 from nuvi.accounts a where a.id = c.id and a.deleted_at is not null)",
+    `select id, name, handle, avatar, location, niches, platforms, created_at from nuvi.creators c where handle = $1 and onboarded_at is not null and ${creatorLive("c")}`,
     [h],
   );
   const r = rows[0];
