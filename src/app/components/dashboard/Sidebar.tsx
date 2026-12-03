@@ -164,7 +164,7 @@ export function Sidebar({
           aria-current={active === "inicio" ? "page" : undefined}
           className={`flex h-11 items-center rounded-2xl text-(--nv-text) ${open ? "px-1.5" : ""}`}
         >
-          <NuviLogo height={16} cloudOnly={!open} />
+          <NuviLogo height={open ? 17 : 16} cloudOnly />
         </Link>
         {toggle}
       </div>

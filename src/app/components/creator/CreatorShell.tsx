@@ -271,7 +271,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
         className="sticky top-0 z-20 hidden h-dvh w-[256px] shrink-0 flex-col border-r border-(--nv-line) bg-(--nv-solid) px-4 pt-5 pb-5 lg:flex"
       >
         <Link href="/criador" aria-label="Nuvi, Início" className="flex h-10 w-fit items-center rounded-xl px-3 text-(--nv-text)">
-          <NuviLogo height={16} />
+          <NuviLogo height={17} cloudOnly />
         </Link>
         <nav aria-label="Navegação principal" className="mt-5 min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
           <ul className="flex flex-col gap-0.5">
