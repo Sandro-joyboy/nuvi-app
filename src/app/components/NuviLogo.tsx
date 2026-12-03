@@ -4,12 +4,21 @@ import Image from "next/image";
  * O logótipo da Nuvi: a nuvem e as letras "nuvi". As letras usam a cor do texto, por isso
  * ficam pretas no tema claro e brancas no escuro.
  */
-export default function NuviLogo({ height = 22, className = "" }: { height?: number; className?: string }) {
-  // `height` é a altura das letras; a nuvem tem a mesma altura, como no logótipo original.
-  const cloudW = Math.round(height * (1241 / 762));
+export default function NuviLogo({ height = 18, cloudOnly = false, className = "" }: { height?: number; cloudOnly?: boolean; className?: string }) {
+  // `height` é a altura das letras. A nuvem é maior (2×), para o ícone se destacar.
+  const cloudH = Math.round(height * 2);
+  const cloudW = Math.round(cloudH * (1241 / 762));
+  const cloud = <Image src="/nuvi-logo-cloud.png" alt="" width={cloudW} height={cloudH} priority className="shrink-0 select-none" draggable={false} />;
+  if (cloudOnly)
+    return (
+      <span className={`inline-flex items-center ${className}`}>
+        {cloud}
+        <span className="sr-only">Nuvi</span>
+      </span>
+    );
   return (
-    <span className={`inline-flex items-center ${className}`} style={{ gap: Math.round(height * 0.22) }}>
-      <Image src="/nuvi-logo-cloud.png" alt="" width={cloudW} height={height} priority className="shrink-0 select-none" draggable={false} />
+    <span className={`inline-flex items-center ${className}`} style={{ gap: Math.round(height * 0.35) }}>
+      {cloud}
       <svg viewBox="68.5 5.5 108 31" height={height} width={Math.round((height * 108) / 31)} fill="currentColor" aria-hidden className="shrink-0">
       <path d="M172.193 35.8226C171.015 35.8226 170.111 35.469 169.482 34.7617C168.853 34.0544 168.539 33.0721 168.539 31.8147V10.1837C168.539 8.88703 168.853 7.90469 169.482 7.2367C170.111 6.52942 171.015 6.17578 172.193 6.17578C173.372 6.17578 174.276 6.52942 174.905 7.2367C175.573 7.90469 175.907 8.88703 175.907 10.1837V31.8147C175.907 33.0721 175.592 34.0544 174.964 34.7617C174.335 35.469 173.411 35.8226 172.193 35.8226Z" />
       <path d="M149.127 35.8819C148.145 35.8819 147.28 35.6265 146.534 35.1157C145.826 34.6049 145.237 33.819 144.765 32.7581L135.394 11.0092C135.04 10.1448 134.903 9.33924 134.981 8.59267C135.099 7.84609 135.453 7.25669 136.042 6.82447C136.671 6.35295 137.516 6.11719 138.577 6.11719C139.48 6.11719 140.207 6.3333 140.758 6.76552C141.308 7.15846 141.799 7.92468 142.231 9.06419L150.188 28.927H148.42L156.612 9.00525C157.045 7.90504 157.536 7.15846 158.086 6.76552C158.675 6.3333 159.461 6.11719 160.444 6.11719C161.308 6.11719 161.996 6.35295 162.506 6.82447C163.017 7.25669 163.332 7.84609 163.449 8.59267C163.567 9.29995 163.43 10.0858 163.037 10.9503L153.489 32.7581C153.056 33.819 152.467 34.6049 151.72 35.1157C151.013 35.6265 150.149 35.8819 149.127 35.8819Z" />

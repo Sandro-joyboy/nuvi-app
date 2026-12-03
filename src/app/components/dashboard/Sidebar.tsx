@@ -20,7 +20,7 @@ import {
   StarIcon,
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
-import Image from "next/image";
+import NuviLogo from "@/app/components/NuviLogo";
 import Link from "next/link";
 import { useInboxCounts } from "./inbox";
 import { useUnreadCount } from "./messages";
@@ -162,17 +162,9 @@ export function Sidebar({
           aria-label="Início"
           title="Início"
           aria-current={active === "inicio" ? "page" : undefined}
-          className="flex items-center rounded-2xl"
+          className={`flex h-11 items-center rounded-2xl text-(--nv-text) ${open ? "px-1.5" : ""}`}
         >
-          <Image
-            src="/Logo-icon.svg"
-            alt=""
-            width={250}
-            height={167}
-            priority
-            unoptimized
-            className={`w-auto max-w-none shrink-0 ${open ? "h-11" : "h-9"}`}
-          />
+          <NuviLogo height={16} cloudOnly={!open} />
         </Link>
         {toggle}
       </div>
