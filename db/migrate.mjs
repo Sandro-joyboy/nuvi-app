@@ -5,7 +5,8 @@ import { dbConfig } from "../src/lib/db-config.ts";
 
 const dir = new URL("./migrations/", import.meta.url);
 const files = fs.readdirSync(dir).filter((f) => /^\d{4}_\w+\.sql$/.test(f)).sort();
-const client = new pg.Client(dbConfig());
+// Uma migração grande demora mais do que uma consulta normal da app.
+const client = new pg.Client({ ...dbConfig(), query_timeout: 120_000, statement_timeout: 120_000 });
 
 try {
   await client.connect();
