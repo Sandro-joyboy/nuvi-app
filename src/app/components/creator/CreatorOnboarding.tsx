@@ -57,7 +57,15 @@ const storeKey = () => `nuvi-criador-onboarding:${currentAccount() ?? ""}`;
 function loadAnswers(defaultName: string): Answers {
   try {
     const saved = JSON.parse(sessionStorage.getItem(storeKey()) ?? "null") as Partial<Answers> | null;
-    if (saved) return { step: 0, name: defaultName, age: 21, niches: [], source: null, ...saved };
+    if (saved)
+      return {
+        step: 0,
+        name: defaultName,
+        age: 21,
+        niches: [],
+        source: null,
+        ...saved,
+      };
   } catch {
     /* sem armazenamento: começa do zero */
   }
@@ -100,15 +108,19 @@ function Wizard({ defaultName }: { defaultName: string }) {
     set("step", n);
   };
 
-  const valid =
-    id === "nome" ? a.name.trim().length >= 2 : id === "nichos" ? a.niches.length > 0 : id === "origem" ? a.source !== null : true;
+  const valid = id === "nome" ? a.name.trim().length >= 2 : id === "nichos" ? a.niches.length > 0 : id === "origem" ? a.source !== null : true;
 
   const next = async () => {
     if (!valid || busy) return;
     if (step < LAST_QUESTION) return go(step + 1);
     // Último passo com perguntas: cria o perfil e mostra as campanhas.
     setBusy(true);
-    const r = await saveProfile({ name: a.name.trim(), age: a.age, niches: a.niches, source: a.source });
+    const r = await saveProfile({
+      name: a.name.trim(),
+      age: a.age,
+      niches: a.niches,
+      source: a.source,
+    });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     go(step + 1);
@@ -158,22 +170,34 @@ function Wizard({ defaultName }: { defaultName: string }) {
           ) : (
             <span className="h-9 w-9 shrink-0" />
           )}
-          <div role="progressbar" aria-label="Progresso" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1} className="flex flex-1 gap-1.5">
+          <div
+            role="progressbar"
+            aria-label="Progresso"
+            aria-valuemin={1}
+            aria-valuemax={total}
+            aria-valuenow={step + 1}
+            className="flex flex-1 gap-1.5"
+          >
             {Array.from({ length: total }, (_, i) => (
               <span
                 key={i}
-                className={`h-1.5 flex-1 rounded-full transition-colors duration-500 motion-reduce:transition-none ${i <= step ? "bg-[#0076E8] dark:bg-[#4EA7EB]" : "bg-(--nv-fill)"}`}
+                className={`h-1.5 flex-1 rounded-full transition-colors duration-500 motion-reduce:transition-none ${i <= step ? "bg-nuvi" : "bg-(--nv-fill)"}`}
               />
             ))}
           </div>
-          <span className="w-9 shrink-0 text-right text-[12.5px] font-semibold text-(--nv-text-3) tabular-nums">
+          <span className="w-9 shrink-0 text-right text-[12.5px] font-semibold text-(--nv-text-2) tabular-nums">
             {step + 1}/{total}
           </span>
         </div>
 
         <div key={id} className="nuvi-step flex flex-1 flex-col justify-center py-8 sm:py-10">
           {id === "nome" && (
-            <Question headingRef={headingRef} icon={<RoundIcon icon={UserIcon} />} title="Como te chamas?" subtitle="É assim que as marcas te vão ver.">
+            <Question
+              headingRef={headingRef}
+              icon={<RoundIcon icon={UserIcon} />}
+              title="Como te chamas?"
+              subtitle="É assim que as marcas te vão ver."
+            >
               <input
                 autoFocus
                 value={a.name}
@@ -182,7 +206,7 @@ function Wizard({ defaultName }: { defaultName: string }) {
                 aria-label="O teu nome"
                 placeholder="O teu nome"
                 onChange={(e) => set("name", e.target.value)}
-                className="sq h-14 w-full rounded-[18px] bg-(--nv-bg) px-5 text-center text-[18px] font-semibold text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line-strong)] outline-none transition-shadow placeholder:font-medium placeholder:text-(--nv-text-3) focus:shadow-[0_0_0_2px_#0076E8,0_0_0_6px_rgba(0,118,232,0.14)]"
+                className="sq h-14 w-full rounded-[18px] bg-(--nv-bg) px-5 text-center text-[18px] font-semibold text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line-strong)] outline-none transition-shadow placeholder:font-medium placeholder:text-(--nv-text-2) focus:shadow-[0_0_0_2px_#4EA7EB,0_0_0_6px_rgba(78,167,235,0.16)]"
               />
             </Question>
           )}
@@ -194,7 +218,11 @@ function Wizard({ defaultName }: { defaultName: string }) {
           )}
 
           {id === "nichos" && (
-            <Question headingRef={headingRef} title="Sobre o que publicas?" subtitle={`Escolhe até ${MAX_NICHES}. As marcas usam isto para te encontrar.`}>
+            <Question
+              headingRef={headingRef}
+              title="Sobre o que publicas?"
+              subtitle={`Escolhe até ${MAX_NICHES}. As marcas usam isto para te encontrar.`}
+            >
               <NichePicker value={a.niches} onChange={(v) => set("niches", v)} />
             </Question>
           )}
@@ -203,7 +231,11 @@ function Wizard({ defaultName }: { defaultName: string }) {
             <Explainer
               headingRef={headingRef}
               title="Cria para marcas de Angola"
-              points={["Recebes um briefing simples, com o valor em Kwanzas.", "Gravas com o teu telemóvel e envias na Nuvi.", "A marca aprova e o vídeo conta para ti."]}
+              points={[
+                "Recebes um briefing simples, com o valor em Kwanzas.",
+                "Gravas com o teu telemóvel e envias na Nuvi.",
+                "A marca aprova e o vídeo conta para ti.",
+              ]}
               art={<ArtApproved />}
             />
           )}
@@ -244,14 +276,13 @@ function Wizard({ defaultName }: { defaultName: string }) {
             </Question>
           )}
         </div>
-
       </Frame>
     </form>
   );
 }
 
 /** Botão principal ainda sem efeito: cinzento, para não parecer avariado. */
-const idleBtn = "!cursor-not-allowed !bg-none !bg-(--nv-fill) !text-(--nv-text-3) !shadow-none";
+const idleBtn = "!cursor-not-allowed !bg-none !bg-(--nv-fill) !text-(--nv-text-2) !shadow-none";
 
 /** O cartão do onboarding sobre o céu da Nuvi: logótipo em cima, conteúdo e botão dentro do cartão. */
 function Frame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
@@ -273,7 +304,7 @@ function Frame({ children, footer }: { children: ReactNode; footer: ReactNode })
 const choiceCls = (sel: boolean) =>
   `sq flex min-h-[58px] cursor-pointer items-center gap-3 rounded-[18px] px-3.5 text-left text-[14.5px] font-semibold transition-all ${
     sel
-      ? "bg-(--nv-accent-soft) text-(--nv-text) shadow-[0_0_0_2px_#0076E8] dark:shadow-[0_0_0_2px_#4EA7EB]"
+      ? "bg-(--nv-accent-soft) text-(--nv-text) shadow-[0_0_0_2px_#4EA7EB]"
       : "bg-(--nv-bg) text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line)] hover:bg-(--nv-fill)"
   }`;
 
@@ -282,7 +313,7 @@ function ChoiceIcon({ icon, selected }: { icon: typeof UserIcon; selected: boole
     <span
       aria-hidden
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
-        selected ? "bg-[#0076E8] text-white" : "bg-(--nv-accent-soft) text-[#0076E8] dark:text-[#60B5FF]"
+        selected ? "bg-nuvi text-white" : "bg-(--nv-accent-soft) text-[#4EA7EB]"
       }`}
     >
       <HugeiconsIcon icon={selected ? Tick02Icon : icon} size={16} strokeWidth={2.1} />
@@ -292,7 +323,10 @@ function ChoiceIcon({ icon, selected }: { icon: typeof UserIcon; selected: boole
 
 function RoundIcon({ icon }: { icon: typeof UserIcon }) {
   return (
-    <span aria-hidden className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[linear-gradient(180deg,#5DB6F5,#0076E8)] text-white shadow-[inset_0_-4px_0_rgba(0,0,0,0.12),0_14px_30px_-12px_rgba(0,118,232,0.7)]">
+    <span
+      aria-hidden
+      className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[linear-gradient(180deg,#5DB6F5,#0076E8)] text-white shadow-[inset_0_-4px_0_rgba(0,0,0,0.12),0_14px_30px_-12px_rgba(0,118,232,0.7)]"
+    >
       <HugeiconsIcon icon={icon} size={30} strokeWidth={2} />
     </span>
   );
@@ -323,11 +357,11 @@ function Question({
   );
 }
 
-export function AgePicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+export function AgePicker({ value, onChange, compact = false }: { value: number; onChange: (v: number) => void; compact?: boolean }) {
   const pct = ((value - MIN_AGE) / (MAX_AGE - MIN_AGE)) * 100;
   return (
     <div className="text-center">
-      <p aria-hidden className="font-title text-[88px] leading-none font-bold tracking-[-0.04em] tabular-nums">
+      <p aria-hidden className={`font-title leading-none font-bold tracking-[-0.04em] tabular-nums ${compact ? "text-[44px]" : "text-[88px]"}`}>
         {value >= MAX_AGE ? `${MAX_AGE}+` : value}
       </p>
       <input
@@ -338,10 +372,10 @@ export function AgePicker({ value, onChange }: { value: number; onChange: (v: nu
         aria-label="Idade"
         aria-valuetext={value >= MAX_AGE ? `${MAX_AGE} ou mais anos` : `${value} anos`}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="nuvi-range nuvi-range-fill mt-8 w-full"
+        className={`nuvi-range nuvi-range-fill w-full ${compact ? "mt-4" : "mt-8"}`}
         style={{ "--fill": `${pct}%` } as React.CSSProperties}
       />
-      <div aria-hidden className="mt-2 flex justify-between text-[12.5px] font-semibold text-(--nv-text-3)">
+      <div aria-hidden className="mt-2 flex justify-between text-[12.5px] font-semibold text-(--nv-text-2)">
         <span>{MIN_AGE}</span>
         <span>30</span>
         <span>45</span>
@@ -364,7 +398,7 @@ export function NichePicker({ value, onChange }: { value: NicheId[]; onChange: (
             aria-pressed={sel}
             disabled={!sel && full}
             onClick={() => onChange(sel ? value.filter((x) => x !== n.id) : [...value, n.id])}
-            className={`${choiceCls(sel)} disabled:cursor-not-allowed disabled:opacity-45`}
+            className={`${choiceCls(sel)} disabled:cursor-not-allowed disabled:opacity-70 disabled:[&_span:first-child]:bg-(--nv-fill) disabled:[&_span:first-child]:text-(--nv-text-2)`}
           >
             <ChoiceIcon icon={NICHE_ICON[n.id]} selected={sel} />
             <span className="truncate">{n.label}</span>
@@ -394,13 +428,17 @@ function Explainer({
         {art}
       </div>
       <div className="w-full">
-        <h1 ref={headingRef} tabIndex={-1} className="text-center text-[28px] leading-[1.12] font-bold tracking-[-0.03em] text-balance outline-none sm:text-[32px]">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-center text-[28px] leading-[1.12] font-bold tracking-[-0.03em] text-balance outline-none sm:text-[32px]"
+        >
           {title}
         </h1>
         <ul className="mt-5 flex flex-col gap-2.5">
           {points.map((p) => (
             <li key={p} className="flex items-start gap-3 rounded-[16px] bg-(--nv-bg) px-4 py-3 text-[14.5px] font-medium text-(--nv-text-2)">
-              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} strokeWidth={2} className="mt-px shrink-0 text-[#0076E8] dark:text-[#60B5FF]" />
+              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} strokeWidth={2} className="mt-px shrink-0 text-(--nv-accent)" />
               {p}
             </li>
           ))}
@@ -417,15 +455,15 @@ function ArtApproved() {
   return (
     <div className="relative flex items-end justify-center gap-3">
       <div className="sq relative h-[190px] w-[128px] -rotate-3 overflow-hidden rounded-[26px] bg-[linear-gradient(165deg,#9fd3ff,#2f8fe0_55%,#0b4f9c)] shadow-[0_24px_50px_-24px_rgba(0,80,160,0.7)] ring-4 ring-white/80 dark:ring-white/10">
-        <span className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-1.5 rounded-full bg-white py-1.5 text-[12px] font-bold text-[#1a7f37]">
+        <span className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-1.5 rounded-full bg-white py-1.5 text-[12px] font-bold text-(--nv-success)">
           <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.4} />
           Aprovado
         </span>
       </div>
       <div className={`${artCard} w-[170px] rotate-2`}>
-        <p className="text-[12px] font-semibold text-(--nv-text-3)">Por vídeo</p>
+        <p className="text-[12px] font-semibold text-(--nv-text-2)">Por vídeo</p>
         <p className="mt-1 text-[22px] font-bold tracking-[-0.02em] tabular-nums">15 000 Kz</p>
-        <p className="mt-3 inline-flex rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-[#1a7f37] dark:text-[#5fd17a]">+ 3 aprovados</p>
+        <p className="mt-3 inline-flex rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-(--nv-success)">+ 3 aprovados</p>
       </div>
     </div>
   );
@@ -441,14 +479,14 @@ function ArtCalendar() {
           <HugeiconsIcon icon={Calendar03Icon} size={20} strokeWidth={2} />
         </span>
         <p className="text-[26px] font-bold tabular-nums">15</p>
-        <p className="text-[13px] font-semibold text-(--nv-text-3)">dias publicados</p>
+        <p className="text-[13px] font-semibold text-(--nv-text-2)">dias publicados</p>
       </div>
       <div className="mt-3 grid grid-cols-7 gap-1.5">
         {Array.from({ length: 21 }, (_, i) => i + 1).map((d) => (
           <span
             key={d}
             className={`flex aspect-square items-center justify-center rounded-[8px] text-[10.5px] font-bold ${
-              posted.has(d) ? "bg-[linear-gradient(160deg,#5DB6F5,#0076E8)] text-white" : "bg-(--nv-fill) text-(--nv-text-3)"
+              posted.has(d) ? "bg-[linear-gradient(160deg,#5DB6F5,#0076E8)] text-white" : "bg-(--nv-fill) text-(--nv-text-2)"
             }`}
           >
             {d}
@@ -463,20 +501,20 @@ function ArtCalendar() {
 function ArtWallet() {
   return (
     <div className={`${artCard} mx-auto max-w-[320px]`}>
-      <p className="flex items-center gap-2 text-[13px] font-semibold text-(--nv-text-3)">
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-(--nv-text-2)">
         <HugeiconsIcon icon={Wallet01Icon} size={17} strokeWidth={2} />
         Carteira
       </p>
-      <p className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-[#1a7f37] tabular-nums dark:text-[#5fd17a]">85 000 Kz</p>
+      <p className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-(--nv-success) tabular-nums">85 000 Kz</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <span className="rounded-full bg-(--nv-accent-soft) px-2.5 py-1 text-[12px] font-bold text-[#0076E8] dark:text-[#60B5FF]">Vídeos + 60 000 Kz</span>
-        <span className="rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-[#1a7f37] dark:text-[#5fd17a]">Visualizações + 25 000 Kz</span>
+        <span className="rounded-full bg-(--nv-accent-soft) px-2.5 py-1 text-[12px] font-bold text-(--nv-accent)">Vídeos + 60 000 Kz</span>
+        <span className="rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-(--nv-success)">Visualizações + 25 000 Kz</span>
       </div>
       <div className="mt-4 flex items-center gap-2 border-t border-(--nv-line) pt-3">
         <AppIcon id="multicaixa-express" size={24} />
         <AppIcon id="unitel-money" size={24} />
         <AppIcon id="afrimoney" size={24} />
-        <span className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-(--nv-text-3)">
+        <span className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-(--nv-text-2)">
           <HugeiconsIcon icon={Clock01Icon} size={13} strokeWidth={2} />
           Levantamentos em breve
         </span>
@@ -510,10 +548,21 @@ function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
           {failed && <Notice>{failed}</Notice>}
           {open.length > 0 ? (
             <>
-              <PrimaryButton type="button" onClick={submit} loading={busy} loadingText="A enviar…" aria-disabled={picked.length === 0} className={picked.length ? "" : idleBtn}>
-                {picked.length === 0 ? "Escolhe uma campanha" : picked.length === 1 ? "Candidatar-me a 1 campanha" : `Candidatar-me a ${picked.length} campanhas`}
+              <PrimaryButton
+                type="button"
+                onClick={submit}
+                loading={busy}
+                loadingText="A enviar…"
+                aria-disabled={picked.length === 0}
+                className={picked.length ? "" : idleBtn}
+              >
+                {picked.length === 0
+                  ? "Escolhe uma campanha"
+                  : picked.length === 1
+                    ? "Candidatar-me a 1 campanha"
+                    : `Candidatar-me a ${picked.length} campanhas`}
               </PrimaryButton>
-              <button type="button" onClick={onDone} className="cursor-pointer text-[14px] font-semibold text-[#0076E8] hover:underline dark:text-[#60B5FF]">
+              <button type="button" onClick={onDone} className="cursor-pointer text-[14px] font-semibold text-(--nv-accent) hover:underline">
                 Saltar por agora
               </button>
             </>
@@ -527,11 +576,11 @@ function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
     >
       <Confetti />
       <div className="nuvi-step">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--nv-accent-soft) px-3 py-1 text-[12.5px] font-bold text-[#0076E8] dark:text-[#60B5FF]">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--nv-accent-soft) px-3 py-1 text-[12.5px] font-bold text-(--nv-accent)">
           <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.2} />
           Perfil criado
         </span>
-                <h1 className="mt-3 text-[30px] leading-[1.1] font-bold tracking-[-0.03em] sm:text-[34px]">Estás dentro, {name}</h1>
+        <h1 className="mt-3 text-[30px] leading-[1.1] font-bold tracking-[-0.03em] sm:text-[34px]">Estás dentro, {name}</h1>
 
         <h2 className="mt-9 text-[19px] font-bold tracking-[-0.02em]">Campanhas abertas agora</h2>
         <p className="mt-0.5 text-[14px] text-(--nv-text-2)">{open.length > 0 ? "Escolhe as que quiseres." : " "}</p>
@@ -546,15 +595,22 @@ function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
           ) : open.length > 0 ? (
             <div role="group" aria-label="Campanhas abertas" className="grid gap-2.5 sm:grid-cols-2">
               {open.map((c) => (
-                <PickCard key={c.id} campaign={c} selected={picked.includes(c.id)} onToggle={() => setPicked((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id]))} />
+                <PickCard
+                  key={c.id}
+                  campaign={c}
+                  selected={picked.includes(c.id)}
+                  onToggle={() => setPicked((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id]))}
+                />
               ))}
             </div>
           ) : (
             <div className="lg-surface sq flex flex-col items-center rounded-[24px] px-6 py-10 text-center">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[#0076E8] dark:text-[#60B5FF]">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-(--nv-accent-soft) text-(--nv-accent)">
                 <HugeiconsIcon icon={Clock01Icon} size={26} strokeWidth={2} />
               </span>
-              <p className="mt-4 text-[16px] font-bold">{error ? "Não foi possível carregar as campanhas" : "As marcas ainda estão a preparar as campanhas"}</p>
+              <p className="mt-4 text-[16px] font-bold">
+                {error ? "Não foi possível carregar as campanhas" : "As marcas ainda estão a preparar as campanhas"}
+              </p>
               <p className="mt-1 max-w-[340px] text-[14px] text-(--nv-text-2)">
                 {error ? "Vais encontrá-las em Explorar." : "Quando abrirem, aparecem no teu Início e em Explorar."}
               </p>
@@ -562,7 +618,6 @@ function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
           )}
         </div>
       </div>
-
     </Frame>
   );
 }
@@ -572,14 +627,14 @@ function PickCard({ campaign, selected, onToggle }: { campaign: OpenCampaign; se
     <button type="button" aria-pressed={selected} onClick={onToggle} className={`${choiceCls(selected)} !items-center !gap-3.5 !p-3.5`}>
       <CampaignThumb campaign={campaign} size={56} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[12px] font-semibold text-(--nv-text-3)">{campaign.brand}</span>
+        <span className="block truncate text-[12px] font-semibold text-(--nv-text-2)">{campaign.brand}</span>
         <span className="line-clamp-2 block text-[15px] leading-snug font-bold">{campaign.name}</span>
         <Pay campaign={campaign} className="mt-0.5 !text-[13px]" />
       </span>
       <span
         aria-hidden
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
-          selected ? "bg-[#0076E8] text-white" : "shadow-[inset_0_0_0_2px_var(--nv-line-strong)]"
+          selected ? "bg-nuvi text-white" : "shadow-[inset_0_0_0_2px_var(--nv-line-strong)]"
         }`}
       >
         {selected && <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={2.6} />}

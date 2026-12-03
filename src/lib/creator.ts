@@ -244,14 +244,82 @@ export async function listApplications(accountId: string): Promise<MyApplication
   });
 }
 
-/** Ganhos em kwanzas. Os pagamentos só são escritos pelo processador, quando existir. */
+/** Dias seguidos com entregas, a acabar hoje ou ontem (hora de Luanda). */
+function streakOf(days: string[], today: string): number {
+  const set = new Set(days);
+  const d = new Date(`${today}T12:00:00Z`);
+  if (!set.has(today)) d.setUTCDate(d.getUTCDate() - 1);
+  let n = 0;
+  while (set.has(d.toISOString().slice(0, 10))) {
+    n++;
+    d.setUTCDate(d.getUTCDate() - 1);
+  }
+  return n;
+}
+
+/**
+ * Ganhos em kwanzas e os números do topo: vídeos aprovados, dias seguidos com entregas e o que
+ * espera pelo criador. Os pagamentos só são escritos pelo processador, quando existir.
+ */
 export async function earnings(accountId: string) {
-  const { rows } = await query<{ paid: string; pending: string; approved: number }>(
-    `select coalesce(sum(amount_kz) filter (where status = 'pago'), 0) as paid,
-            coalesce(sum(amount_kz) filter (where status in ('pendente', 'processamento')), 0) as pending,
-            (select count(*)::int from nuvi.submissions where creator_id = $1 and status = 'aprovada') as approved
-     from nuvi.payouts where creator_id = $1`,
+  const { rows } = await query<{ paid: string; pending: string; approved: number; alerts: number; days: string[]; today: string }>(
+    `select
+       (select coalesce(sum(amount_kz) filter (where status = 'pago'), 0) from nuvi.payouts where creator_id = $1) as paid,
+       (select coalesce(sum(amount_kz) filter (where status in ('pendente', 'processamento')), 0) from nuvi.payouts where creator_id = $1) as pending,
+       (select count(*)::int from nuvi.submissions where creator_id = $1 and status = 'aprovada') as approved,
+       (select count(*)::int from nuvi.submissions where creator_id = $1 and status = 'criador')
+         + (select count(*)::int from nuvi.applications a join nuvi.campaigns ca on ca.id = a.campaign_id
+            where a.creator_id = $1 and a.status = 'aceite' and not ca.archived
+              and not exists (select 1 from nuvi.submissions s where s.campaign_id = a.campaign_id and s.creator_id = $1)) as alerts,
+       coalesce((select array_agg(distinct to_char(v.created_at at time zone 'Africa/Luanda', 'YYYY-MM-DD'))
+          from nuvi.submission_versions v join nuvi.submissions s on s.id = v.submission_id
+          where s.creator_id = $1 and v.created_at > now() - interval '400 days'), '{}') as days,
+       to_char(now() at time zone 'Africa/Luanda', 'YYYY-MM-DD') as today`,
     [accountId]
   );
-  return { paidKz: Number(rows[0].paid), pendingKz: Number(rows[0].pending), approvedVideos: rows[0].approved };
+  const r = rows[0];
+  return {
+    paidKz: Number(r.paid),
+    pendingKz: Number(r.pending),
+    approvedVideos: r.approved,
+    streakDays: streakOf(r.days, r.today),
+    alerts: r.alerts,
+  };
+}
+
+/* ---------------- Portfólio ---------------- */
+
+/** Os vídeos aprovados (última versão de cada um) e os pagamentos recebidos, para o portfólio. */
+export async function portfolio(accountId: string) {
+  const [videos, payments] = await Promise.all([
+    query<{ id: string; title: string; approvedAt: Date | null; campaign: string | null; brand: string; versionId: string; poster: string | null }>(
+      `select s.id, s.title, s.decided_at as "approvedAt", ca.form ->> 'name' as campaign,
+         coalesce(nullif(ca.form ->> 'brand', ''), co.name) as brand, v.id as "versionId", v.poster
+       from nuvi.submissions s
+       join nuvi.campaigns ca on ca.id = s.campaign_id
+       join nuvi.companies co on co.id = ca.company_id
+       join lateral (
+         select id, poster from nuvi.submission_versions where submission_id = s.id order by created_at desc, id desc limit 1
+       ) v on true
+       where s.creator_id = $1 and s.status = 'aprovada'
+       order by s.decided_at desc nulls last limit 60`,
+      [accountId]
+    ),
+    query<{ amount: string; at: Date }>(
+      "select amount_kz as amount, coalesce(paid_at, created_at) as at from nuvi.payouts where creator_id = $1 and status = 'pago' order by at desc limit 500",
+      [accountId]
+    ),
+  ]);
+  return {
+    videos: videos.rows.map((v) => ({
+      id: v.id,
+      title: text(v.title, 80),
+      campaign: text(v.campaign, 120),
+      brand: text(v.brand, 80),
+      approvedAt: (v.approvedAt ?? new Date(0)).toISOString(),
+      src: `/api/videos/${v.versionId}`,
+      poster: v.poster,
+    })),
+    payments: payments.rows.map((p) => ({ amountKz: Number(p.amount), at: p.at.toISOString() })),
+  };
 }

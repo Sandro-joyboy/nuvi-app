@@ -180,3 +180,20 @@ export function levelOf(approved: number) {
     progress: next ? (approved - LEVELS[i].from) / span : 1,
   };
 }
+
+/* ---------------- Portfólio ---------------- */
+
+export interface PortfolioVideo {
+  id: string;
+  title: string;
+  campaign: string;
+  brand: string;
+  approvedAt: string;
+  src: string;
+  poster: string | null;
+}
+
+export interface PortfolioData {
+  videos: PortfolioVideo[];
+  payments: { amountKz: number; at: string }[];
+}

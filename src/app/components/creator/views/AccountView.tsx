@@ -1,63 +1,70 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Logout01Icon, Mail01Icon, Moon02Icon, Shield01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Logout01Icon, Mail01Icon, Moon02Icon, Shield01Icon } from "@hugeicons/core-free-icons";
 import { LogoutDialog } from "@/app/components/auth/Logout";
 import ThemeToggle from "@/app/components/auth/ThemeToggle";
 import { TwoFactorDialog, useTwoFactor } from "@/app/components/dashboard/TwoFactor";
-import { Panel } from "../parts";
+import { Chevron, RowText, ui } from "../parts";
 
-const rowBtn = "lg-control sq inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold disabled:opacity-50";
+const rowCls = `${ui.tile} flex w-full items-center gap-3.5 px-4 py-3.5 text-left`;
+const rowBtn = `${rowCls} ${ui.tileHover} cursor-pointer`;
 
-function Row({ icon, title, body, control }: { icon: typeof Mail01Icon; title: string; body: string; control: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3.5 px-1 py-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-(--nv-fill) text-(--nv-text-2)">
-        <HugeiconsIcon icon={icon} size={19} strokeWidth={1.8} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[14.5px] font-semibold">{title}</p>
-        <p className="truncate text-[12.5px] text-(--nv-text-3)">{body}</p>
-      </div>
-      {control}
-    </div>
-  );
-}
-
+/** "Gerir conta": o que existe mesmo na conta do criador, em linhas. Fecha para a Conta. */
 export default function AccountView() {
   const { status, error, reload } = useTwoFactor();
   const [twoFactor, setTwoFactor] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-[28px] font-bold tracking-[-0.03em] sm:text-[32px]">Conta</h1>
+    <div className={`${ui.card} p-4 sm:p-6`}>
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <h1 className="text-[22px] font-bold tracking-[-0.02em]">Gerir conta</h1>
+        <Link href="/criador/conta" aria-label="Fechar" className={ui.iconBtn}>
+          <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={2.2} />
+        </Link>
+      </div>
 
-      <Panel className="divide-y divide-(--nv-line) !py-2">
-        <Row icon={Mail01Icon} title="E-mail" body={status?.email ?? " "} control={null} />
-        <Row
-          icon={Shield01Icon}
-          title="Verificação em dois passos"
-          body={status?.enabled ? `Ativa. ${status.recoveryLeft} códigos de recuperação.` : (error ?? "Pede um código da tua app autenticadora ao entrar.")}
-          control={
-            <button type="button" disabled={!status && !error} onClick={() => (status ? setTwoFactor(true) : reload())} className={rowBtn}>
-              {status ? (status.enabled ? "Gerir" : "Ativar") : error ? "Tentar de novo" : "A carregar…"}
-            </button>
-          }
-        />
-        <Row icon={Moon02Icon} title="Aspeto" body="Claro ou escuro." control={<ThemeToggle />} />
-      </Panel>
+      <div className="flex flex-col gap-3">
+        <div className={rowCls}>
+          <RowText icon={Mail01Icon} title="E-mail" body={status?.email ?? "A carregar…"} />
+        </div>
 
-      <button
-        type="button"
-        onClick={() => setLeaving(true)}
-        aria-haspopup="dialog"
-        className="lg-surface sq flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full text-[15px] font-semibold text-[#D70015] dark:text-[#FF6961]"
-      >
-        <HugeiconsIcon icon={Logout01Icon} size={18} strokeWidth={2} />
-        Terminar sessão
-      </button>
+        <button
+          type="button"
+          disabled={!status && !error}
+          onClick={() => (status ? setTwoFactor(true) : reload())}
+          className={`${rowBtn} disabled:cursor-wait`}
+        >
+          <RowText
+            icon={Shield01Icon}
+            title="Verificação em dois passos"
+            body={
+              status
+                ? status.enabled
+                  ? `Ativa · ${status.recoveryLeft} códigos de recuperação`
+                  : "Um código da tua app, além do e-mail"
+                : (error ?? "A carregar…")
+            }
+          />
+          {status?.enabled && (
+            <span className="shrink-0 rounded-full bg-(--nv-success-soft) px-2.5 py-1 text-[12px] font-bold text-(--nv-success)">Ativa</span>
+          )}
+          <Chevron />
+        </button>
+
+        <div className={rowCls}>
+          <RowText icon={Moon02Icon} title="Aspeto" body="Claro ou escuro" />
+          <ThemeToggle />
+        </div>
+
+        <button type="button" onClick={() => setLeaving(true)} aria-haspopup="dialog" className={rowBtn}>
+          <RowText icon={Logout01Icon} tone="#FF9500" title="Sair" body="Termina a sessão neste dispositivo" />
+          <Chevron />
+        </button>
+      </div>
 
       {twoFactor && status && <TwoFactorDialog status={status} onClose={() => setTwoFactor(false)} onChanged={reload} />}
       {leaving && <LogoutDialog onClose={() => setLeaving(false)} />}

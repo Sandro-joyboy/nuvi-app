@@ -6,37 +6,66 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  ArrowRight01Icon,
   Briefcase01Icon,
   BubbleChatIcon,
   Home03Icon,
   Logout01Icon,
-  Medal01Icon,
+  FireIcon,
+  Note01Icon,
+  Notification02Icon,
+  StarIcon,
   Search01Icon,
-  Settings01Icon,
   UserCircleIcon,
-  Wallet01Icon,
+  Settings01Icon,
 } from "@hugeicons/core-free-icons";
 import { LogoutDialog } from "@/app/components/auth/Logout";
 import { levelOf } from "@/lib/creator-model";
 import { useEarnings } from "./data";
-import { SkyBackground } from "./parts";
+import { LevelGem, Progress } from "./parts";
 
 type Icon = typeof Home03Icon;
 
-const GROUPS = ["Visão geral", "Trabalho", "Conta"] as const;
-
-const NAV: { href: string; label: string; short?: string; icon: Icon; group: (typeof GROUPS)[number]; mobile?: boolean }[] = [
-  { href: "/criador", label: "Início", icon: Home03Icon, group: "Visão geral", mobile: true },
-  { href: "/criador/explorar", label: "Explorar", icon: Search01Icon, group: "Visão geral", mobile: true },
-  { href: "/criador/campanhas", label: "As minhas campanhas", short: "Campanhas", icon: Briefcase01Icon, group: "Trabalho", mobile: true },
-  { href: "/criador/mensagens", label: "Mensagens", icon: BubbleChatIcon, group: "Trabalho" },
-  { href: "/criador/carteira", label: "Carteira", icon: Wallet01Icon, group: "Trabalho", mobile: true },
-  { href: "/criador/perfil", label: "Perfil", icon: UserCircleIcon, group: "Conta", mobile: true },
-  { href: "/criador/conta", label: "Definições", icon: Settings01Icon, group: "Conta" },
+const NAV: {
+  href: string;
+  label: string;
+  short?: string;
+  icon: Icon;
+  mobile?: boolean;
+}[] = [
+  { href: "/criador", label: "Início", icon: Home03Icon, mobile: true },
+  {
+    href: "/criador/explorar",
+    label: "Explorar",
+    icon: Search01Icon,
+    mobile: true,
+  },
+  {
+    href: "/criador/campanhas",
+    label: "As minhas campanhas",
+    short: "Campanhas",
+    icon: Briefcase01Icon,
+    mobile: true,
+  },
+  { href: "/criador/mensagens", label: "Mensagens", icon: BubbleChatIcon },
+  {
+    href: "/criador/perfil",
+    label: "Perfil",
+    icon: UserCircleIcon,
+    mobile: true,
+  },
+  { href: "/criador/conta", label: "Conta", icon: Settings01Icon, mobile: true },
+  { href: "/criador/portfolio", label: "Portfólio", icon: Note01Icon },
 ];
 
+// O Perfil tem três separadores: Perfil, Dinheiro (/criador/carteira) e Progresso (/criador/nivel).
+const PROFILE_TABS = ["/criador/perfil", "/criador/carteira", "/criador/nivel"];
 const isActive = (pathname: string, href: string) =>
-  href === "/criador" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  href === "/criador"
+    ? pathname === href
+    : href === "/criador/perfil"
+      ? PROFILE_TABS.some((t) => pathname === t || pathname.startsWith(`${t}/`))
+      : pathname === href || pathname.startsWith(`${href}/`);
 
 /** Foto do criador ou a inicial num círculo azul. */
 export function CreatorAvatar({ name, avatar, size = 36 }: { name: string; avatar: string | null; size?: number }) {
@@ -61,162 +90,158 @@ function useLevel() {
   return approved === undefined ? null : { approved, ...levelOf(approved) };
 }
 
-function Medal({ color, size = 18 }: { color: string; size?: number }) {
-  return (
-    <span aria-hidden className="flex shrink-0 items-center justify-center rounded-full" style={{ width: size + 10, height: size + 10, background: `${color}22`, color }}>
-      <HugeiconsIcon icon={Medal01Icon} size={size} strokeWidth={2} />
-    </span>
-  );
-}
-
 /** Cartão do nível no fundo do menu, com o que falta para o próximo. */
 function LevelCard() {
   const l = useLevel();
-  if (!l) return <div className="h-[92px]" />;
+  if (!l) return <div className="h-[84px]" />;
   return (
     <Link
-      href="/criador/campanhas"
-      className="sq block rounded-[18px] bg-(--nv-solid) p-3 shadow-[0_0_0_0.5px_var(--nv-line),0_2px_8px_-4px_var(--nv-shadow)] transition-shadow hover:shadow-[0_0_0_1px_var(--nv-line-strong),0_4px_12px_-6px_var(--nv-shadow)]"
+      href="/criador/nivel"
+      className="sq flex items-center gap-3 rounded-[18px] bg-(--nv-solid) p-3.5 shadow-[0_0_0_1px_var(--nv-line),0_6px_16px_-10px_var(--nv-shadow)] transition-shadow hover:shadow-[0_0_0_1px_var(--nv-line-strong),0_8px_20px_-10px_var(--nv-shadow)]"
     >
-      <span className="flex items-center gap-2.5">
-        <Medal color={l.level.color} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[13.5px] font-bold">Nível {l.level.label}</span>
-          <span className="block truncate text-[12px] text-(--nv-text-3)">
-            {l.next ? `${l.left} ${l.left === 1 ? "vídeo aprovado" : "vídeos aprovados"} para ${l.next.label}` : "O nível mais alto"}
-          </span>
+      <LevelGem color={l.level.color} size={34} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14.5px] font-bold">Nível {l.level.label}</span>
+        <Progress value={l.progress} label={`Progresso para ${l.next?.label ?? "o nível mais alto"}`} className="mt-1.5 !h-1.5" />
+        <span className="mt-1 block truncate text-[11.5px] text-(--nv-text-2)">
+          {l.next ? `${l.left} ${l.left === 1 ? "vídeo" : "vídeos"} para ${l.next.label}` : "O nível mais alto"}
         </span>
       </span>
-      <span aria-hidden className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-(--nv-fill)">
-        <span className="block h-full rounded-full bg-[#0076E8] dark:bg-[#4EA7EB]" style={{ width: `${Math.max(4, l.progress * 100)}%` }} />
-      </span>
+      <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} className="shrink-0 text-(--nv-text-2)" />
     </Link>
   );
 }
 
-/** O mesmo nível em pequeno, no topo. */
-function LevelPill() {
-  const l = useLevel();
-  if (!l) return null;
+const pill =
+  "sq flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-(--nv-solid) px-3 text-[14px] font-semibold text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line-strong),0_2px_6px_-2px_var(--nv-shadow)] transition-shadow hover:shadow-[0_0_0_1px_var(--nv-text-3),0_3px_8px_-3px_var(--nv-shadow)]";
+
+/** Nível, avaliação e sequência de dias, no topo. Só números reais. */
+function TopPills() {
+  const d = useEarnings().data;
+  if (!d) return null;
+  const { level, next, left } = levelOf(d.approvedVideos);
   return (
-    <Link
-      href="/criador/campanhas"
-      aria-label={`Nível ${l.level.label}, ${l.approved} ${l.approved === 1 ? "vídeo aprovado" : "vídeos aprovados"}`}
-      title={l.next ? `Faltam ${l.left} para ${l.next.label}` : "Nível mais alto"}
-      className="lg-control sq flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-[13.5px] font-semibold text-(--nv-text)"
-    >
-      <Medal color={l.level.color} size={16} />
-      {l.level.label}
-      <span className="font-medium text-(--nv-text-3) tabular-nums">· {l.approved}</span>
-    </Link>
+    <>
+      <Link
+        href="/criador/perfil"
+        className={pill}
+        aria-label={`Nível ${level.label}, ${d.approvedVideos} ${d.approvedVideos === 1 ? "vídeo aprovado" : "vídeos aprovados"}`}
+        title={next ? `Faltam ${left} vídeos aprovados para ${next.label}` : "Nível mais alto"}
+      >
+        <LevelGem color={level.color} />
+        <span className="hidden sm:inline">{level.label}</span>
+      </Link>
+      <span className={`${pill} hidden sm:flex`} title="Ainda sem avaliações das marcas" aria-label="Avaliação: ainda sem avaliações">
+        <HugeiconsIcon icon={StarIcon} size={19} strokeWidth={2} className="text-[#FFB800]" />
+        <span className="text-(--nv-text-2)">—</span>
+      </span>
+      <span
+        className={pill}
+        title={
+          d.streakDays
+            ? `${d.streakDays} ${d.streakDays === 1 ? "dia seguido" : "dias seguidos"} a entregar vídeos`
+            : "Entrega um vídeo para começar a sequência"
+        }
+        aria-label={`Sequência: ${d.streakDays} dias`}
+      >
+        <HugeiconsIcon icon={FireIcon} size={19} strokeWidth={2} className={d.streakDays ? "text-[#FF6A00]" : "text-[#FF6A00]/60"} />
+        <span className="tabular-nums">{d.streakDays}</span>
+      </span>
+      <Link
+        href="/criador"
+        aria-label={d.alerts ? `Pendências: ${d.alerts}` : "Sem pendências"}
+        title={d.alerts ? "O que espera por ti" : "Estás em dia"}
+        className={`${pill} relative !w-[38px] justify-center !px-0`}
+      >
+        <HugeiconsIcon icon={Notification02Icon} size={19} strokeWidth={1.9} />
+        {d.alerts > 0 && (
+          <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10.5px] font-bold text-white tabular-nums ring-2 ring-(--nv-solid)">
+            {d.alerts > 9 ? "9+" : d.alerts}
+          </span>
+        )}
+      </Link>
+    </>
   );
 }
-
-/** Botão redondo do cabeçalho, igual ao do painel da marca. */
-const iconButton =
-  "lg-control relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--nv-text-2) hover:text-(--nv-text)";
 
 export default function CreatorShell({ name, avatar, children }: { name: string; avatar: string | null; children: ReactNode }) {
   const pathname = usePathname() ?? "/criador";
   const [leaving, setLeaving] = useState(false);
 
   return (
-    <div className="nuvi-dash flex min-h-dvh w-full bg-(--nv-bg) font-sans text-(--nv-text) lg:h-dvh lg:min-h-0 lg:overflow-hidden">
-      {/* Menu lateral (computador), como o da marca */}
-      <aside aria-label="Menu lateral" className="hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden px-3 py-4 lg:flex">
-        <Link href="/criador" aria-label="Início" className="flex w-fit items-center rounded-2xl pl-1.5">
-          <Image src="/Logo-icon.svg" alt="" width={250} height={167} priority unoptimized className="h-11 w-auto max-w-none" />
+    <div className="nuvi-dash relative flex min-h-dvh w-full bg-(--nv-panel) font-sans text-(--nv-text)">
+      {/* Menu lateral (computador): branco, como na referência */}
+      <aside
+        aria-label="Menu lateral"
+        className="sticky top-0 z-20 hidden h-dvh w-[256px] shrink-0 flex-col border-r border-(--nv-line) bg-(--nv-solid) px-4 py-6 lg:flex"
+      >
+        <Link href="/criador" aria-label="Início" className="flex w-fit items-center gap-2 rounded-2xl px-2">
+          <Image src="/Logo-icon.svg" alt="" width={250} height={167} priority unoptimized className="h-11 w-auto" />
         </Link>
-        <nav aria-label="Navegação principal" className="mt-4 min-h-0 flex-1 overflow-y-auto pb-4 [scrollbar-width:none]">
-          {GROUPS.map((group, i) => (
-            <div key={group} role="group" aria-label={group} className={i > 0 ? "mt-3" : ""}>
-              <p aria-hidden className="px-3 pb-1.5 text-[12px] font-medium text-(--nv-text-3)">
-                {group}
-              </p>
-              <ul className="flex flex-col gap-0.5 px-0.5">
-                {NAV.filter((item) => item.group === group).map((item) => {
-                  const active = isActive(pathname, item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={active ? "page" : undefined}
-                        className={`sq flex h-10 items-center gap-3 rounded-[14px] px-3 text-[14px] whitespace-nowrap transition-colors ${
-                          active
-                            ? "bg-(--nv-solid) font-semibold text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_2px_6px_-2px_var(--nv-shadow)]"
-                            : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
-                        }`}
-                      >
-                        <HugeiconsIcon
-                          icon={item.icon}
-                          size={20}
-                          strokeWidth={active ? 2 : 1.6}
-                          className={`shrink-0 ${active ? "text-[#0076E8] dark:text-[#60B5FF]" : ""}`}
-                        />
-                        <span className="truncate">{item.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+        <nav aria-label="Navegação principal" className="mt-8 min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
+          <ul className="flex flex-col gap-1.5">
+            {NAV.map((item) => {
+              const active = isActive(pathname, item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`sq flex h-12 items-center gap-3 rounded-full px-4 text-[15px] whitespace-nowrap transition-colors ${
+                      active
+                        ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_12px_rgba(255,255,255,0.42),inset_0_1.5px_2px_rgba(255,255,255,0.52)] ring-[1.5px] ring-white/40 ring-inset"
+                        : "font-medium text-(--nv-text) hover:bg-(--nv-fill)"
+                    }`}
+                  >
+                    <HugeiconsIcon
+                      icon={item.icon}
+                      size={21}
+                      strokeWidth={active ? 2 : 1.8}
+                      className={`shrink-0 ${active ? "" : "text-(--nv-text-2)"}`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
-        <div className="flex shrink-0 flex-col gap-1 pt-2">
-          <div className="mb-2">
-            <LevelCard />
-          </div>
-          <Link href="/criador/perfil" className="flex w-full items-center gap-2.5 rounded-[16px] p-1.5 text-left transition-colors hover:bg-(--nv-fill)">
-            <CreatorAvatar name={name} avatar={avatar} size={32} />
-            <span className="min-w-0 flex-1 truncate text-[13.5px] text-(--nv-text-3)">
-              <span className="font-semibold text-(--nv-text)">{name}</span> · Criador
-            </span>
-          </Link>
+        <div className="flex shrink-0 flex-col gap-2 pt-3">
+          <LevelCard />
           <button
             type="button"
             onClick={() => setLeaving(true)}
             aria-haspopup="dialog"
-            className="sq flex h-10 cursor-pointer items-center gap-3 rounded-[14px] px-3 text-[14px] font-medium text-(--nv-text-2) transition-colors hover:bg-(--nv-fill) hover:text-(--nv-text)"
+            className="flex h-12 cursor-pointer items-center gap-3 rounded-full px-4 text-[15px] font-medium text-(--nv-text) transition-colors hover:bg-(--nv-fill)"
           >
-            <HugeiconsIcon icon={Logout01Icon} size={20} strokeWidth={1.6} />
+            <HugeiconsIcon icon={Logout01Icon} size={21} strokeWidth={1.7} />
             Sair
           </button>
         </div>
       </aside>
 
-      {/* Painel principal: cartão flutuante, como no painel da marca */}
-      <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
-        <div className="sq relative flex min-h-dvh flex-1 flex-col overflow-clip bg-(--nv-panel) lg:min-h-0 lg:overflow-hidden lg:rounded-[32px] lg:shadow-[0_0_0_0.5px_rgba(15,23,42,0.08),0_10px_40px_-20px_rgba(15,23,42,0.18)]">
-          <div className="nuvi-scroll relative flex flex-1 flex-col lg:min-h-0 lg:overflow-y-auto">
-            <SkyBackground />
-            <header className="relative z-30 px-4 py-4 sm:px-6 lg:px-8">
-              <div className="mx-auto flex max-w-[760px] items-center justify-end gap-2.5">
-                <Link href="/criador" aria-label="Início" className="mr-auto lg:hidden">
-                  <Image src="/Logo-icon.svg" alt="" width={250} height={167} priority unoptimized className="h-9 w-auto" />
-                </Link>
-                <LevelPill />
-                <Link href="/criador/explorar" aria-label="Explorar campanhas" title="Explorar campanhas" className={`${iconButton} hidden lg:flex`}>
-                  <HugeiconsIcon icon={Search01Icon} size={19} strokeWidth={1.8} />
-                </Link>
-                <Link href="/criador/mensagens" aria-label="Mensagens" title="Mensagens" className={iconButton}>
-                  <HugeiconsIcon icon={BubbleChatIcon} size={19} strokeWidth={1.8} />
-                </Link>
-                <Link
-                  href="/criador/conta"
-                  aria-label="Conta"
-                  title="Conta"
-                  className="shrink-0 rounded-full shadow-[0_0_0_0.5px_var(--nv-line-strong),0_2px_6px_-2px_var(--nv-shadow)] transition-transform duration-300 active:scale-95"
-                >
-                  <CreatorAvatar name={name} avatar={avatar} size={44} />
-                </Link>
-              </div>
-            </header>
-            <main className="relative z-10 mx-auto w-full max-w-[760px] flex-1 px-4 pt-2 pb-32 sm:px-6 lg:pb-12">{children}</main>
+      {/* Área principal: branca, como o resto da plataforma */}
+      <div className="relative min-w-0 flex-1">
+        <header className="relative z-30 px-4 py-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-[820px] items-center justify-end gap-2">
+            <Link href="/criador" aria-label="Início" className="mr-auto lg:hidden">
+              <Image src="/Logo-icon.svg" alt="" width={250} height={167} priority unoptimized className="h-9 w-auto" />
+            </Link>
+            <TopPills />
+            <Link
+              href="/criador/conta"
+              aria-label="Conta"
+              title="Conta"
+              className="shrink-0 rounded-full shadow-[0_0_0_2px_var(--nv-solid),0_2px_8px_-2px_var(--nv-shadow)] transition-transform duration-300 active:scale-95"
+            >
+              <CreatorAvatar name={name} avatar={avatar} size={38} />
+            </Link>
           </div>
-        </div>
+        </header>
+        <main className="relative z-10 mx-auto w-full max-w-[720px] px-4 pt-4 pb-32 sm:px-6 lg:pb-16">{children}</main>
       </div>
 
-      {/* Barra em baixo (telemóvel), igual à da marca */}
+      {/* Barra em baixo (telemóvel) */}
       <nav
         aria-label="Navegação principal"
         className="fixed inset-x-3 bottom-3 z-40 flex items-center gap-1 rounded-full px-1.5 py-1.5 lg:hidden"
@@ -235,7 +260,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={`relative flex h-12 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors ${
-                active ? "bg-[#4EA7EB]/10 text-[#0076E8] dark:text-[#60B5FF]" : "text-(--nv-text-2)"
+                active ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_10px_rgba(255,255,255,0.4)]" : "text-(--nv-text)"
               }`}
             >
               <HugeiconsIcon icon={item.icon} size={21} strokeWidth={active ? 1.9 : 1.6} />

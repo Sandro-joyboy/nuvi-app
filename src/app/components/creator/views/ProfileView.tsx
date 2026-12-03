@@ -1,17 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Camera01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckmarkCircle02Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
-import { Notice, PrimaryButton } from "@/app/components/auth/ui";
+import { PrimaryButton } from "@/app/components/auth/ui";
 import { PLATFORMS, PROVINCES, type PlatformId } from "@/app/components/campaigns/campaign-model";
-import type { CreatorProfileData, NicheId } from "@/lib/creator-model";
+import { profileSteps, type CreatorProfileData, type NicheId } from "@/lib/creator-model";
 import { AgePicker, NichePicker } from "../CreatorOnboarding";
 import { CreatorAvatar } from "../CreatorShell";
-import { saveProfile, useProfile } from "../data";
-import { Panel } from "../parts";
+import { saveProfile, usePortfolio, useProfile } from "../data";
+import { NuviEmpty, Panel, TabMark, tabCls, ui } from "../parts";
 
 /** Reduz a foto para 320 px em JPEG: fica leve e sem metadados (localização, câmara…). */
 function shrinkPhoto(file: File): Promise<string> {
@@ -39,33 +40,65 @@ export default function ProfileView() {
   const profile = data?.profile;
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[28px] font-bold tracking-[-0.03em] sm:text-[32px]">Perfil</h1>
-        <p className="mt-1 text-[14.5px] text-(--nv-text-2)">É isto que as marcas veem quando procuram criadores.</p>
-      </div>
-      {profile ? <ProfileForm key={profile.handle} profile={profile} /> : <Panel className="h-72 animate-pulse motion-reduce:animate-none">{null}</Panel>}
+      <h1 className="sr-only">Conta</h1>
+      {profile ? (
+        <ProfileForm key={profile.handle} profile={profile} />
+      ) : (
+        <Panel className="h-72 animate-pulse motion-reduce:animate-none">{null}</Panel>
+      )}
     </div>
   );
 }
 
-const labelCls = "mb-2 block text-[13px] font-bold text-(--nv-text-2)";
+const labelCls = ui.label;
+const fieldCls = ui.field;
+
+type Tab = "redes" | "videos" | "pessoal";
 
 function ProfileForm({ profile }: { profile: CreatorProfileData }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+  // O que está guardado: serve para saber se há alterações por guardar.
+  const [base, setBase] = useState(profile);
   const [name, setName] = useState(profile.name);
   const [age, setAge] = useState(profile.age ?? 21);
   const [niches, setNiches] = useState<NicheId[]>(profile.niches);
   const [province, setProvince] = useState(profile.province);
   const [platforms, setPlatforms] = useState<PlatformId[]>(profile.platforms);
   const [avatar, setAvatar] = useState(profile.avatar);
+  const videos = usePortfolio().data?.videos ?? [];
+  const [tab, setTab] = useState<Tab>("redes");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const steps = profileSteps({
+    ...profile,
+    name,
+    age,
+    niches,
+    province,
+    platforms,
+    avatar,
+  });
+  const missing = steps.filter((x) => !x.done);
+  const pct = Math.round(((steps.length - missing.length) / steps.length) * 100);
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const dirty =
+    name !== base.name ||
+    age !== (base.age ?? 21) ||
+    province !== base.province ||
+    avatar !== base.avatar ||
+    !same(niches, base.niches) ||
+    !same(platforms, base.platforms);
+  const valid = name.trim().length >= 2 && niches.length > 0;
 
   const pickPhoto = async (file?: File) => {
     if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 8_000_000) {
-      return setMsg({ ok: false, text: "Escolhe uma foto PNG, JPG ou WebP até 8 MB." });
+      return setMsg({
+        ok: false,
+        text: "Escolhe uma foto PNG, JPG ou WebP até 8 MB.",
+      });
     }
     try {
       setAvatar(await shrinkPhoto(file));
@@ -75,107 +108,249 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
     }
   };
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    const r = await saveProfile({ name, age, niches, province, platforms, avatar: avatar === profile.avatar ? undefined : avatar });
-    setBusy(false);
-    setMsg(r.ok ? { ok: true, text: "Perfil guardado." } : { ok: false, text: r.error });
-    // O menu lateral mostra o nome e a foto: atualiza-o.
-    if (r.ok) router.refresh();
+  const discard = () => {
+    setName(base.name);
+    setAge(base.age ?? 21);
+    setNiches(base.niches);
+    setProvince(base.province);
+    setPlatforms(base.platforms);
+    setAvatar(base.avatar);
+    setMsg(null);
   };
 
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || !valid) return;
+    setBusy(true);
+    const r = await saveProfile({
+      name,
+      age,
+      niches,
+      province,
+      platforms,
+      avatar: avatar === base.avatar ? undefined : avatar,
+    });
+    setBusy(false);
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
+    setBase({
+      ...base,
+      name: name.trim().replace(/\s+/g, " "),
+      age,
+      niches,
+      province,
+      platforms,
+      avatar,
+    });
+    setName((n) => n.trim().replace(/\s+/g, " "));
+    setMsg({ ok: true, text: "Perfil guardado." });
+    // O menu e o topo mostram o nome e a foto: atualiza-os.
+    router.refresh();
+  };
+
+  const TABS: { id: Tab; label: string; count?: number }[] = [
+    { id: "redes", label: "Redes sociais", count: platforms.length },
+    { id: "videos", label: "Vídeos em destaque", count: videos.length },
+    { id: "pessoal", label: "Pessoal" },
+  ];
+
   return (
-    <form onSubmit={save} className="flex flex-col gap-5">
-      <Panel className="flex items-center gap-4">
-        <CreatorAvatar name={name} avatar={avatar} size={72} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[17px] font-bold">{name || "O teu nome"}</p>
-          <p className="truncate text-[13.5px] text-(--nv-text-3)">@{profile.handle}</p>
-          <div className="mt-2 flex gap-2">
-            <button type="button" onClick={() => fileRef.current?.click()} className="lg-control sq inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold">
-              <HugeiconsIcon icon={Camera01Icon} size={16} strokeWidth={1.9} />
-              {avatar ? "Mudar foto" : "Pôr foto"}
-            </button>
-            {avatar && (
-              <button type="button" onClick={() => setAvatar(null)} className="cursor-pointer px-2 text-[13px] font-semibold text-[#D70015]">
-                Remover
-              </button>
-            )}
-          </div>
-          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => {
-            pickPhoto(e.target.files?.[0]);
-            e.target.value = "";
-          }} />
-        </div>
-      </Panel>
-
-      <Panel className="flex flex-col gap-6">
-        <label>
-          <span className={labelCls}>Nome</span>
-          <input
-            value={name}
-            maxLength={60}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="name"
-            className="sq h-12 w-full rounded-[14px] border border-(--nv-line-strong) bg-(--nv-solid) px-4 text-[15px] outline-none focus:border-[#4EA7EB] focus:shadow-[0_0_0_4px_rgba(78,167,235,0.15)]"
-          />
-        </label>
-        <div>
-          <span className={labelCls}>Idade</span>
-          <AgePicker value={age} onChange={setAge} />
-        </div>
-        <label>
-          <span className={labelCls}>Província</span>
-          <select
-            value={province}
-            onChange={(e) => setProvince(e.target.value)}
-            className="sq h-12 w-full cursor-pointer rounded-[14px] border border-(--nv-line-strong) bg-(--nv-solid) px-4 text-[15px] outline-none focus:border-[#4EA7EB]"
+    <form onSubmit={save} className="flex flex-col gap-4">
+      <div className={`${ui.card} overflow-hidden`}>
+        {/* Cabeçalho do cartão */}
+        <section className="flex flex-col items-center px-5 pt-8 pb-6 text-center">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            aria-label={`${avatar ? "Mudar foto" : "Pôr foto"} · perfil ${pct}% completo`}
+            title={pct === 100 ? "Perfil completo" : `Perfil ${pct}% completo`}
+            className="group relative cursor-pointer rounded-full"
           >
-            <option value="">Escolhe a tua província</option>
-            {PROVINCES.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
-      </Panel>
+            <svg viewBox="0 0 128 128" aria-hidden className="absolute -inset-2 h-[calc(100%+16px)] w-[calc(100%+16px)] -rotate-90">
+              <circle cx="64" cy="64" r="61" fill="none" stroke="var(--nv-fill)" strokeWidth="4" />
+              <circle
+                cx="64"
+                cy="64"
+                r="61"
+                fill="none"
+                stroke="#4EA7EB"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={`${(pct / 100) * 383} 400`}
+                className="transition-[stroke-dasharray] duration-700 motion-reduce:transition-none"
+              />
+            </svg>
+            <CreatorAvatar name={name} avatar={avatar} size={104} />
+            <span className="absolute right-0 bottom-0 flex h-9 w-9 items-center justify-center rounded-full bg-nuvi text-white ring-[3px] ring-(--nv-solid) transition-transform group-hover:scale-105">
+              <HugeiconsIcon icon={PencilEdit02Icon} size={16} strokeWidth={2} />
+            </span>
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              pickPhoto(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <p className="mt-5 text-[24px] leading-tight font-bold tracking-[-0.03em] text-(--nv-text)">{name.trim() || "O teu nome"}</p>
+          <p className="mt-1 text-[14px] font-medium text-(--nv-text-2)">
+            @{profile.handle}
+            {province && ` · ${province}`}
+          </p>
+          <Link href="/criador/conta/gerir" className={`${ui.secondaryBtn} mt-5`}>
+            Gerir conta
+          </Link>
+          {avatar && (
+            <button
+              type="button"
+              onClick={() => setAvatar(null)}
+              className="mt-2.5 cursor-pointer text-[13px] font-semibold text-(--nv-text-2) hover:text-(--nv-danger)"
+            >
+              Remover foto
+            </button>
+          )}
+        </section>
 
-      <Panel>
-        <span className={labelCls}>Onde publicas</span>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {PLATFORMS.map((p) => {
-            const sel = platforms.includes(p.id);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={sel}
-                onClick={() => setPlatforms(sel ? platforms.filter((x) => x !== p.id) : [...platforms, p.id])}
-                className={`sq flex h-12 cursor-pointer items-center gap-2.5 rounded-[15px] px-3 text-[14px] font-semibold transition-shadow ${
-                  sel ? "bg-(--nv-solid) shadow-[0_0_0_2px_#4EA7EB]" : "bg-(--nv-fill) hover:shadow-[0_0_0_1px_var(--nv-line-strong)]"
-                }`}
-              >
-                <AppIcon id={p.id} size={22} />
-                {p.label}
-                {sel && <HugeiconsIcon icon={CheckmarkCircle02Icon} size={17} strokeWidth={2.2} className="ml-auto text-[#0076E8]" />}
-              </button>
-            );
-          })}
+        {/* Separadores */}
+        <div role="tablist" aria-label="Partes do perfil" className="flex border-b border-(--nv-line) px-2 sm:px-5">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={tabCls(tab === t.id)}>
+              {t.label}
+              {t.count !== undefined && <span className="ml-1.5 text-(--nv-text-2) tabular-nums">{t.count}</span>}
+              {tab === t.id && <TabMark />}
+            </button>
+          ))}
         </div>
-      </Panel>
 
-      <Panel>
-        <span className={labelCls}>Nichos</span>
-        <NichePicker value={niches} onChange={setNiches} />
-      </Panel>
+        <div className="p-5 sm:p-7">
+          {tab === "redes" && (
+            <div>
+              <p className="text-[15px] font-bold">As tuas contas</p>
+              <p className="mt-0.5 text-[12.5px] text-(--nv-text-2)">Onde publicas. As marcas filtram por rede.</p>
+              <ul className="mt-4 overflow-hidden rounded-[18px] shadow-[0_0_0_1px_var(--nv-line)]">
+                {PLATFORMS.map((p, i) => {
+                  const sel = platforms.includes(p.id);
+                  return (
+                    <li key={p.id} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "border-t border-(--nv-line)" : ""}`}>
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-(--nv-bg) shadow-[0_0_0_1px_var(--nv-line)]">
+                        <AppIcon id={p.id} size={22} />
+                      </span>
+                      <span className="min-w-0 flex-1 text-[15px] font-semibold text-(--nv-text)">{p.label}</span>
+                      <button
+                        type="button"
+                        aria-pressed={sel}
+                        aria-label={`${p.label}: ${sel ? "publico aqui" : "não publico aqui"}`}
+                        onClick={() => setPlatforms(sel ? platforms.filter((x) => x !== p.id) : [...platforms, p.id])}
+                        className={sel ? ui.outlineBtnOn : ui.outlineBtn}
+                      >
+                        {sel && <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.2} />}
+                        {sel ? "Adicionada" : "Adicionar"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
-      {msg && (msg.ok ? <p role="status" className="text-center text-[14px] font-semibold text-[#1a7f37] dark:text-[#5fd17a]">{msg.text}</p> : <Notice>{msg.text}</Notice>)}
-      <div className="sticky bottom-24 lg:bottom-6">
-        <PrimaryButton type="submit" loading={busy} loadingText="A guardar…" disabled={name.trim().length < 2 || niches.length === 0}>
-          Guardar perfil
-        </PrimaryButton>
+          {tab === "videos" &&
+            (videos.length ? (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {videos.slice(0, 6).map((v) => (
+                  <figure key={v.id} className="flex flex-col gap-1.5">
+                    <video
+                      src={v.src}
+                      poster={v.poster ?? undefined}
+                      controls
+                      playsInline
+                      preload="none"
+                      className="sq aspect-[9/16] w-full rounded-[18px] bg-[linear-gradient(160deg,#1d2b3a,#0b1320)] object-cover"
+                    />
+                    <figcaption className="min-w-0 px-0.5">
+                      <span className="block truncate text-[13px] font-bold">{v.title}</span>
+                      <span className="block truncate text-[12px] text-(--nv-text-2)">{v.brand}</span>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            ) : (
+              <NuviEmpty icon="video" title="Ainda sem vídeos em destaque" text="Os vídeos que as marcas aprovarem aparecem aqui." />
+            ))}
+
+          {tab === "pessoal" && (
+            <div className="flex flex-col gap-6">
+              <label>
+                <span className={labelCls}>Nome</span>
+                <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoComplete="name" className={fieldCls} />
+              </label>
+              <label>
+                <span className={labelCls}>Província</span>
+                <select value={province} onChange={(e) => setProvince(e.target.value)} className={`${fieldCls} cursor-pointer`}>
+                  <option value="">Escolhe a tua província</option>
+                  {PROVINCES.map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </label>
+              <div>
+                <span className={labelCls}>Idade</span>
+                <div className="sq rounded-[18px] bg-(--nv-bg) px-4 pt-4 pb-3 shadow-[0_0_0_1px_var(--nv-line)]">
+                  <AgePicker compact value={age} onChange={setAge} />
+                </div>
+              </div>
+              <div>
+                <div className="mb-4 flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[13.5px] font-semibold text-(--nv-text)">Nichos</p>
+                    <p className="mt-0.5 text-[12.5px] text-(--nv-text-2)">As marcas usam isto para te encontrar.</p>
+                  </div>
+                  <span className="shrink-0 text-[13px] font-semibold text-(--nv-text-2) tabular-nums">{niches.length} de 5</span>
+                </div>
+                <NichePicker value={niches} onChange={setNiches} />
+              </div>
+            </div>
+          )}
+        </div>
       </div>
+
+      {msg && !dirty && (
+        <p
+          role={msg.ok ? "status" : "alert"}
+          className={`text-center text-[14px] font-semibold ${msg.ok ? "text-(--nv-success)" : "text-(--nv-danger)"}`}
+        >
+          {msg.ok && <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} strokeWidth={2.2} className="mr-1 inline -translate-y-px" />}
+          {msg.text}
+        </p>
+      )}
+
+      {/* Só aparece quando há alterações */}
+      {dirty && (
+        <div className="nuvi-pop sticky bottom-24 z-20 lg:bottom-6">
+          <div className="sq flex items-center gap-3 rounded-full bg-(--nv-solid) py-2 pr-2 pl-5 shadow-[0_0_0_1px_var(--nv-line-strong),0_16px_36px_-14px_rgba(0,40,90,0.5)]">
+            <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-(--nv-text)">
+              {!valid
+                ? niches.length === 0
+                  ? "Escolhe pelo menos um nicho"
+                  : "Escreve o teu nome"
+                : msg && !msg.ok
+                  ? msg.text
+                  : "Alterações por guardar"}
+            </span>
+            <button
+              type="button"
+              onClick={discard}
+              className="h-10 shrink-0 cursor-pointer rounded-full px-3 text-[14px] font-semibold text-(--nv-text-2) hover:text-(--nv-text)"
+            >
+              Descartar
+            </button>
+            <PrimaryButton type="submit" loading={busy} loadingText="A guardar…" disabled={!valid} className="!h-10 !w-auto !px-5 !text-[14px]">
+              Guardar perfil
+            </PrimaryButton>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

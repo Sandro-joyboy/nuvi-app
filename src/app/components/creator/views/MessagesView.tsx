@@ -1,18 +1,19 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-import { BubbleChatIcon } from "@hugeicons/core-free-icons";
-import { Panel } from "../parts";
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
+import { PageTitle, ui } from "../parts";
+
+const panel = ui.card;
 
 export default function MessagesView() {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[28px] font-bold tracking-[-0.03em] sm:text-[32px]">Mensagens</h1>
-      <Panel className="flex flex-col items-center py-14 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[#0076E8] dark:text-[#60B5FF]">
-          <HugeiconsIcon icon={BubbleChatIcon} size={26} strokeWidth={1.9} />
-        </span>
-        <p className="mt-4 text-[17px] font-bold">As conversas com as marcas chegam em breve</p>
-        <p className="mt-1 max-w-[360px] text-[13.5px] text-(--nv-text-3)">Por agora, acompanha as tuas candidaturas em As minhas campanhas.</p>
-      </Panel>
+      <PageTitle>Mensagens</PageTitle>
+      <section className={`${panel} flex min-h-[340px] flex-col items-center justify-center px-6 py-12 text-center`}>
+        <GlassIcon name="chat" size={120} />
+        <p className="mt-5 text-[19px] font-bold tracking-[-0.02em]">Ainda sem conversas</p>
+        <p className="mt-1 max-w-[360px] text-[13.5px] text-(--nv-text-2)">
+          As conversas com as marcas chegam em breve. Por agora, acompanha tudo em As minhas campanhas.
+        </p>
+      </section>
     </div>
   );
 }

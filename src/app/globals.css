@@ -30,6 +30,11 @@
   --nv-line: rgba(15, 23, 42, 0.08);
   --nv-line-strong: rgba(15, 23, 42, 0.16);
   --nv-accent-soft: #e6f3fc;
+  /* Texto e ícones de destaque (o azul de preenchimento é #4EA7EB). */
+  --nv-accent: #0076e8;
+  --nv-success: #15803d;
+  --nv-danger: #d70015;
+  --nv-warning: #b25e00;
   --nv-success-soft: #eaf9ee;
   --nv-tile: #f1f3f6;
   --nv-chart-a: #f8fafd;
@@ -65,6 +70,10 @@ html[data-theme="dark"] .nuvi-ui {
   --nv-line: rgba(255, 255, 255, 0.09);
   --nv-line-strong: rgba(255, 255, 255, 0.18);
   --nv-accent-soft: rgba(78, 167, 235, 0.2);
+  --nv-accent: #60b5ff;
+  --nv-success: #5fd17a;
+  --nv-danger: #ff6961;
+  --nv-warning: #ffb340;
   --nv-success-soft: rgba(52, 199, 89, 0.16);
   --nv-tile: rgba(255, 255, 255, 0.07);
   --nv-chart-a: #13161c;

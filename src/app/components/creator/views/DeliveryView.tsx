@@ -3,24 +3,17 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  AlertCircleIcon,
-  ArrowLeft01Icon,
-  CheckmarkCircle02Icon,
-  CloudUploadIcon,
-  PlayIcon,
-  Video01Icon,
-} from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, ArrowLeft01Icon, CheckmarkCircle02Icon, CloudUploadIcon, PlayIcon, Video01Icon } from "@hugeicons/core-free-icons";
 import { DELIVERY_LABEL, VIDEO_ACCEPT, type Delivery, type DeliveryPage, type DeliveryStatus } from "@/lib/creator-model";
 import { useCreatorApi } from "../data";
-import { CampaignThumb, Panel, Pay, Section } from "../parts";
+import { CampaignThumb, Panel, Pay, Section, ui } from "../parts";
 import { capturePoster, fmtMb, uploadDelivery, videoType } from "../upload";
 
 const TONE: Record<DeliveryStatus, string> = {
-  rever: "bg-(--nv-accent-soft) text-[#0062C4] dark:text-[#60B5FF]",
-  criador: "bg-[#FF9500]/14 text-[#B25E00] dark:text-[#FFB340]",
-  aprovada: "bg-[#34C759]/15 text-[#1a7f37] dark:text-[#5fd17a]",
-  recusada: "bg-(--nv-fill) text-(--nv-text-3)",
+  rever: "bg-(--nv-accent-soft) text-(--nv-accent)",
+  criador: "bg-[#FF9500]/14 text-(--nv-warning)",
+  aprovada: "bg-[#34C759]/15 text-(--nv-success)",
+  recusada: "bg-(--nv-fill) text-(--nv-text-2)",
 };
 
 const BAR: Record<DeliveryStatus, string> = {
@@ -51,7 +44,9 @@ export default function DeliveryView({ campaignId }: { campaignId: string }) {
         <BackLink />
         <Panel className="flex flex-col items-center py-12 text-center">
           <p className="text-[17px] font-bold">Campanha não encontrada</p>
-          <p className="mt-1 text-[13.5px] text-(--nv-text-3)">{error && error !== "Não encontrado." ? error : "Só podes entregar vídeos nas campanhas em que foste aceite."}</p>
+          <p className="mt-1 text-[13.5px] text-(--nv-text-2)">
+            {error && error !== "Não encontrado." ? error : "Só podes entregar vídeos nas campanhas em que foste aceite."}
+          </p>
         </Panel>
       </div>
     );
@@ -82,7 +77,7 @@ export default function DeliveryView({ campaignId }: { campaignId: string }) {
       <header className="flex items-center gap-4">
         <CampaignThumb campaign={campaign} size={64} />
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-(--nv-text-3)">{campaign.brand}</p>
+          <p className="truncate text-[13px] font-semibold text-(--nv-text-2)">{campaign.brand}</p>
           <h1 className="line-clamp-2 text-[24px] leading-tight font-bold tracking-[-0.03em] sm:text-[28px]">{campaign.name}</h1>
           <Pay campaign={campaign} className="mt-0.5 !text-[13.5px]" />
         </div>
@@ -95,7 +90,7 @@ export default function DeliveryView({ campaignId }: { campaignId: string }) {
             {active.length} de {videos} {videos === 1 ? "vídeo entregue" : "vídeos entregues"}
           </p>
           {approved > 0 && (
-            <p className="text-[13px] font-semibold text-[#1a7f37] dark:text-[#5fd17a]">
+            <p className="text-[13px] font-semibold text-(--nv-success)">
               {approved} {approved === 1 ? "aprovado" : "aprovados"}
             </p>
           )}
@@ -105,7 +100,7 @@ export default function DeliveryView({ campaignId }: { campaignId: string }) {
             <span key={i} className={`h-2.5 flex-1 rounded-full ${active[i] ? BAR[active[i].status] : "bg-(--nv-fill)"}`} />
           ))}
         </div>
-        {!open && <p className="mt-3 text-[13px] font-medium text-(--nv-text-3)">A marca terminou esta campanha.</p>}
+        {!open && <p className="mt-3 text-[13px] font-medium text-(--nv-text-2)">A marca terminou esta campanha.</p>}
       </Panel>
 
       {/* Se a marca pediu alterações, isso vem primeiro; depois, enviar um vídeo novo. */}
@@ -182,7 +177,7 @@ function DeliveryCard({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-bold">{s.title}</span>
-          <span className="block text-[12.5px] text-(--nv-text-3)">
+          <span className="block text-[12.5px] text-(--nv-text-2)">
             {s.versions.length > 1 ? `Versão ${s.versions.length} · ` : ""}
             {fmtDay(latest?.createdAt ?? s.createdAt)}
             {s.comments.length > 0 && ` · ${s.comments.length} ${s.comments.length === 1 ? "comentário" : "comentários"}`}
@@ -202,7 +197,7 @@ function DeliveryCard({
               controls
               playsInline
               preload="metadata"
-              className="sq aspect-[9/16] max-h-[460px] w-full rounded-[16px] bg-black object-contain"
+              className="sq aspect-[9/16] max-h-[460px] w-full rounded-[18px] bg-black object-contain"
             />
             {s.versions.length > 1 && (
               <div role="group" aria-label="Versões" className="flex flex-wrap gap-1.5">
@@ -225,12 +220,12 @@ function DeliveryCard({
 
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             {waiting && (
-              <p className="flex items-center gap-2 rounded-[14px] bg-[#FF9500]/12 px-3 py-2.5 text-[13.5px] font-semibold text-[#B25E00] dark:text-[#FFB340]">
+              <p className="flex items-center gap-2 rounded-[14px] bg-[#FF9500]/12 px-3 py-2.5 text-[13.5px] font-semibold text-(--nv-warning)">
                 <HugeiconsIcon icon={AlertCircleIcon} size={18} strokeWidth={2} />A marca pediu alterações
               </p>
             )}
             {s.status === "aprovada" && (
-              <p className="flex items-center gap-2 rounded-[14px] bg-[#34C759]/12 px-3 py-2.5 text-[13.5px] font-semibold text-[#1a7f37] dark:text-[#5fd17a]">
+              <p className="flex items-center gap-2 rounded-[14px] bg-[#34C759]/12 px-3 py-2.5 text-[13.5px] font-semibold text-(--nv-success)">
                 <HugeiconsIcon icon={CheckmarkCircle02Icon} size={18} strokeWidth={2} />A marca aprovou este vídeo
               </p>
             )}
@@ -242,7 +237,7 @@ function DeliveryCard({
                     <button
                       type="button"
                       onClick={() => seek(c.time)}
-                      className="mt-px shrink-0 rounded-full bg-(--nv-accent-soft) px-2 py-0.5 text-[12px] font-bold text-[#0062C4] tabular-nums hover:brightness-95 dark:text-[#60B5FF]"
+                      className="mt-px shrink-0 rounded-full bg-(--nv-accent-soft) px-2 py-0.5 text-[12px] font-bold text-(--nv-accent) tabular-nums hover:brightness-95"
                       aria-label={`Ir para ${fmtTime(c.time)}`}
                     >
                       {fmtTime(c.time)}
@@ -252,25 +247,22 @@ function DeliveryCard({
                 ))}
               </ul>
             ) : (
-              <p className="text-[13.5px] text-(--nv-text-3)">{s.status === "rever" ? "A marca ainda está a ver este vídeo." : "Sem comentários nesta versão."}</p>
+              <p className="text-[13.5px] text-(--nv-text-2)">
+                {s.status === "rever" ? "A marca ainda está a ver este vídeo." : "Sem comentários nesta versão."}
+              </p>
             )}
 
-            {waiting && canResend && version.id === latest?.id && (
-              resending ? (
-                <Uploader
-                  campaignId={campaignId}
-                  submissionId={s.id}
-                  maxBytes={maxBytes}
-                  onDone={onDone}
-                  onCancel={() => setResending(false)}
-                />
+            {waiting &&
+              canResend &&
+              version.id === latest?.id &&
+              (resending ? (
+                <Uploader campaignId={campaignId} submissionId={s.id} maxBytes={maxBytes} onDone={onDone} onCancel={() => setResending(false)} />
               ) : (
                 <button type="button" onClick={() => setResending(true)} className="nuvi-btn sq w-fit !h-11 !px-5">
                   <HugeiconsIcon icon={CloudUploadIcon} size={18} strokeWidth={2} />
                   Enviar nova versão
                 </button>
-              )
-            )}
+              ))}
           </div>
         </div>
       )}
@@ -312,7 +304,7 @@ function Uploader({
       abort.current?.abort();
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     },
-    []
+    [],
   );
 
   const pick = (f: File | undefined) => {
@@ -370,22 +362,22 @@ function Uploader({
           }}
           onDragLeave={() => setOver(false)}
           onDrop={onDrop}
-          className={`flex flex-col items-center rounded-[20px] border-[1.5px] border-dashed px-5 py-9 text-center transition-colors ${
-            over ? "border-[#0076E8] bg-(--nv-accent-soft)" : "border-(--nv-line-strong)"
+          className={`flex flex-col items-center rounded-[18px] border-[1.5px] border-dashed px-5 py-9 text-center transition-colors ${
+            over ? "border-nuvi bg-(--nv-accent-soft)" : "border-(--nv-line-strong)"
           }`}
         >
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[linear-gradient(160deg,#5DB6F5,#0076E8)] text-white shadow-[0_8px_24px_-8px_rgba(0,118,232,0.6)]">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-nuvi text-white shadow-[inset_0_0_12px_rgba(255,255,255,0.42)]">
             <HugeiconsIcon icon={CloudUploadIcon} size={26} strokeWidth={1.9} />
           </span>
           <p className="mt-4 text-[17px] font-bold">{submissionId ? "Envia a nova versão" : "Envia o teu vídeo"}</p>
-          <p className="mt-1 text-[13px] text-(--nv-text-3)">MP4, MOV ou WebM · até {fmtMb(maxBytes)}</p>
+          <p className="mt-1 text-[13px] text-(--nv-text-2)">MP4, MOV ou WebM · até {fmtMb(maxBytes)}</p>
           <div className="mt-5 flex gap-2">
             <button type="button" onClick={() => input.current?.click()} className="nuvi-btn sq !h-12 !px-7">
               <HugeiconsIcon icon={Video01Icon} size={18} strokeWidth={2} />
               Escolher vídeo
             </button>
             {onCancel && (
-              <button type="button" onClick={onCancel} className="lg-control sq h-12 rounded-full px-5 text-[14px] font-semibold">
+              <button type="button" onClick={onCancel} className={`${ui.secondaryBtn} !h-12`}>
                 Cancelar
               </button>
             )}
@@ -400,22 +392,16 @@ function Uploader({
             playsInline
             muted
             preload="metadata"
-            className="sq aspect-[9/16] max-h-[380px] w-full rounded-[16px] bg-black object-contain sm:w-[214px] sm:shrink-0"
+            className="sq aspect-[9/16] max-h-[380px] w-full rounded-[18px] bg-black object-contain sm:w-[214px] sm:shrink-0"
           />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             {!submissionId && (
               <label className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-semibold text-(--nv-text-2)">Nome do vídeo</span>
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  maxLength={80}
-                  disabled={sending}
-                  className="lg-control sq h-12 rounded-[14px] px-4 text-[15px] font-medium outline-none"
-                />
+                <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} disabled={sending} className={ui.field} />
               </label>
             )}
-            <p className="truncate text-[13px] text-(--nv-text-3)">
+            <p className="truncate text-[13px] text-(--nv-text-2)">
               {file.name} · {fmtMb(file.size)}
             </p>
 
@@ -432,7 +418,11 @@ function Uploader({
                     {progress < 1 ? `A enviar… ${Math.round(progress * 100)}%` : "A confirmar…"}
                   </span>
                   {progress < 1 && (
-                    <button type="button" onClick={() => abort.current?.abort()} className="text-[13.5px] font-semibold text-(--nv-text-2) hover:text-(--nv-text)">
+                    <button
+                      type="button"
+                      onClick={() => abort.current?.abort()}
+                      className="text-[13.5px] font-semibold text-(--nv-text-2) hover:text-(--nv-text)"
+                    >
                       Cancelar
                     </button>
                   )}
@@ -444,7 +434,7 @@ function Uploader({
                   <HugeiconsIcon icon={CloudUploadIcon} size={18} strokeWidth={2} />
                   {submissionId ? "Enviar nova versão" : "Enviar vídeo"}
                 </button>
-                <button type="button" onClick={reset} className="lg-control sq h-12 rounded-full px-5 text-[14px] font-semibold">
+                <button type="button" onClick={reset} className={`${ui.secondaryBtn} !h-12`}>
                   Trocar
                 </button>
                 {onCancel && (
@@ -459,7 +449,7 @@ function Uploader({
       )}
 
       {error && (
-        <p role="alert" className="mt-3 text-[13.5px] font-medium text-[#D70015]">
+        <p role="alert" className="mt-3 text-[13.5px] font-medium text-(--nv-danger)">
           {error}
         </p>
       )}

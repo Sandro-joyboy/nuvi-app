@@ -5,7 +5,12 @@ import { api } from "@/app/components/sync/api";
 // Envio de um vídeo de entrega: pede um endereço à Nuvi, envia o ficheiro direto para o
 // Storage (com progresso) e confirma no fim. O vídeo nunca passa pelo servidor da Nuvi.
 
-const BY_EXTENSION: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+const BY_EXTENSION: Record<string, string> = {
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+};
 
 /** Tipo do vídeo. Alguns browsers não o dão para .mov: usa a extensão. "" = não aceite. */
 export function videoType(file: File): string {
@@ -101,7 +106,11 @@ export async function uploadDelivery(input: UploadInput, onProgress: (p: number)
 
   // O Storage pode demorar um instante a mostrar o ficheiro: tenta mais duas vezes.
   for (let i = 0; i < 3; i++) {
-    const done = await api("POST", "/api/creator/deliveries", { uploadId: start.data.id, title: input.title ?? "", poster: input.poster });
+    const done = await api("POST", "/api/creator/deliveries", {
+      uploadId: start.data.id,
+      title: input.title ?? "",
+      poster: input.poster,
+    });
     // "Já foi enviado": uma tentativa anterior chegou ao servidor e só a resposta se perdeu.
     if (done.ok || done.error === "Este vídeo já foi enviado.") return "";
     if (done.status !== 409 || done.error !== "O vídeo ainda não chegou. Tenta de novo.") return done.error;

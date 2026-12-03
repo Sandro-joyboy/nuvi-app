@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import ProfileView from "@/app/components/creator/views/ProfileView";
+import LevelView from "@/app/components/creator/views/LevelView";
 
 export const metadata: Metadata = { title: "Perfil" };
 
 export default function Page() {
-  return <ProfileView />;
+  return <LevelView tab="perfil" />;
 }

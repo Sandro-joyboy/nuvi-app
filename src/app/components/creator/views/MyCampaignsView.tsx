@@ -1,16 +1,18 @@
 "use client";
 
+import type { GlassIconName } from "@/app/components/dashboard/GlassIcon";
+import { useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Briefcase01Icon, CloudUploadIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { STATUS_LABEL, type ApplicationStatus, type MyApplication } from "@/lib/creator-model";
 import { useApplications } from "../data";
-import { CampaignThumb, Panel, Pay } from "../parts";
+import { CampaignThumb, NuviEmpty, PageTitle, Panel, Pay, Segmented, ui } from "../parts";
 
 const STATUS_TONE: Record<ApplicationStatus, string> = {
-  pendente: "bg-[#FF9500]/14 text-[#B25E00] dark:text-[#FFB340]",
-  aceite: "bg-[#34C759]/15 text-[#1a7f37] dark:text-[#5fd17a]",
-  recusado: "bg-(--nv-fill) text-(--nv-text-3)",
+  pendente: "bg-[#FF9500]/14 text-(--nv-warning)",
+  aceite: "bg-[#34C759]/15 text-(--nv-success)",
+  recusado: "bg-(--nv-fill) text-(--nv-text-2)",
 };
 
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "");
@@ -21,7 +23,7 @@ export function ApplicationRow({ application: a }: { application: MyApplication 
     <>
       <CampaignThumb campaign={a.campaign} size={46} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[12px] font-semibold text-(--nv-text-3)">
+        <p className="truncate text-[12px] font-semibold text-(--nv-text-2)">
           {a.campaign.brand} · {fmtDay(a.appliedAt)}
         </p>
         <p className="truncate text-[14.5px] font-bold">{a.campaign.name}</p>
@@ -39,62 +41,111 @@ export function ApplicationRow({ application: a }: { application: MyApplication 
   );
   // Aceite: abre as entregas desta campanha.
   return accepted ? (
-    <Link href={`/criador/campanhas/${a.campaign.id}`} className="sq flex items-center gap-3 rounded-[16px] p-2.5 transition-colors hover:bg-(--nv-fill)">
+    <Link
+      href={`/criador/campanhas/${a.campaign.id}`}
+      className="sq flex items-center gap-3 rounded-[18px] p-2.5 transition-colors hover:bg-(--nv-fill)"
+    >
       {body}
     </Link>
   ) : (
-    <div className="flex items-center gap-3 rounded-[16px] p-2.5">{body}</div>
+    <div className="flex items-center gap-3 rounded-[18px] p-2.5">{body}</div>
   );
 }
+
+const TABS: {
+  id: ApplicationStatus;
+  label: string;
+  empty: string;
+  text: string;
+  icon: GlassIconName;
+}[] = [
+  {
+    id: "aceite",
+    label: "Aceites",
+    empty: "Ainda sem campanhas aceites",
+    text: "Quando uma marca te aceitar, entregas aqui os teus vídeos.",
+    icon: "video",
+  },
+  {
+    id: "pendente",
+    label: "Em análise",
+    empty: "Nada à espera",
+    text: "As candidaturas que enviares ficam aqui até a marca decidir.",
+    icon: "clock",
+  },
+  {
+    id: "recusado",
+    label: "Não selecionado",
+    empty: "Nenhuma recusa",
+    text: "Boa! Nenhuma marca recusou a tua candidatura.",
+    icon: "tick",
+  },
+];
 
 export default function MyCampaignsView() {
   const { data, error, loading } = useApplications();
   const items = data?.items ?? [];
-  const groups: { title: string; status: ApplicationStatus }[] = [
-    { title: "Aceites", status: "aceite" },
-    { title: "Em análise", status: "pendente" },
-    { title: "Não selecionado", status: "recusado" },
-  ];
+  const [picked, setPicked] = useState<ApplicationStatus | null>(null);
+  // Abre no primeiro separador com campanhas, até o criador escolher outro.
+  const tab = picked ?? TABS.find((t) => items.some((a) => a.status === t.id))?.id ?? "aceite";
+  const current = TABS.find((t) => t.id === tab)!;
+  const list = items.filter((a) => a.status === tab);
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[28px] font-bold tracking-[-0.03em] sm:text-[32px]">As minhas campanhas</h1>
-        <p className="mt-1 text-[14.5px] text-(--nv-text-2)">As tuas candidaturas e o que a marca decidiu.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <PageTitle>As minhas campanhas</PageTitle>
+          <p className="mt-1 text-[14.5px] text-(--nv-text-2)">As tuas candidaturas e as entregas.</p>
+        </div>
+        <Link href="/criador/explorar" className={ui.secondaryBtn}>
+          <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={2} />
+          Explorar
+        </Link>
       </div>
 
-      {error && !data && <p role="alert" className="text-[14px] font-medium text-[#D70015]">{error}</p>}
+      {error && !data && (
+        <p role="alert" className="text-[14px] font-medium text-(--nv-danger)">
+          {error}
+        </p>
+      )}
 
       {loading && !data ? (
         <Panel className="h-40 animate-pulse motion-reduce:animate-none">{null}</Panel>
       ) : items.length === 0 ? (
-        <Panel className="flex flex-col items-center py-12 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[#0076E8] dark:text-[#60B5FF]">
-            <HugeiconsIcon icon={Briefcase01Icon} size={26} strokeWidth={1.9} />
-          </span>
-          <p className="mt-4 text-[17px] font-bold">Ainda não te candidataste</p>
-          <p className="mt-1 text-[13.5px] text-(--nv-text-3)">Escolhe uma campanha e envia a tua candidatura.</p>
-          <Link href="/criador/explorar" className="nuvi-btn sq mt-5 !h-12 !px-7">
-            <HugeiconsIcon icon={Search01Icon} size={18} strokeWidth={2} />
-            Encontrar campanhas
-          </Link>
+        <Panel>
+          <NuviEmpty
+            icon="megaphone"
+            title="Ainda não te candidataste"
+            text="Escolhe uma campanha e envia a tua candidatura. A marca responde aqui."
+            action={
+              <Link href="/criador/explorar" className="nuvi-btn sq !h-12 !px-7">
+                <HugeiconsIcon icon={Briefcase01Icon} size={18} strokeWidth={2} />
+                Encontrar campanhas
+              </Link>
+            }
+          />
         </Panel>
       ) : (
-        groups
-          .map((g) => ({ ...g, list: items.filter((a) => a.status === g.status) }))
-          .filter((g) => g.list.length > 0)
-          .map((g) => (
-            <section key={g.status} aria-label={g.title}>
-              <h2 className="mb-2 px-1 text-[13px] font-bold text-(--nv-text-3)">
-                {g.title} · {g.list.length}
-              </h2>
-              <Panel className="!p-2">
-                {g.list.map((a) => (
-                  <ApplicationRow key={a.id} application={a} />
-                ))}
-              </Panel>
-            </section>
-          ))
+        <>
+          <Segmented
+            label="Estado"
+            value={tab}
+            onChange={setPicked}
+            items={TABS.map((t) => ({
+              id: t.id,
+              label: t.label,
+              count: items.filter((a) => a.status === t.id).length,
+            }))}
+          />
+          <Panel className={list.length ? "!p-2" : ""}>
+            {list.length ? (
+              list.map((a) => <ApplicationRow key={a.id} application={a} />)
+            ) : (
+              <NuviEmpty icon={current.icon} title={current.empty} text={current.text} />
+            )}
+          </Panel>
+        </>
       )}
     </div>
   );
