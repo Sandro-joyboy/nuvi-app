@@ -15,7 +15,6 @@ import {
   Globe02Icon,
   Home03Icon,
   Logout01Icon,
-  Megaphone01Icon,
   PencilEdit02Icon,
   Search01Icon,
   Settings01Icon,
@@ -34,7 +33,6 @@ export type CommandId =
   | "nav:pedidos"
   | "nav:entregas"
   | "nav:mensagens"
-  | "nav:anuncios"
   | "nav:analises"
   | "nav:pagamentos"
   | "create-campaign"
@@ -65,15 +63,20 @@ const COMMANDS: Command[] = [
   { id: "nav:pagamentos", label: "Pagamentos", icon: DollarCircleIcon, group: "Sugestões", keywords: "payouts dinheiro" },
   { id: "logout", label: "Terminar sessão", path: ["Conta", "Terminar sessão"], icon: Logout01Icon, group: "Sugestões", keywords: "sair logout" },
   { id: "new-message", label: "Nova mensagem", path: ["Mensagens", "Nova mensagem"], icon: PencilEdit02Icon, group: "Ações", keywords: "escrever" },
-  { id: "add-funds", label: "Carregar carteira", path: ["Carteira", "Carregar"], icon: Wallet01Icon, group: "Ações", keywords: "saldo kwanzas multicaixa" },
-  { id: "nav:anuncios", label: "Anúncios", icon: Megaphone01Icon, group: "Ações", keywords: "ads meta tiktok" },
+  {
+    id: "add-funds",
+    label: "Carregar carteira",
+    path: ["Carteira", "Carregar"],
+    icon: Wallet01Icon,
+    group: "Ações",
+    keywords: "saldo kwanzas multicaixa",
+  },
   { id: "nav:definicoes", label: "Definições", icon: Settings01Icon, group: "Ações", keywords: "conta empresa equipa perfil" },
   { id: "nav:analises", label: "Análises", icon: ChartColumnIcon, group: "Ações", keywords: "métricas analytics" },
 ];
 
 /** Pesquisa sem acentos nem maiúsculas ("analises" encontra "Análises"). */
-const norm = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 interface CommandPaletteProps {
   open: boolean;
@@ -98,9 +101,7 @@ function PaletteBody({ onClose, onRun }: Omit<CommandPaletteProps, "open">) {
   const results = useMemo(() => {
     const q = norm(query.trim());
     if (!q) return COMMANDS;
-    return COMMANDS.filter((c) =>
-      norm([c.label, ...(c.path ?? []), c.keywords ?? ""].join(" ")).includes(q)
-    );
+    return COMMANDS.filter((c) => norm([c.label, ...(c.path ?? []), c.keywords ?? ""].join(" ")).includes(q));
   }, [query]);
 
   const run = (c: Command) => {
@@ -112,9 +113,7 @@ function PaletteBody({ onClose, onRun }: Omit<CommandPaletteProps, "open">) {
     if (results.length === 0) return;
     const next = (active + delta + results.length) % results.length;
     setActive(next);
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-index="${next}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${next}"]`)?.scrollIntoView({ block: "nearest" });
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -131,9 +130,7 @@ function PaletteBody({ onClose, onRun }: Omit<CommandPaletteProps, "open">) {
   };
 
   let index = -1;
-  const groups = (["Sugestões", "Ações"] as const)
-    .map((g) => ({ g, items: results.filter((c) => c.group === g) }))
-    .filter((x) => x.items.length > 0);
+  const groups = (["Sugestões", "Ações"] as const).map((g) => ({ g, items: results.filter((c) => c.group === g) })).filter((x) => x.items.length > 0);
   const activeId = results[active] ? `cmd-${results[active].id}` : undefined;
 
   return (
@@ -173,11 +170,7 @@ function PaletteBody({ onClose, onRun }: Omit<CommandPaletteProps, "open">) {
 
         {/* Resultados */}
         <div ref={listRef} id="cmd-list" role="listbox" className="nuvi-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-          {groups.length === 0 && (
-            <p className="px-3 py-8 text-center text-[13.5px] text-(--nv-text-3)">
-              Sem resultados para “{query}”
-            </p>
-          )}
+          {groups.length === 0 && <p className="px-3 py-8 text-center text-[13.5px] text-(--nv-text-3)">Sem resultados para “{query}”</p>}
           {groups.map(({ g, items }) => (
             <div key={g} role="group" aria-label={g} className="pt-1">
               <p className="px-3 pt-2 pb-1.5 text-[12px] font-medium text-(--nv-text-3)">{g}</p>
@@ -212,9 +205,7 @@ function PaletteBody({ onClose, onRun }: Omit<CommandPaletteProps, "open">) {
                         </span>
                       )}
                     </span>
-                    {selected && (
-                      <kbd className="mt-0.5 rounded-[6px] bg-(--nv-fill) px-1.5 text-[11px] font-medium text-(--nv-text-3)">↵</kbd>
-                    )}
+                    {selected && <kbd className="mt-0.5 rounded-[6px] bg-(--nv-fill) px-1.5 text-[11px] font-medium text-(--nv-text-3)">↵</kbd>}
                   </div>
                 );
               })}

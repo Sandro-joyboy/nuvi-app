@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -19,6 +19,8 @@ import { useDashboard } from "./dashboard-context";
 import { requirePlan } from "./plan-gate";
 import { useCompany } from "./companies";
 import { payouts, useWallet, type Payout } from "./home-data";
+import { payCreators } from "@/app/components/sync/live";
+import { useDialog } from "./useDialog";
 import { fmtShortDay, useList } from "./inbox";
 import { PersonAvatar, searchText } from "./inbox-ui";
 import { norm } from "./toolbar";
@@ -79,8 +81,10 @@ export default function PayoutsView() {
   const [filter, setFilter] = useState<StatusFilter>("todos");
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
   const money = useWallet();
   const all = useList(payouts);
+  const pending = all.filter((p) => p.status === "pendente");
   const [now] = useState(() => (typeof window === "undefined" ? 0 : Date.now()));
 
   const q = norm(query.trim());
@@ -114,13 +118,9 @@ export default function PayoutsView() {
             </div>
             <button
               type="button"
-              onClick={() => requirePlan(() => 
-                  setNotice(
-                    money.owedCount > 0
-                      ? "Os pagamentos pela Nuvi ainda não estão ativos."
-                      : "Não tens pagamentos pendentes para aprovar neste momento."
-                  )
-                )}
+              onClick={() =>
+                requirePlan(() => (money.owedCount > 0 ? setPaying(true) : setNotice("Não tens pagamentos pendentes para aprovar neste momento.")))
+              }
               className="lg-control sq h-10 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-semibold text-(--nv-text)"
             >
               Rever e pagar
@@ -168,11 +168,7 @@ export default function PayoutsView() {
         <Card className="flex min-h-[440px] flex-1 flex-col">
           {/* Topo: controlo segmentado + pesquisa */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div
-              role="tablist"
-              aria-label="Secções de pagamentos"
-              className="sq inline-flex rounded-full bg-(--nv-fill) p-[3px]"
-            >
+            <div role="tablist" aria-label="Secções de pagamentos" className="sq inline-flex rounded-full bg-(--nv-fill) p-[3px]">
               {TABS.map((t) => {
                 const sel = tab === t.id;
                 return (
@@ -224,9 +220,7 @@ export default function PayoutsView() {
                     }`}
                   >
                     {f.label}
-                    <span className="text-[11px] opacity-70 tabular-nums">
-                      {inTab.filter((p) => matchesFilter(p, f.id, now)).length}
-                    </span>
+                    <span className="text-[11px] opacity-70 tabular-nums">{inTab.filter((p) => matchesFilter(p, f.id, now)).length}</span>
                   </button>
                 );
               })}
@@ -252,36 +246,36 @@ export default function PayoutsView() {
               ))}
             </ul>
           ) : (
-          <div className="flex flex-1 flex-col items-center justify-center px-4 py-14 text-center">
-            <GlassIcon name={tab === "pendentes" ? "wallet" : tab === "historico" ? "tick" : "info"} />
-            <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
-              {noMatch
-                ? "Nada encontrado"
-                : tab === "pendentes"
-                ? "Sem pagamentos pendentes"
-                : tab === "historico"
-                  ? "Sem movimentos ainda"
-                  : "Sem disputas abertas"}
-            </h2>
-            <p className="mt-1.5 max-w-[360px] text-[13.5px] leading-relaxed text-(--nv-text-3)">
-              {noMatch
-                ? "Experimenta outra pesquisa ou filtro."
-                : tab === "pendentes"
-                ? "Os pagamentos aparecem aqui assim que aprovares conteúdos de criadores nas tuas campanhas."
-                : tab === "historico"
-                  ? "Todos os comprovativos e transferências em Kwanzas ficam guardados aqui."
-                  : "Qualquer revisão de pagamento com um criador é tratada de forma simples por aqui."}
-            </p>
+            <div className="flex flex-1 flex-col items-center justify-center px-4 py-14 text-center">
+              <GlassIcon name={tab === "pendentes" ? "wallet" : tab === "historico" ? "tick" : "info"} />
+              <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
+                {noMatch
+                  ? "Nada encontrado"
+                  : tab === "pendentes"
+                    ? "Sem pagamentos pendentes"
+                    : tab === "historico"
+                      ? "Sem movimentos ainda"
+                      : "Sem disputas abertas"}
+              </h2>
+              <p className="mt-1.5 max-w-[360px] text-[13.5px] leading-relaxed text-(--nv-text-3)">
+                {noMatch
+                  ? "Experimenta outra pesquisa ou filtro."
+                  : tab === "pendentes"
+                    ? "Os pagamentos aparecem aqui assim que aprovares conteúdos de criadores nas tuas campanhas."
+                    : tab === "historico"
+                      ? "Todos os comprovativos e transferências em Kwanzas ficam guardados aqui."
+                      : "Qualquer revisão de pagamento com um criador é tratada de forma simples por aqui."}
+              </p>
 
-            {tab === "pendentes" && !noMatch && (
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                <Link href="/campanhas/nova" className="nuvi-btn-sm sq !h-11 !px-6">
-                  <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={2.4} />
-                  Criar campanha
-                </Link>
-              </div>
-            )}
-          </div>
+              {tab === "pendentes" && !noMatch && (
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                  <Link href="/campanhas/nova" className="nuvi-btn-sm sq !h-11 !px-6">
+                    <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={2.4} />
+                    Criar campanha
+                  </Link>
+                </div>
+              )}
+            </div>
           )}
         </Card>
       </div>
@@ -298,21 +292,13 @@ export default function PayoutsView() {
               <h2 id="payouts-wallet-title" className="text-[17px] font-bold tracking-[-0.022em]">
                 Carteira
               </h2>
-              <p className="text-[12.5px] font-medium text-white/75">
-                {company.name} · AOA
-              </p>
+              <p className="text-[12.5px] font-medium text-white/75">{company.name} · AOA</p>
             </div>
-            <span className="lg-tint rounded-full px-2.5 py-1 text-[11px] font-semibold">
-              Kwanzas
-            </span>
+            <span className="lg-tint rounded-full px-2.5 py-1 text-[11px] font-semibold">Kwanzas</span>
           </div>
 
-          <p className="font-title relative mt-6 text-[38px] leading-none font-bold tracking-[-0.04em] tabular-nums">
-            {fmtKz(balance)}
-          </p>
-          <p className="relative mt-1.5 text-[12.5px] font-medium text-white/75">
-            Saldo disponível
-          </p>
+          <p className="font-title relative mt-6 text-[38px] leading-none font-bold tracking-[-0.04em] tabular-nums">{fmtKz(balance)}</p>
+          <p className="relative mt-1.5 text-[12.5px] font-medium text-white/75">Saldo disponível</p>
 
           <dl className="relative mt-5 divide-y divide-white/15 border-t border-white/15 text-[13px]">
             <div className="flex justify-between py-2.5">
@@ -341,8 +327,8 @@ export default function PayoutsView() {
             title="Pagamentos simples"
             subtitle="Feitos para marcas em Angola"
             actions={
-              <span className="rounded-full bg-(--nv-accent-soft) px-2.5 py-1 text-[11.5px] font-semibold text-[#0062C4] dark:text-[#60B5FF]">
-                Em breve
+              <span className="rounded-full bg-(--nv-success-soft) px-2.5 py-1 text-[11.5px] font-semibold text-[#1B7F3A] dark:text-[#34C759]">
+                Via AppyPay
               </span>
             }
           />
@@ -360,6 +346,131 @@ export default function PayoutsView() {
             ))}
           </ul>
         </Card>
+      </div>
+      {paying && (
+        <PayDialog
+          items={pending}
+          balance={money.available}
+          onClose={() => setPaying(false)}
+          onDone={(n) => {
+            setPaying(false);
+            setNotice(n === 1 ? "1 pagamento feito. O criador já foi avisado." : `${n} pagamentos feitos. Os criadores já foram avisados.`);
+          }}
+          onTopUp={() => {
+            setPaying(false);
+            openWallet();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Confirmar e pagar os pendentes com o saldo da carteira. Ou todos, ou nenhum. */
+function PayDialog({
+  items,
+  balance,
+  onClose,
+  onDone,
+  onTopUp,
+}: {
+  items: Payout[];
+  balance: number;
+  onClose: () => void;
+  onDone: (n: number) => void;
+  onTopUp: () => void;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  useDialog(true, onClose, panel);
+  const [picked, setPicked] = useState<string[]>(items.map((p) => p.id));
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
+  const chosen = items.filter((p) => picked.includes(p.id));
+  const total = chosen.reduce((n, p) => n + p.amount, 0);
+  const enough = total <= balance;
+  const toggle = (id: string) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+
+  const pay = async () => {
+    setBusy(true);
+    setFail("");
+    const err = await payCreators(picked);
+    setBusy(false);
+    if (err) return setFail(err);
+    onDone(picked.length);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-(--nv-scrim) backdrop-blur-[3px] sm:items-center sm:p-4"
+      onPointerDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pagar-titulo"
+        className="sq max-h-[94dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[28px] bg-(--nv-panel) p-5 text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_30px_80px_-20px_var(--nv-shadow)] sm:rounded-[28px] sm:p-6"
+      >
+        <h2 id="pagar-titulo" className="text-[22px] leading-tight font-bold tracking-[-0.025em]">
+          Rever e pagar
+        </h2>
+        <p className="mt-1 text-[13.5px] text-(--nv-text-2)">O valor sai da tua carteira e o criador é avisado na hora.</p>
+        <ul className="mt-4 flex flex-col gap-1.5">
+          {items.map((p) => {
+            const on = picked.includes(p.id);
+            return (
+              <li key={p.id}>
+                <label
+                  className={`flex cursor-pointer items-center gap-3 rounded-[16px] px-3 py-2.5 ${on ? "bg-(--nv-accent-soft)" : "bg-(--nv-fill)"}`}
+                >
+                  <input type="checkbox" checked={on} onChange={() => toggle(p.id)} className="h-4 w-4 accent-[#4EA7EB]" />
+                  <PersonAvatar person={p.creator} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-semibold">{p.creator.name}</span>
+                    <span className="block truncate text-[12.5px] text-(--nv-text-2)">{p.title}</span>
+                  </span>
+                  <span className="text-[14px] font-bold tabular-nums">{fmtKz(p.amount)}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <dl className="mt-4 grid grid-cols-2 gap-2 rounded-[18px] bg-(--nv-solid) p-4 shadow-[inset_0_0_0_1px_var(--nv-line-strong)]">
+          <div>
+            <dt className="text-[12.5px] text-(--nv-text-2)">A pagar</dt>
+            <dd className="font-title text-[22px] font-bold tracking-[-0.02em] tabular-nums">{fmtKz(total)}</dd>
+          </div>
+          <div>
+            <dt className="text-[12.5px] text-(--nv-text-2)">Saldo</dt>
+            <dd className={`font-title text-[22px] font-bold tracking-[-0.02em] tabular-nums ${enough ? "" : "text-[#D70015] dark:text-[#FF6961]"}`}>
+              {fmtKz(balance)}
+            </dd>
+          </div>
+        </dl>
+        {!enough && (
+          <p className="mt-2 text-[13px] font-medium text-[#D70015] dark:text-[#FF6961]">
+            Saldo insuficiente. Carrega a carteira ou escolhe menos pagamentos.
+          </p>
+        )}
+        {fail && (
+          <p role="alert" className="mt-2 text-[13px] font-medium text-[#D70015] dark:text-[#FF6961]">
+            {fail}
+          </p>
+        )}
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={onClose} className="lg-control sq h-11 cursor-pointer rounded-full px-5 text-[14px] font-semibold">
+            Cancelar
+          </button>
+          {enough ? (
+            <button type="button" disabled={busy || picked.length === 0} onClick={pay} className="nuvi-btn-sm sq !h-11 !px-6">
+              {busy ? "A pagar…" : `Pagar ${fmtKz(total)}`}
+            </button>
+          ) : (
+            <button type="button" onClick={onTopUp} className="nuvi-btn-sm sq !h-11 !px-6">
+              Carregar carteira
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

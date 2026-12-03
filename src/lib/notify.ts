@@ -1,0 +1,67 @@
+import "server-only";
+import { query } from "./db";
+import { sendEventEmail } from "./email";
+
+// Avisos dentro da Nuvi (o sino) e por e-mail, para marcas e criadores. Nunca falham o pedido
+// que os origina: um aviso que não sai fica só nos registos do servidor.
+
+export interface Notice {
+  title: string;
+  body: string;
+  /** Etiqueta curta: "Candidatura", "Entrega", "Mensagem", "Pagamento"… */
+  tag: string;
+  /** Página da Nuvi para onde o aviso leva. */
+  href?: string;
+}
+
+/** Endereço do site para os e-mails. Sem APP_URL (desenvolvimento), usa o endereço local. */
+export const appUrl = () => (process.env.APP_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
+
+const log = (what: string) => (error: unknown) => console.error(`[Nuvi] ${what} falhou:`, error instanceof Error ? error.message : error);
+
+/** Aviso no sino do criador e, se ele quiser, por e-mail. */
+export async function notifyCreator(accountId: string, n: Notice, email = true) {
+  await query("insert into nuvi.notifications (account_id, title, body, tag, href) values ($1, $2, $3, $4, $5)", [
+    accountId,
+    n.title,
+    n.body,
+    n.tag,
+    n.href ?? null,
+  ]).catch(log("Aviso ao criador"));
+  if (!email) return;
+  const { rows } = await query<{ email: string; alerts: boolean }>(
+    "select a.email, c.email_alerts as alerts from nuvi.accounts a join nuvi.creators c on c.id = a.id where a.id = $1",
+    [accountId],
+  ).catch(() => ({ rows: [] as { email: string; alerts: boolean }[] }));
+  const to = rows[0];
+  if (!to?.alerts) return;
+  void sendEventEmail({ email: to.email, title: n.title, lead: n.body, cta: "Abrir a Nuvi", url: `${appUrl()}${n.href ?? "/criador"}` }).catch(
+    log("E-mail ao criador"),
+  );
+}
+
+/** Aviso no sino da marca e por e-mail à conta da empresa. */
+export async function notifyCompany(companyId: string, n: Notice, email = true) {
+  await query("insert into nuvi.notifications (company_id, title, body, tag, href) values ($1, $2, $3, $4, $5)", [
+    companyId,
+    n.title,
+    n.body,
+    n.tag,
+    n.href ?? null,
+  ]).catch(log("Aviso à marca"));
+  if (!email) return;
+  const { rows } = await query<{ email: string }>(
+    "select a.email from nuvi.companies co join nuvi.accounts a on a.id = co.account_id where co.id = $1",
+    [companyId],
+  ).catch(() => ({ rows: [] as { email: string }[] }));
+  if (!rows[0]) return;
+  void sendEventEmail({ email: rows[0].email, title: n.title, lead: n.body, cta: "Abrir o painel", url: `${appUrl()}${n.href ?? "/painel"}` }).catch(
+    log("E-mail à marca"),
+  );
+}
+
+/** Linha na atividade do Início da marca. */
+export const activity = (companyId: string, kind: "publicacao" | "candidato" | "pedido" | "entrega" | "pagamento", title: string, detail = "") =>
+  query("insert into nuvi.activities (company_id, kind, title, detail) values ($1, $2, $3, $4)", [companyId, kind, title, detail]).catch(
+    log("Atividade"),
+  );

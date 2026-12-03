@@ -81,7 +81,7 @@ function wrapVerificationEmailHtml(code: string): string {
       <p style="margin: 0; font-size: 13px; color: #6B7280; line-height: 1.5;">
         Se não pediste este código, podes ignorar este e-mail.
       </p>
-    `
+    `,
   );
 }
 
@@ -92,7 +92,7 @@ async function deliver(
   mail: { to: string; subject: string; html: string; text: string },
   label: string,
   /** Linha extra para a consola em desenvolvimento (ex.: o código). */
-  devNote = ""
+  devNote = "",
 ): Promise<SendResult> {
   const { host, port, user, pass, from } = getEmailConfig();
   // O endereço vai já separado: o nodemailer não volta a interpretar o texto.
@@ -147,7 +147,7 @@ export async function sendVerificationCodeEmail({ email, code }: { email: string
       text: `Confirma o teu e-mail\n\nUsa este código para continuar na Nuvi: ${code}\n\nEste código expira em 10 minutos.\nSe não pediste este código, podes ignorar este e-mail.`,
     },
     "Código de verificação",
-    ` | código: ${code}`
+    ` | código: ${code}`,
   );
 }
 
@@ -156,22 +156,22 @@ export async function sendVerificationCodeEmail({ email, code }: { email: string
 const WELCOME = {
   marca: {
     title: "A tua marca está na Nuvi",
-    lead: "Entraste como marca. Já podes preparar a tua primeira campanha.",
+    lead: "Entraste como marca. Já podes publicar a tua primeira campanha e receber candidaturas de criadores angolanos.",
     steps: [
-      ["Prepara a primeira campanha", "Fica guardada na tua conta."],
-      ["Em breve: criadores", "Vais poder publicar campanhas e receber candidaturas."],
-      ["Em breve: pagamentos", "Vais poder pagar em Kwanzas."],
+      ["Publica a primeira campanha", "Tipo, redes, briefing e quanto pagas por vídeo."],
+      ["Escolhe os criadores", "Vê os candidatos, aceita e fala com eles nas Mensagens."],
+      ["Aprova e paga em Kwanzas", "Revê os vídeos, aprova e paga com Multicaixa Express ou referência."],
     ],
     cta: "Abrir o painel",
     path: "/painel",
   },
   criador: {
     title: "Bem-vindo à Nuvi",
-    lead: "Entraste como criador. A tua área ainda está em construção.",
+    lead: "Entraste como criador. Completa o perfil e candidata-te às campanhas das marcas.",
     steps: [
-      ["Em breve: perfil", "Nicho, redes sociais e exemplos de conteúdo."],
-      ["Em breve: campanhas", "Candidaturas e convites das marcas."],
-      ["Em breve: entregas e ganhos", "Envio de vídeos e valores a receber."],
+      ["Completa o perfil", "Foto, nichos, redes sociais e província."],
+      ["Candidata-te", "Escolhe campanhas em Explorar. A marca responde aqui."],
+      ["Entrega e recebe", "Envia o vídeo, a marca aprova e recebes em Kwanzas."],
     ],
     cta: "Abrir a Nuvi",
     path: "/criador",
@@ -191,7 +191,7 @@ export function wrapWelcomeEmailHtml(role: "marca" | "criador", appUrl: string):
             <div style="font-size: 14px; font-weight: 600; color: #111827;">${t}</div>
             <div style="font-size: 13px; color: #6B7280; line-height: 1.5;">${d}</div>
           </td>
-        </tr>`
+        </tr>`,
     )
     .join("");
   return layoutHtml(
@@ -203,19 +203,11 @@ export function wrapWelcomeEmailHtml(role: "marca" | "criador", appUrl: string):
       <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F7F9FC; border-radius: 16px; padding: 20px 20px 4px 20px; margin: 0 0 28px 0;">${steps}</table>
       <a href="${appUrl}${c.path}" style="display: inline-block; background-color: ${BRAND_BLUE}; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; padding: 14px 28px; border-radius: 999px;">${c.cta}</a>
       <p style="margin: 28px 0 0 0; font-size: 12px; color: #9CA3AF; line-height: 1.5;">Recebeste este e-mail porque criaste uma conta na Nuvi com este endereço.</p>
-    `
+    `,
   );
 }
 
-export async function sendWelcomeEmail({
-  email,
-  role,
-  appUrl,
-}: {
-  email: string;
-  role: "marca" | "criador";
-  appUrl: string;
-}): Promise<SendResult> {
+export async function sendWelcomeEmail({ email, role, appUrl }: { email: string; role: "marca" | "criador"; appUrl: string }): Promise<SendResult> {
   const c = WELCOME[role];
   const text = `${c.title}\n\n${c.lead}\n\n${c.steps.map(([t, d], i) => `${i + 1}. ${t} — ${d}`).join("\n")}\n\n${c.cta}: ${appUrl}${c.path}\n\nRecebeste este e-mail porque criaste uma conta na Nuvi com este endereço.`;
   return deliver({ to: email, subject: c.title, html: wrapWelcomeEmailHtml(role, appUrl), text }, "E-mail de boas-vindas");
@@ -241,15 +233,7 @@ const DIGEST: [key: keyof DigestCounts, one: string, many: string][] = [
  * Resumo para a marca, só com números: nunca leva nomes nem o texto das mensagens.
  * Ainda não é enviado sozinho. Os números têm de vir da base de dados, nunca do browser.
  */
-export async function sendDigestEmail({
-  email,
-  counts,
-  appUrl,
-}: {
-  email: string;
-  counts: DigestCounts;
-  appUrl: string;
-}): Promise<SendResult> {
+export async function sendDigestEmail({ email, counts, appUrl }: { email: string; counts: DigestCounts; appUrl: string }): Promise<SendResult> {
   const rows = DIGEST.flatMap(([key, one, many]) => {
     const n = Math.trunc(counts[key]);
     return n > 0 ? [{ n: n > 99 ? "99+" : String(n), label: n === 1 ? one : many }] : [];
@@ -268,7 +252,7 @@ export async function sendDigestEmail({
           <td align="right" style="padding: 10px 0;">
             <span style="display: inline-block; min-width: 14px; padding: 4px 8px; border-radius: 999px; background-color: #0076E8; color: #FFFFFF; font-size: 13px; font-weight: 700; line-height: 16px; text-align: center;">${n}</span>
           </td>
-        </tr>`
+        </tr>`,
     )
     .join("");
   const html = layoutHtml(
@@ -279,8 +263,42 @@ export async function sendDigestEmail({
       <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F7F9FC; border-radius: 16px; padding: 10px 20px; margin: 0 0 28px 0;">${list}</table>
       <a href="${url}" style="display: inline-block; background-color: #0076E8; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; padding: 14px 28px; border-radius: 999px;">Abrir painel</a>
       <p style="margin: 28px 0 0 0; font-size: 12px; color: #6B7280; line-height: 1.5;">${note}</p>
-    `
+    `,
   );
   const text = `${title}\n\n${lead}\n\n${rows.map((r) => `- ${r.n} ${r.label}`).join("\n")}\n\nAbrir painel: ${url}\n\n${note}`;
   return deliver({ to: email, subject: title, html, text }, "Resumo");
+}
+
+/* ---------------- Aviso de um acontecimento (candidatura, entrega, mensagem, pagamento) ---------------- */
+
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/**
+ * Um e-mail curto com título, uma frase e um botão para a Nuvi. O texto vem sempre da Nuvi
+ * (nunca o conteúdo de uma mensagem entre contas), por isso nunca leva dados de outra pessoa.
+ */
+export async function sendEventEmail({
+  email,
+  title,
+  lead,
+  cta,
+  url,
+}: {
+  email: string;
+  title: string;
+  lead: string;
+  cta: string;
+  url: string;
+}): Promise<SendResult> {
+  const safeUrl = /^https?:\/\//.test(url) ? url : "";
+  const html = layoutHtml(
+    escapeHtml(title),
+    `
+      <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: #111827;">${escapeHtml(title)}</h1>
+      <p style="margin: 0 0 28px 0; font-size: 14px; color: #6B7280; line-height: 1.6;">${escapeHtml(lead)}</p>
+      <a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: ${BRAND_BLUE}; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; padding: 14px 28px; border-radius: 999px;">${escapeHtml(cta)}</a>
+      <p style="margin: 28px 0 0 0; font-size: 12px; color: #9CA3AF; line-height: 1.5;">Recebeste este e-mail porque tens uma conta na Nuvi. Podes desligar estes avisos em Gerir conta.</p>
+    `,
+  );
+  return deliver({ to: email, subject: title, html, text: `${title}\n\n${lead}\n\n${cta}: ${safeUrl}` }, "Aviso");
 }

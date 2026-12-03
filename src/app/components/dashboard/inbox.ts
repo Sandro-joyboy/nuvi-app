@@ -45,9 +45,7 @@ export interface CreatorRequest {
   requestedAt: string;
   status: RequestStatus;
   /** Publicar com uma conta ou receber uma amostra do produto. */
-  item:
-    | { kind: "conta"; platform: PlatformId; handle: string; notFound?: boolean }
-    | { kind: "amostra"; product: string; place: string };
+  item: { kind: "conta"; platform: PlatformId; handle: string; notFound?: boolean } | { kind: "amostra"; product: string; place: string };
 }
 
 export type SubmissionStatus = "rever" | "criador" | "aprovada" | "recusada";
@@ -81,6 +79,10 @@ export interface Submission {
   /** Da mais antiga para a mais recente; tem sempre pelo menos uma. */
   versions: [VideoVersion, ...VideoVersion[]];
   comments: VideoComment[];
+  /** Depois de aprovado: onde o criador publicou e a nota que a marca deu (1 a 5). */
+  postUrl?: string | null;
+  postPlatform?: string | null;
+  rating?: number | null;
 }
 
 /* ---------------- Listas partilhadas entre as páginas e o menu ---------------- */

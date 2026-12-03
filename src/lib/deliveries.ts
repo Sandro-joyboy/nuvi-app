@@ -6,6 +6,7 @@ import { asObj, image, text } from "./clean";
 import { num, toOpenCampaign, type CampaignRow } from "./creator";
 import type { Delivery, DeliveryPage } from "./creator-model";
 import { query, transaction } from "./db";
+import { notifyCompany } from "./notify";
 import { looksLikeVideo, maxVideoBytes, peek, removeObjects, uploadUrl, VIDEO_TYPES, type VideoType } from "./storage";
 
 // Entregas de vídeo do lado do criador. O vídeo vai do browser direto para o Storage:
@@ -39,7 +40,7 @@ async function myCampaign(q: Q, accountId: string, campaignId: string, lock = fa
      join nuvi.creators cr on cr.id = a.creator_id
      where a.creator_id = $1 and a.campaign_id = $2 and a.status = 'aceite'
      ${lock ? "for update of a" : ""}`,
-    [accountId, campaignId]
+    [accountId, campaignId],
   );
   return rows[0] ?? null;
 }
@@ -57,7 +58,7 @@ export async function getDeliveries(accountId: string, campaignId: string): Prom
   const c = await myCampaign(query, accountId, campaignId);
   if (!c) throw notFound();
   const { rows } = await query<Delivery>(
-    `select s.id, s.title, s.status, s.created_at as "createdAt",
+    `select s.id, s.title, s.status, s.created_at as "createdAt", s.post_url as "postUrl", s.post_platform as "postPlatform",
        coalesce((select json_agg(json_build_object('id', v.id, 'src', '/api/videos/' || v.id, 'poster', v.poster, 'createdAt', v.created_at)
                   order by v.created_at, v.id)
           from nuvi.submission_versions v where v.submission_id = s.id), '[]') as versions,
@@ -67,7 +68,7 @@ export async function getDeliveries(accountId: string, campaignId: string): Prom
      from nuvi.submissions s
      where s.creator_id = $1 and s.campaign_id = $2
      order by s.created_at, s.id`,
-    [accountId, campaignId]
+    [accountId, campaignId],
   );
   return {
     campaign: toOpenCampaign(c),
@@ -85,7 +86,7 @@ async function checkSlot(q: Q, accountId: string, c: Mine, submissionId: string 
     const { rows } = await q<{ status: string; versions: number }>(
       `select s.status, (select count(*)::int from nuvi.submission_versions v where v.submission_id = s.id) as versions
        from nuvi.submissions s where s.id = $1 and s.creator_id = $2 and s.campaign_id = $3 for update`,
-      [submissionId, accountId, c.id]
+      [submissionId, accountId, c.id],
     );
     if (!rows[0]) throw notFound();
     if (rows[0].status !== "criador") throw new ApiError(409, "Esta entrega não está à espera de uma nova versão.");
@@ -94,7 +95,7 @@ async function checkSlot(q: Q, accountId: string, c: Mine, submissionId: string 
   }
   const { rows } = await q<{ n: number }>(
     "select count(*)::int as n from nuvi.submissions where creator_id = $1 and campaign_id = $2 and status <> 'recusada'",
-    [accountId, c.id]
+    [accountId, c.id],
   );
   const videos = videosOf(c.form);
   if (rows[0].n >= videos) {
@@ -122,14 +123,14 @@ export async function startUpload(accountId: string, body: Record<string, unknow
     if (!c) throw notFound();
     const recent = await q<{ n: number }>(
       "select count(*)::int as n from nuvi.uploads where creator_id = $1 and created_at > now() - interval '1 hour'",
-      [accountId]
+      [accountId],
     );
     if (recent.rows[0].n >= UPLOADS_PER_HOUR) throw new ApiError(429, "Muitos envios seguidos. Tenta de novo daqui a pouco.");
     await checkSlot(q, accountId, c, submissionId);
     await q(
       `insert into nuvi.uploads (id, creator_id, campaign_id, submission_id, object_key, mime, size)
        values ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, accountId, campaignId, submissionId, objectKey, type, size]
+      [id, accountId, campaignId, submissionId, objectKey, type, size],
     );
   });
 
@@ -143,7 +144,7 @@ async function cleanStale(accountId: string) {
     const { rows } = await query<{ object_key: string }>(
       `delete from nuvi.uploads where creator_id = $1 and used_at is null and created_at < now() - interval '${UPLOAD_WINDOW}'
        returning object_key`,
-      [accountId]
+      [accountId],
     );
     await removeObjects(rows.map((r) => r.object_key));
   } catch (error) {
@@ -178,7 +179,7 @@ export async function finishUpload(accountId: string, body: Record<string, unkno
   const { rows } = await query<UploadRow>(
     `select campaign_id, submission_id, object_key, mime, size from nuvi.uploads
      where id = $1 and creator_id = $2 and used_at is null and created_at > now() - interval '${UPLOAD_WINDOW}'`,
-    [uploadId, accountId]
+    [uploadId, accountId],
   );
   const up = rows[0];
   if (!up) throw new ApiError(404, "Este envio expirou. Envia o vídeo de novo.");
@@ -202,25 +203,41 @@ export async function finishUpload(accountId: string, body: Record<string, unkno
       if (submissionId) {
         await q("update nuvi.submissions set status = 'rever', decided_at = null where id = $1", [submissionId]);
       } else {
-        const created = await q<{ id: string }>(
-          `insert into nuvi.submissions (campaign_id, creator_id, title) values ($1, $2, $3) returning id`,
-          [c.id, accountId, title || `Vídeo ${before + 1}`]
-        );
+        const created = await q<{ id: string }>(`insert into nuvi.submissions (campaign_id, creator_id, title) values ($1, $2, $3) returning id`, [
+          c.id,
+          accountId,
+          title || `Vídeo ${before + 1}`,
+        ]);
         submissionId = created.rows[0].id;
       }
-      await q(
-        `insert into nuvi.submission_versions (id, submission_id, src, poster, object_key) values ($1, $2, $3, $4, $5)`,
-        [versionId, submissionId, `/api/videos/${versionId}`, poster, up.object_key]
-      );
-      await q(
-        `insert into nuvi.activities (company_id, kind, title, detail) values ($1, 'entrega', $2, $3)`,
-        [
-          c.company_id,
-          `${c.creator} ${up.submission_id ? "enviou uma nova versão" : "enviou um vídeo"}`,
-          text(asObj(c.form).name, 120),
-        ]
-      );
-      return { id: submissionId, versionId };
+      await q(`insert into nuvi.submission_versions (id, submission_id, src, poster, object_key) values ($1, $2, $3, $4, $5)`, [
+        versionId,
+        submissionId,
+        `/api/videos/${versionId}`,
+        poster,
+        up.object_key,
+      ]);
+      await q(`insert into nuvi.activities (company_id, kind, title, detail) values ($1, 'entrega', $2, $3)`, [
+        c.company_id,
+        `${c.creator} ${up.submission_id ? "enviou uma nova versão" : "enviou um vídeo"}`,
+        text(asObj(c.form).name, 120),
+      ]);
+      return {
+        id: submissionId,
+        versionId,
+        companyId: c.company_id,
+        creator: c.creator,
+        campaign: text(asObj(c.form).name, 120),
+        resend: !!up.submission_id,
+      };
+    }).then((r) => {
+      void notifyCompany(r.companyId, {
+        title: r.resend ? "Nova versão para rever" : "Novo vídeo para rever",
+        body: `${text(r.creator, 60)} ${r.resend ? "enviou uma nova versão" : "enviou um vídeo"} em ${r.campaign || "uma campanha"}.`,
+        tag: "Entrega",
+        href: "/painel/entregas",
+      });
+      return { id: r.id, versionId: r.versionId };
     });
   } catch (error) {
     // Sem lugar ou sem acesso: o vídeo não fica guardado à toa. Se já foi usado por outro pedido,
@@ -239,7 +256,71 @@ export async function videoKeyFor(versionId: string, accountId: string, role: st
      join nuvi.campaigns ca on ca.id = s.campaign_id
      join nuvi.companies co on co.id = ca.company_id
      where v.id = $1 and case $3 when 'criador' then s.creator_id = $2 when 'marca' then co.account_id = $2 else false end`,
-    [versionId, accountId, role]
+    [versionId, accountId, role],
   );
   return rows[0]?.object_key ?? null;
+}
+
+/* ---------------- Post publicado ---------------- */
+
+const POST_HOSTS: [RegExp, "tiktok" | "instagram" | "facebook" | "youtube" | "whatsapp"][] = [
+  [/(^|\.)tiktok\.com$/, "tiktok"],
+  [/(^|\.)instagram\.com$/, "instagram"],
+  [/(^|\.)(facebook\.com|fb\.watch)$/, "facebook"],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, "youtube"],
+  [/(^|\.)(whatsapp\.com|wa\.me)$/, "whatsapp"],
+];
+
+/** Lê o link de um post numa rede conhecida. null se não for. */
+export function parsePostUrl(v: unknown): { url: string; platform: (typeof POST_HOSTS)[number][1] } | null {
+  const raw = text(v, 500);
+  if (!raw) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const match = POST_HOSTS.find(([re]) => re.test(host));
+    if (!match || u.pathname.length < 2) return null;
+    u.hash = "";
+    return { url: u.toString(), platform: match[1] };
+  } catch {
+    return null;
+  }
+}
+
+/** Depois de aprovado, o criador cola o link do post. Fica na entrega e nos posts da marca. */
+export async function setPostLink(accountId: string, submissionId: string, body: Record<string, unknown>) {
+  if (!isUuid(submissionId)) throw notFound();
+  const raw = text(body.url, 500);
+  const post = raw ? parsePostUrl(raw) : null;
+  if (raw && !post) throw new ApiError(400, "Cola o link do post no TikTok, Instagram, Facebook, YouTube ou WhatsApp.");
+  const own = await query("select 1 from nuvi.submissions where id = $1 and creator_id = $2", [submissionId, accountId]);
+  if (!own.rows[0]) throw notFound();
+  const { rows } = await query<{ company_id: string; title: string; name: string; creator: string; handle: string }>(
+    `update nuvi.submissions s set post_url = $3::text, post_platform = $4::text, posted_at = case when $3::text is null then null else now() end
+     from nuvi.campaigns ca, nuvi.creators cr
+     where ca.id = s.campaign_id and cr.id = s.creator_id and s.id = $1 and s.creator_id = $2 and s.status = 'aprovada'
+     returning ca.company_id, s.title, ca.form ->> 'name' as name, cr.name as creator, cr.handle`,
+    [submissionId, accountId, post?.url ?? null, post?.platform ?? null],
+  );
+  const r = rows[0];
+  if (!r) throw new ApiError(409, "Só podes pôr o link num vídeo aprovado.");
+  // Um post por entrega: apagar o link apaga o post; pôr outro substitui-o.
+  await query("delete from nuvi.posts where company_id = $1 and creator_id = $2 and title = $3", [r.company_id, accountId, r.title]);
+  if (post) {
+    await query("insert into nuvi.posts (company_id, creator_id, title, handle, platform) values ($1, $2, $3, $4, $5)", [
+      r.company_id,
+      accountId,
+      r.title,
+      r.handle,
+      post.platform,
+    ]);
+    void notifyCompany(r.company_id, {
+      title: "Vídeo publicado",
+      body: `${text(r.creator, 60)} publicou ${text(r.title, 80)} de ${text(r.name, 120) || "uma campanha"}.`,
+      tag: "Publicação",
+      href: "/painel/entregas",
+    });
+  }
+  return { url: post?.url ?? null, platform: post?.platform ?? null };
 }

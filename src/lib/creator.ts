@@ -1,7 +1,7 @@
 import "server-only";
 import crypto from "crypto";
 import { PLATFORMS, PROVINCES, isoDay, type CampaignForm, type PlatformId } from "@/app/components/campaigns/campaign-model";
-import { ApiError } from "./brand";
+import { ApiError, isUuid, notFound } from "./brand";
 import { asObj, image, text } from "./clean";
 import {
   MAX_AGE,
@@ -9,6 +9,7 @@ import {
   MIN_AGE,
   NICHES,
   SOURCES,
+  type CampaignBrief,
   type CreatorProfileData,
   type MyApplication,
   type NicheId,
@@ -30,14 +31,15 @@ interface ProfileRow {
   platforms: string[];
   avatar: string | null;
   onboarded_at: Date | null;
+  email_alerts: boolean;
 }
 
 const ageOf = (birthYear: number | null) => (birthYear ? new Date().getFullYear() - birthYear : null);
 
 export async function getProfile(accountId: string): Promise<CreatorProfileData | null> {
   const { rows } = await query<ProfileRow>(
-    "select name, handle, birth_year, niches, location, platforms, avatar, onboarded_at from nuvi.creators where id = $1",
-    [accountId]
+    "select name, handle, birth_year, niches, location, platforms, avatar, onboarded_at, email_alerts from nuvi.creators where id = $1",
+    [accountId],
   );
   const r = rows[0];
   if (!r) return null;
@@ -50,6 +52,7 @@ export async function getProfile(accountId: string): Promise<CreatorProfileData 
     platforms: r.platforms.filter((p): p is PlatformId => PLATFORMS.some((x) => x.id === p)),
     avatar: r.avatar,
     onboarded: r.onboarded_at !== null,
+    emailAlerts: r.email_alerts,
   };
 }
 
@@ -59,9 +62,7 @@ function cleanProfile(body: Record<string, unknown>) {
   if (name.length < 2) throw new ApiError(400, "Escreve o teu nome.");
   const age = Number(body.age);
   if (!Number.isInteger(age) || age < MIN_AGE || age > MAX_AGE + 30) throw new ApiError(400, "Escolhe a tua idade.");
-  const niches = [...new Set(Array.isArray(body.niches) ? body.niches : [])].filter((n): n is NicheId =>
-    NICHES.some((x) => x.id === n)
-  );
+  const niches = [...new Set(Array.isArray(body.niches) ? body.niches : [])].filter((n): n is NicheId => NICHES.some((x) => x.id === n));
   if (niches.length === 0 || niches.length > MAX_NICHES) throw new ApiError(400, `Escolhe de 1 a ${MAX_NICHES} nichos.`);
   const source = SOURCES.some((s) => s.id === body.source) ? (body.source as string) : null;
   const province = PROVINCES.includes(body.province as string) ? (body.province as string) : "";
@@ -118,7 +119,7 @@ export async function saveProfile(accountId: string, body: Record<string, unknow
           p.avatar ?? null,
           JSON.stringify(card),
           p.avatar !== undefined,
-        ]
+        ],
       );
       return;
     } catch (error) {
@@ -171,7 +172,7 @@ export async function listOpenCampaigns(accountId: string): Promise<OpenCampaign
      from nuvi.campaigns ca join nuvi.companies co on co.id = ca.company_id
      where ca.ready and not ca.archived
      order by ca.updated_at desc limit 60`,
-    [accountId]
+    [accountId],
   );
   return rows.filter((r) => isOpen(r.form)).map(toOpenCampaign);
 }
@@ -180,7 +181,7 @@ export async function listOpenCampaigns(accountId: string): Promise<OpenCampaign
 export async function campaignCover(campaignId: string): Promise<{ type: string; bytes: Buffer } | null> {
   const { rows } = await query<{ cover: string | null }>(
     "select form ->> 'cover' as cover from nuvi.campaigns where id = $1 and ready and not archived",
-    [campaignId]
+    [campaignId],
   );
   const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(rows[0]?.cover ?? "");
   return match ? { type: match[1], bytes: Buffer.from(match[2], "base64") } : null;
@@ -205,28 +206,29 @@ export async function apply(accountId: string, campaignIds: string[]): Promise<n
        from added join nuvi.campaigns ca on ca.id = added.campaign_id, me
      )
      select (select count(*)::int from added) as n, (select count(*)::int from me) as profile`,
-    [accountId, campaignIds]
+    [accountId, campaignIds],
   );
   if (rows[0].profile === 0) throw new ApiError(409, "Completa o teu perfil primeiro.");
   return rows[0].n;
 }
 
 export async function listApplications(accountId: string): Promise<MyApplication[]> {
-  const { rows } = await query<CampaignRow & { app_id: string; status: MyApplication["status"]; created_at: Date }>(
-    `select a.id as app_id, a.status, a.created_at, ca.id,
+  const { rows } = await query<CampaignRow & { app_id: string; status: MyApplication["status"]; created_at: Date; archived: boolean }>(
+    `select a.id as app_id, a.status, a.created_at, ca.id, ca.archived,
        ca.form - 'cover' || jsonb_build_object('cover', case when ca.form ->> 'cover' <> '' then '1' else '' end) as form,
        co.name as company
      from nuvi.applications a
      join nuvi.campaigns ca on ca.id = a.campaign_id
      join nuvi.companies co on co.id = ca.company_id
      where a.creator_id = $1 order by a.created_at desc limit 100`,
-    [accountId]
+    [accountId],
   );
   return rows.map((r) => {
     const c = toOpenCampaign(r);
     return {
       id: r.app_id,
       status: r.status,
+      completed: r.archived,
       appliedAt: r.created_at.toISOString(),
       campaign: {
         id: c.id,
@@ -242,6 +244,48 @@ export async function listApplications(accountId: string): Promise<MyApplication
       },
     };
   });
+}
+
+/** Cancela uma candidatura ainda em análise. */
+export async function cancelApplication(accountId: string, id: string) {
+  if (!isUuid(id)) throw notFound();
+  const { rows } = await query<{ status: string }>("select status from nuvi.applications where id = $1 and creator_id = $2", [id, accountId]);
+  if (!rows[0]) throw notFound();
+  const { rowCount } = await query("delete from nuvi.applications where id = $1 and creator_id = $2 and status = 'pendente'", [id, accountId]);
+  if (rowCount !== 1) throw new ApiError(409, "Esta candidatura já foi decidida pela marca.");
+}
+
+/** Uma campanha aberta, com o briefing completo, para a página de detalhe. */
+export async function getOpenCampaign(accountId: string, campaignId: string): Promise<(OpenCampaign & { brief: CampaignBrief }) | null> {
+  if (!isUuid(campaignId)) return null;
+  const { rows } = await query<CampaignRow & { archived: boolean; ready: boolean }>(
+    `select ca.id, ca.archived, ca.ready, ca.form - 'cover' || jsonb_build_object('cover', case when ca.form ->> 'cover' <> '' then '1' else '' end) as form,
+       co.name as company,
+       exists (select 1 from nuvi.applications a where a.campaign_id = ca.id and a.creator_id = $1) as applied
+     from nuvi.campaigns ca join nuvi.companies co on co.id = ca.company_id where ca.id = $2`,
+    [accountId, campaignId],
+  );
+  const r = rows[0];
+  // Uma campanha fechada só abre para quem já se candidatou.
+  if (!r || !r.ready || ((r.archived || !isOpen(r.form)) && !r.applied)) return null;
+  const f = asObj(r.form) as Partial<CampaignForm>;
+  const posts = asObj(f.posts);
+  return {
+    ...toOpenCampaign(r),
+    brief: {
+      open: !r.archived && isOpen(f),
+      videos: (f.platforms ?? []).reduce((n, p) => n + num(posts[p]), 0),
+      duration: text(f.duration, 10),
+      language: Array.isArray(f.languages) ? f.languages.map((l) => text(l, 20)).join(", ") : "",
+      rights: text(f.rights, 20),
+      access: text(f.access, 20),
+      destination: text(f.destination, 20),
+      startsOn: text(f.startsOn, 10),
+      endsOn: f.ongoing === false ? text(f.endsOn, 10) : "",
+      payCycle: text(f.payCycle, 20),
+      viewsCap: num(f.viewsCap),
+    },
+  };
 }
 
 /** Dias seguidos com entregas, a acabar hoje ou ontem (hora de Luanda). */
@@ -262,7 +306,21 @@ function streakOf(days: string[], today: string): number {
  * espera pelo criador. Os pagamentos só são escritos pelo processador, quando existir.
  */
 export async function earnings(accountId: string) {
-  const { rows } = await query<{ paid: string; pending: string; approved: number; alerts: number; days: string[]; today: string }>(
+  const { rows } = await query<{
+    paid: string;
+    pending: string;
+    approved: number;
+    alerts: number;
+    days: string[];
+    today: string;
+    unread: number;
+    unreadMessages: number;
+    waitingRequests: number;
+    toPublish: number;
+    rating: number;
+    ratings: number;
+    withdrawn: string;
+  }>(
     `select
        (select coalesce(sum(amount_kz) filter (where status = 'pago'), 0) from nuvi.payouts where creator_id = $1) as paid,
        (select coalesce(sum(amount_kz) filter (where status in ('pendente', 'processamento')), 0) from nuvi.payouts where creator_id = $1) as pending,
@@ -274,16 +332,31 @@ export async function earnings(accountId: string) {
        coalesce((select array_agg(distinct to_char(v.created_at at time zone 'Africa/Luanda', 'YYYY-MM-DD'))
           from nuvi.submission_versions v join nuvi.submissions s on s.id = v.submission_id
           where s.creator_id = $1 and v.created_at > now() - interval '400 days'), '{}') as days,
-       to_char(now() at time zone 'Africa/Luanda', 'YYYY-MM-DD') as today`,
-    [accountId]
+       to_char(now() at time zone 'Africa/Luanda', 'YYYY-MM-DD') as today,
+       (select count(*)::int from nuvi.notifications n where n.account_id = $1 and n.read_at is null) as unread,
+       (select count(*)::int from nuvi.messages m join nuvi.conversations c on c.id = m.conversation_id
+          where c.creator_id = $1 and c.creator_hidden_at is null and m.sender = 'marca' and m.created_at > c.creator_read_at) as "unreadMessages",
+       (select count(*)::int from nuvi.creator_requests r where r.creator_id = $1 and r.status = 'criador') as "waitingRequests",
+       (select count(*)::int from nuvi.submissions s where s.creator_id = $1 and s.status = 'aprovada' and s.post_url is null) as "toPublish",
+       (select coalesce(avg(rating), 0)::float8 from nuvi.submissions where creator_id = $1 and rating is not null) as rating,
+       (select count(*)::int from nuvi.submissions where creator_id = $1 and rating is not null) as ratings,
+       (select coalesce(sum(amount_kz), 0) from nuvi.withdrawals where creator_id = $1 and status <> 'recusado') as withdrawn`,
+    [accountId],
   );
   const r = rows[0];
   return {
     paidKz: Number(r.paid),
     pendingKz: Number(r.pending),
+    /** O que pode levantar: recebido menos o que já pediu. */
+    balanceKz: Math.max(0, Number(r.paid) - Number(r.withdrawn)),
     approvedVideos: r.approved,
     streakDays: streakOf(r.days, r.today),
-    alerts: r.alerts,
+    alerts: r.alerts + r.waitingRequests + r.toPublish,
+    unread: r.unread,
+    unreadMessages: r.unreadMessages,
+    toPublish: r.toPublish,
+    rating: Math.round(r.rating * 10) / 10,
+    ratings: r.ratings,
   };
 }
 
@@ -303,11 +376,11 @@ export async function portfolio(accountId: string) {
        ) v on true
        where s.creator_id = $1 and s.status = 'aprovada'
        order by s.decided_at desc nulls last limit 60`,
-      [accountId]
+      [accountId],
     ),
     query<{ amount: string; at: Date }>(
       "select amount_kz as amount, coalesce(paid_at, created_at) as at from nuvi.payouts where creator_id = $1 and status = 'pago' order by at desc limit 500",
-      [accountId]
+      [accountId],
     ),
   ]);
   return {
@@ -321,5 +394,128 @@ export async function portfolio(accountId: string) {
       poster: v.poster,
     })),
     payments: payments.rows.map((p) => ({ amountKz: Number(p.amount), at: p.at.toISOString() })),
+  };
+}
+
+/* ---------------- O que espera pelo criador ---------------- */
+
+export interface TodoItem {
+  kind: "entrega" | "alteracoes" | "link" | "pedido";
+  campaignId: string;
+  campaign: string;
+  brand: string;
+  cover: string;
+}
+
+/** As pendências do Início, por ordem de urgência: alterações pedidas, vídeos por entregar, links por colar, pedidos devolvidos. */
+export async function listTodo(accountId: string): Promise<TodoItem[]> {
+  const { rows } = await query<TodoItem & { rank: number }>(
+    `with mine as (
+       select ca.id, ca.form ->> 'name' as campaign, coalesce(nullif(ca.form ->> 'brand', ''), co.name) as brand,
+         case when ca.form ->> 'cover' <> '' then '/api/creator/campaigns/' || ca.id || '/cover' else '' end as cover
+       from nuvi.applications a join nuvi.campaigns ca on ca.id = a.campaign_id join nuvi.companies co on co.id = ca.company_id
+       where a.creator_id = $1 and a.status = 'aceite' and not ca.archived
+     )
+     select distinct on (kind, id) kind, id as "campaignId", campaign, brand, cover, rank from (
+       select 'alteracoes' as kind, m.*, 1 as rank from mine m where exists (select 1 from nuvi.submissions s where s.campaign_id = m.id and s.creator_id = $1 and s.status = 'criador')
+       union all
+       select 'entrega', m.*, 2 from mine m where not exists (select 1 from nuvi.submissions s where s.campaign_id = m.id and s.creator_id = $1 and s.status <> 'recusada')
+       union all
+       select 'link', m.*, 3 from mine m where exists (select 1 from nuvi.submissions s where s.campaign_id = m.id and s.creator_id = $1 and s.status = 'aprovada' and s.post_url is null)
+       union all
+       select 'pedido', m.*, 4 from mine m where exists (select 1 from nuvi.creator_requests r where r.campaign_id = m.id and r.creator_id = $1 and r.status = 'criador')
+     ) t order by kind, id, rank`,
+    [accountId],
+  );
+  return rows
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, 8)
+    .map((t) => ({ kind: t.kind, campaignId: t.campaignId, cover: t.cover, campaign: text(t.campaign, 120), brand: text(t.brand, 80) }));
+}
+
+/** Liga ou desliga os avisos por e-mail. */
+export async function setEmailAlerts(accountId: string, on: unknown) {
+  if (typeof on !== "boolean") throw new ApiError(400, "Pedido inválido.");
+  await query("update nuvi.creators set email_alerts = $2 where id = $1", [accountId, on]);
+}
+
+/* ---------------- Página pública ---------------- */
+
+export interface PublicProfile {
+  name: string;
+  handle: string;
+  avatar: string | null;
+  province: string;
+  niches: NicheId[];
+  platforms: PlatformId[];
+  social: { platform: string; username: string; followers: number }[];
+  approvedVideos: number;
+  campaigns: number;
+  memberSince: string;
+  /** Vídeos aprovados: só a imagem e, quando existe, o link público do post. */
+  videos: { id: string; title: string; brand: string; poster: string | null; postUrl: string | null; postPlatform: string | null }[];
+}
+
+/** O cartão de visita do criador, sem login. Não expõe o vídeo em si: só o poster e o link do post publicado. */
+export async function publicProfile(handle: string): Promise<PublicProfile | null> {
+  const h = handle.replace(/^@/, "").toLowerCase();
+  if (!/^[a-z0-9._]{2,40}$/.test(h)) return null;
+  const { rows } = await query<{
+    id: string;
+    name: string;
+    handle: string;
+    avatar: string | null;
+    location: string;
+    niches: string[];
+    platforms: string[];
+    created_at: Date;
+  }>("select id, name, handle, avatar, location, niches, platforms, created_at from nuvi.creators where handle = $1 and onboarded_at is not null", [
+    h,
+  ]);
+  const r = rows[0];
+  if (!r) return null;
+  const [social, videos] = await Promise.all([
+    query<{ platform: string; username: string; followers: number }>(
+      "select platform, username, followers from nuvi.social_accounts where creator_id = $1 order by followers desc",
+      [r.id],
+    ),
+    query<{
+      id: string;
+      title: string;
+      brand: string;
+      poster: string | null;
+      post_url: string | null;
+      post_platform: string | null;
+      campaign_id: string;
+    }>(
+      `select s.id, s.title, coalesce(nullif(ca.form ->> 'brand', ''), co.name) as brand, s.post_url, s.post_platform, s.campaign_id,
+         (select poster from nuvi.submission_versions where submission_id = s.id order by created_at desc, id desc limit 1) as poster
+       from nuvi.submissions s
+       join nuvi.campaigns ca on ca.id = s.campaign_id
+       join nuvi.companies co on co.id = ca.company_id
+       where s.creator_id = $1 and s.status = 'aprovada'
+       order by s.decided_at desc nulls last limit 12`,
+      [r.id],
+    ),
+  ]);
+  return {
+    name: text(r.name, 60),
+    handle: r.handle,
+    avatar: r.avatar,
+    province: r.location,
+    niches: r.niches.filter((n): n is NicheId => NICHES.some((x) => x.id === n)),
+    platforms: r.platforms.filter((p): p is PlatformId => PLATFORMS.some((x) => x.id === p)),
+    social: social.rows.map((s) => ({ platform: s.platform, username: text(s.username, 60), followers: Number(s.followers) })),
+    approvedVideos: videos.rowCount ?? videos.rows.length,
+    campaigns: new Set(videos.rows.map((v) => v.campaign_id)).size,
+    memberSince: r.created_at.toISOString(),
+    videos: videos.rows.map((v) => ({
+      id: v.id,
+      title: text(v.title, 80),
+      brand: text(v.brand, 80),
+      poster: v.poster,
+      postUrl: v.post_url,
+      postPlatform: v.post_platform,
+    })),
   };
 }

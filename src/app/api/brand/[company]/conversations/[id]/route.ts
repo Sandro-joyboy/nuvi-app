@@ -11,10 +11,17 @@ export const PUT = brandRoute<P>({ body: true }, async ({ companyId, params, bod
   const handle = text(body.handle, 80);
   if (!name || !handle) throw new ApiError(400, "Falta o nome ou o utilizador.");
   await checkRoom("conversations", companyId, params.id, 1000);
+  // Se o @ for de um criador da Nuvi, a conversa fica ligada a ele e ele passa a vê-la.
+  const creator = await query<{ id: string }>("select id from nuvi.creators where handle = $1", [handle.replace(/^@+/, "").toLowerCase()]);
+  const creatorId = creator.rows[0]?.id ?? null;
+  if (creatorId) {
+    const pair = await query<{ key: string }>("select key from nuvi.conversations where company_id = $1 and creator_id = $2", [companyId, creatorId]);
+    if (pair.rows[0] && pair.rows[0].key !== params.id) throw new ApiError(409, "Já tens uma conversa com este criador.");
+  }
   await query(
-    `insert into nuvi.conversations (company_id, key, name, handle) values ($1, $2, $3, $4)
-     on conflict (company_id, key) do update set brand_hidden_at = null where not $5`,
-    [companyId, params.id, name, handle, ifAbsent]
+    `insert into nuvi.conversations (company_id, key, name, handle, creator_id) values ($1, $2, $3, $4, $6)
+     on conflict (company_id, key) do update set brand_hidden_at = null, creator_id = coalesce(nuvi.conversations.creator_id, $6) where not $5`,
+    [companyId, params.id, name, handle, ifAbsent, creatorId],
   );
 });
 

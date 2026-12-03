@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Logout01Icon, Mail01Icon, Moon02Icon, Shield01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Logout01Icon, Mail01Icon, Moon02Icon, Notification03Icon, Shield01Icon } from "@hugeicons/core-free-icons";
 import { LogoutDialog } from "@/app/components/auth/Logout";
 import ThemeToggle from "@/app/components/auth/ThemeToggle";
 import { TwoFactorDialog, useTwoFactor } from "@/app/components/dashboard/TwoFactor";
+import { setEmailAlerts, useProfile } from "../data";
 import { Chevron, RowText, ui } from "../parts";
 
 const rowCls = `${ui.tile} flex w-full items-center gap-3.5 px-4 py-3.5 text-left`;
@@ -17,6 +18,15 @@ export default function AccountView() {
   const { status, error, reload } = useTwoFactor();
   const [twoFactor, setTwoFactor] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const profile = useProfile();
+  const alerts = profile.data?.profile?.emailAlerts ?? true;
+  const [savingAlerts, setSavingAlerts] = useState(false);
+  const toggleAlerts = async () => {
+    setSavingAlerts(true);
+    await setEmailAlerts(!alerts);
+    profile.reload();
+    setSavingAlerts(false);
+  };
 
   return (
     <div className={`${ui.card} p-4 sm:p-6`}>
@@ -54,6 +64,21 @@ export default function AccountView() {
           )}
           <Chevron />
         </button>
+
+        <div className={rowCls}>
+          <RowText icon={Notification03Icon} title="Avisos por e-mail" body="Candidaturas aceites, vídeos aprovados, mensagens e pagamentos" />
+          <button
+            type="button"
+            role="switch"
+            aria-checked={alerts}
+            aria-label="Avisos por e-mail"
+            disabled={savingAlerts || !profile.data}
+            onClick={toggleAlerts}
+            className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors ${alerts ? "bg-nuvi" : "bg-(--nv-line-strong)"}`}
+          >
+            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left] ${alerts ? "left-[22px]" : "left-0.5"}`} />
+          </button>
+        </div>
 
         <div className={rowCls}>
           <RowText icon={Moon02Icon} title="Aspeto" body="Claro ou escuro" />

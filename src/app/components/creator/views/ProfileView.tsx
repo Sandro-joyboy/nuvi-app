@@ -1,17 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle02Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { CheckmarkCircle02Icon, Link04Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
 import { PrimaryButton } from "@/app/components/auth/ui";
 import { PLATFORMS, PROVINCES, type PlatformId } from "@/app/components/campaigns/campaign-model";
 import { profileSteps, type CreatorProfileData, type NicheId } from "@/lib/creator-model";
 import { AgePicker, NichePicker } from "../CreatorOnboarding";
 import { CreatorAvatar } from "../CreatorShell";
-import { saveProfile, usePortfolio, useProfile } from "../data";
+import { fmtNum } from "@/app/components/campaigns/campaign-model";
+import { disconnectSocial, saveProfile, usePortfolio, useProfile, useSocial } from "../data";
 import { NuviEmpty, Panel, TabMark, tabCls, ui } from "../parts";
 
 /** Reduz a foto para 320 px em JPEG: fica leve e sem metadados (localização, câmara…). */
@@ -67,9 +68,37 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
   const [platforms, setPlatforms] = useState<PlatformId[]>(profile.platforms);
   const [avatar, setAvatar] = useState(profile.avatar);
   const videos = usePortfolio().data?.videos ?? [];
+  const social = useSocial();
+  const connected = social.data?.items ?? [];
   const [tab, setTab] = useState<Tab>("redes");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Ao voltar do Facebook/Instagram, a rota traz ?rede=... com o resultado.
+  const rede = useSearchParams().get("rede");
+  useEffect(() => {
+    if (!rede) return;
+    const text: Record<string, string> = {
+      instagram: "Instagram ligado.",
+      facebook: "Facebook ligado.",
+      recusada: "Não autorizaste a ligação. Podes tentar outra vez quando quiseres.",
+      "sem-conta": "Não encontrámos uma página de Facebook ou conta Instagram profissional ligada a esse login.",
+      desligada: "A ligação às redes está desligada de momento.",
+      invalida: "A ligação expirou. Tenta outra vez.",
+      erro: "Não foi possível ligar. Tenta outra vez.",
+    };
+    const ok = rede === "instagram" || rede === "facebook";
+    // Fora do render: a mensagem aparece logo a seguir à primeira pintura.
+    const t = setTimeout(() => {
+      setMsg({ ok, text: text[rede] ?? text.erro });
+      if (ok) {
+        social.reload();
+        router.refresh();
+      }
+      window.history.replaceState(null, "", "/criador/conta");
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rede]);
 
   const steps = profileSteps({
     ...profile,
@@ -232,12 +261,39 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
               <ul className="mt-4 overflow-hidden rounded-[18px] shadow-[0_0_0_1px_var(--nv-line)]">
                 {PLATFORMS.map((p, i) => {
                   const sel = platforms.includes(p.id);
+                  const link = connected.find((c) => c.platform === p.id);
+                  const canLink = Boolean(social.data?.meta) && (p.id === "instagram" || p.id === "facebook");
                   return (
                     <li key={p.id} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "border-t border-(--nv-line)" : ""}`}>
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-(--nv-bg) shadow-[0_0_0_1px_var(--nv-line)]">
                         <AppIcon id={p.id} size={22} />
                       </span>
-                      <span className="min-w-0 flex-1 text-[15px] font-semibold text-(--nv-text)">{p.label}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold text-(--nv-text)">{p.label}</span>
+                        {link ? (
+                          <span className="flex items-center gap-1 text-[12.5px] font-medium text-(--nv-success)">
+                            <HugeiconsIcon icon={Link04Icon} size={13} strokeWidth={2.2} />@{link.username} · {fmtNum(link.followers)} seguidores
+                          </span>
+                        ) : canLink ? (
+                          <span className="block text-[12.5px] text-(--nv-text-2)">Liga a conta para as marcas verem os teus seguidores</span>
+                        ) : null}
+                      </span>
+                      {link ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await disconnectSocial(p.id);
+                            social.reload();
+                          }}
+                          className="cursor-pointer text-[13px] font-semibold text-(--nv-text-2) hover:text-(--nv-danger)"
+                        >
+                          Desligar
+                        </button>
+                      ) : canLink ? (
+                        <a href={`/api/creator/social/meta/start?platform=${p.id}`} className={ui.outlineBtn}>
+                          Ligar
+                        </a>
+                      ) : null}
                       <button
                         type="button"
                         aria-pressed={sel}

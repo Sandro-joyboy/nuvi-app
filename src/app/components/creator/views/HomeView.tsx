@@ -9,16 +9,26 @@ import {
   CheckmarkCircle02Icon,
   CloudUploadIcon,
   Clock01Icon,
+  Link01Icon,
+  PackageIcon,
+  PencilEdit02Icon,
   Search01Icon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import { fmtNum } from "@/app/components/campaigns/campaign-model";
 import { profileSteps } from "@/lib/creator-model";
-import { useApplications, useEarnings, useOpenCampaigns, useProfile } from "../data";
+import { useApplications, useEarnings, useOpenCampaigns, useProfile, type TodoItem } from "../data";
 import { CampaignThumb, NuviEmpty, Panel, Pay, Progress, Section, ui } from "../parts";
 import { ApplicationRow } from "./MyCampaignsView";
 
 const linkBtn = ui.secondaryBtn;
+
+const TODO: Record<TodoItem["kind"], { title: string; action: string; icon: typeof CloudUploadIcon }> = {
+  entrega: { title: "Entrega o teu vídeo", action: "Entregar", icon: CloudUploadIcon },
+  alteracoes: { title: "A marca pediu alterações", action: "Ver", icon: PencilEdit02Icon },
+  link: { title: "Cola o link do vídeo publicado", action: "Link", icon: Link01Icon },
+  pedido: { title: "A marca respondeu ao teu pedido", action: "Ver", icon: PackageIcon },
+};
 
 export default function HomeView() {
   const profile = useProfile().data?.profile;
@@ -31,7 +41,7 @@ export default function HomeView() {
   const pct = steps.length ? Math.round((done / steps.length) * 100) : 0;
   const nextStep = steps.find((s) => !s.done);
   const myApps = apps.data?.items ?? [];
-  const accepted = myApps.filter((a) => a.status === "aceite");
+  const todo = earnings?.todo ?? [];
   const suggestions = (open.data?.items ?? []).filter((c) => !c.applied).slice(0, 3);
 
   return (
@@ -57,29 +67,32 @@ export default function HomeView() {
       </Panel>
 
       {/* Pendências: o que espera por ti */}
-      {!apps.loading && (
+      {earnings && (
         <Section title="Pendências">
-          {accepted.length > 0 ? (
+          {todo.length > 0 ? (
             <Panel className="!p-2">
-              {accepted.slice(0, 3).map((a) => (
-                <Link
-                  key={a.id}
-                  href={`/criador/campanhas/${a.campaign.id}`}
-                  className="sq flex items-center gap-3 rounded-[18px] p-2.5 transition-colors hover:bg-(--nv-fill)"
-                >
-                  <CampaignThumb campaign={a.campaign} size={44} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[14.5px] font-bold">Entrega o teu vídeo</span>
-                    <span className="block truncate text-[12.5px] text-(--nv-text-2)">
-                      {a.campaign.brand} · {a.campaign.name}
+              {todo.slice(0, 4).map((t) => {
+                const k = TODO[t.kind];
+                return (
+                  <Link
+                    key={`${t.kind}-${t.campaignId}`}
+                    href={`/criador/campanhas/${t.campaignId}`}
+                    className="sq flex items-center gap-3 rounded-[18px] p-2.5 transition-colors hover:bg-(--nv-fill)"
+                  >
+                    <CampaignThumb campaign={t} size={44} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14.5px] font-bold">{k.title}</span>
+                      <span className="block truncate text-[12.5px] text-(--nv-text-2)">
+                        {t.brand} · {t.campaign}
+                      </span>
                     </span>
-                  </span>
-                  <span className="nuvi-btn-sm sq shrink-0 !px-3.5">
-                    <HugeiconsIcon icon={CloudUploadIcon} size={16} strokeWidth={2} />
-                    Entregar
-                  </span>
-                </Link>
-              ))}
+                    <span className="nuvi-btn-sm sq shrink-0 !px-3.5">
+                      <HugeiconsIcon icon={k.icon} size={16} strokeWidth={2} />
+                      {k.action}
+                    </span>
+                  </Link>
+                );
+              })}
             </Panel>
           ) : (
             <Panel className="flex items-center gap-3.5 !py-3.5">

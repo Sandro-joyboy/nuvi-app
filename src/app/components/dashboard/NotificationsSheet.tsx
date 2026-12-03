@@ -1,13 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowRight01Icon,
-  Cancel01Icon,
-  CheckmarkCircle02Icon,
-  InformationCircleIcon,
-} from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Cancel01Icon, CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { useDialog } from "./useDialog";
 
 export interface NotificationItem {
@@ -16,6 +12,8 @@ export interface NotificationItem {
   body: string;
   /** Etiqueta curta (categoria). */
   tag: string;
+  /** Para onde leva, dentro do painel. */
+  href?: string | null;
   read: boolean;
 }
 
@@ -117,13 +115,11 @@ function SheetBody({ items, onClose, onMarkRead, onMarkAllRead }: NotificationsS
             <>
               <p className="px-2 pt-4 pb-2 text-[12.5px] font-semibold text-(--nv-text-3)">Da Nuvi</p>
               <ul className="flex flex-col gap-2">
-                {shown.map((n) => (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      onClick={() => onMarkRead(n.id)}
-                      className="lg-surface sq flex w-full cursor-pointer items-start gap-3 rounded-[20px] p-4 text-left transition-transform active:scale-[0.99]"
-                    >
+                {shown.map((n) => {
+                  const cls =
+                    "lg-surface sq flex w-full cursor-pointer items-start gap-3 rounded-[20px] p-4 text-left transition-transform active:scale-[0.99]";
+                  const inner = (
+                    <>
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-(--nv-accent-soft) text-[#4EA7EB]">
                         <HugeiconsIcon icon={InformationCircleIcon} size={19} strokeWidth={1.9} />
                       </span>
@@ -140,9 +136,29 @@ function SheetBody({ items, onClose, onMarkRead, onMarkAllRead }: NotificationsS
                         )}
                         <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} className="text-(--nv-text-3)" />
                       </span>
-                    </button>
-                  </li>
-                ))}
+                    </>
+                  );
+                  return (
+                    <li key={n.id}>
+                      {n.href ? (
+                        <Link
+                          href={n.href}
+                          onClick={() => {
+                            onMarkRead(n.id);
+                            onClose();
+                          }}
+                          className={cls}
+                        >
+                          {inner}
+                        </Link>
+                      ) : (
+                        <button type="button" onClick={() => onMarkRead(n.id)} className={cls}>
+                          {inner}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}

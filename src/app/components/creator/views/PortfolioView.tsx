@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Briefcase01Icon, CheckmarkCircle02Icon, Medal01Icon, Money03Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { Briefcase01Icon, CheckmarkCircle02Icon, Link01Icon, Medal01Icon, Money03Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
 import { fmtNum, PLATFORMS } from "@/app/components/campaigns/campaign-model";
 import { levelOf, NICHES } from "@/lib/creator-model";
@@ -27,6 +27,28 @@ export default function PortfolioView() {
   const level = levelOf(useEarnings().data?.approvedVideos ?? 0).level;
   const { data, loading } = usePortfolio();
   const [period, setPeriod] = useState<Period>("tudo");
+  const [copied, setCopied] = useState(false);
+  const [host, setHost] = useState("");
+  useEffect(() => {
+    // Só no browser: o endereço do site onde a página está.
+    const t = setTimeout(() => setHost(location.host), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const copyLink = async () => {
+    if (!profile) return;
+    const url = `${location.origin}/c/${profile.handle}`;
+    try {
+      if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) {
+        await navigator.share({ title: `${profile.name} na Nuvi`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // O criador cancelou a partilha: nada a fazer.
+    }
+  };
 
   const months = PERIODS.find((p) => p.id === period)!.months;
   const since = months ? new Date(new Date().setMonth(new Date().getMonth() - months)).getTime() : 0;
@@ -69,10 +91,22 @@ export default function PortfolioView() {
           @{profile.handle}
           {profile.province && ` · ${profile.province}`}
         </p>
-        <Link href="/criador/conta" className={`${ui.secondaryBtn} mt-5`}>
-          <HugeiconsIcon icon={PencilEdit02Icon} size={17} strokeWidth={1.9} />
-          Editar perfil
-        </Link>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <Link href="/criador/conta" className={ui.secondaryBtn}>
+            <HugeiconsIcon icon={PencilEdit02Icon} size={17} strokeWidth={1.9} />
+            Editar perfil
+          </Link>
+          <button type="button" onClick={copyLink} className={ui.secondaryBtn} aria-live="polite">
+            <HugeiconsIcon icon={copied ? CheckmarkCircle02Icon : Link01Icon} size={17} strokeWidth={1.9} />
+            {copied ? "Link copiado" : "Copiar link público"}
+          </button>
+        </div>
+        <p className="mt-2 text-[12.5px] text-(--nv-text-2)">
+          A tua página pública:{" "}
+          <a href={`/c/${profile.handle}`} target="_blank" rel="noreferrer" className={ui.link}>
+            {host}/c/{profile.handle}
+          </a>
+        </p>
       </section>
 
       {/* Desempenho */}

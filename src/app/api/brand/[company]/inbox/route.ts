@@ -9,9 +9,9 @@ export const GET = brandRoute<{ company: string }>({}, async ({ companyId, accou
     listRequests(companyId),
     listSubmissions(companyId, account.accountId),
     query(
-      `select id, title, body, tag, read_at is not null as read from nuvi.notifications
+      `select id, title, body, tag, href, read_at is not null as read from nuvi.notifications
        where company_id = $1 order by created_at desc limit 100`,
-      [companyId]
+      [companyId],
     ),
   ]);
   return { applicants, requests, submissions, notifications: notifications.rows };

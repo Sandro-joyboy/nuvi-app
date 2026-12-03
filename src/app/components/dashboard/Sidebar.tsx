@@ -14,7 +14,6 @@ import {
   Film01Icon,
   Globe02Icon,
   Home03Icon,
-  Megaphone01Icon,
   MoreHorizontalIcon,
   Settings01Icon,
   SidebarLeftIcon,
@@ -64,7 +63,6 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "pedidos", label: "Pedidos", icon: FileAddIcon, group: "Gerir" },
   { key: "entregas", label: "Entregas", icon: Film01Icon, group: "Gerir" },
   { key: "mensagens", label: "Mensagens", icon: BubbleChatIcon, group: "Visão geral", primary: true },
-  { key: "anuncios", label: "Anúncios", icon: Megaphone01Icon, group: "Gerir", badge: "Em breve" },
   { key: "analises", label: "Análises", icon: ChartColumnIcon, group: "Negócio" },
   { key: "pagamentos", label: "Pagamentos", icon: DollarCircleIcon, group: "Negócio", primary: true },
 ];
@@ -195,44 +193,46 @@ export function Sidebar({
               i > 0 && <div aria-hidden className="mx-auto mb-3 h-px w-7 bg-(--nv-line-strong)" />
             )}
             <ul className="flex flex-col gap-0.5 px-0.5">
-              {items.filter((item) => item.group === group).map((item) => {
-                const isActive = active === item.key;
-                return (
-                  <li key={item.key}>
-                    <Link
-                      href={hrefOf(item.key)}
-                      aria-label={open ? undefined : item.badge ? `${item.label} (${item.badge})` : item.label}
-                      title={open ? undefined : item.label}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`sq relative flex h-10 items-center rounded-[14px] text-[14px] whitespace-nowrap transition-colors ${
-                        open ? "gap-3 px-3" : "mx-auto w-11 justify-center"
-                      } ${
-                        isActive
-                          ? "bg-(--nv-solid) font-semibold text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_2px_6px_-2px_var(--nv-shadow)]"
-                          : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
-                      }`}
-                    >
-                      <HugeiconsIcon
-                        icon={item.icon}
-                        size={20}
-                        strokeWidth={isActive ? 2 : 1.6}
-                        className={`shrink-0 ${isActive ? "text-[#0076E8] dark:text-[#60B5FF]" : ""}`}
-                      />
-                      {open && <span className="truncate">{item.label}</span>}
-                      {item.badge &&
-                        (open ? (
-                          <NavBadge item={item} />
-                        ) : item.count ? (
-                          <span aria-hidden className={`${cornerBadge} top-0.5 right-0`}>
-                            {item.badge}
-                          </span>
-                        ) : (
-                          <span aria-hidden className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#4EA7EB] ring-2 ring-(--nv-bg)" />
-                        ))}
-                    </Link>
-                  </li>
-                );
-              })}
+              {items
+                .filter((item) => item.group === group)
+                .map((item) => {
+                  const isActive = active === item.key;
+                  return (
+                    <li key={item.key}>
+                      <Link
+                        href={hrefOf(item.key)}
+                        aria-label={open ? undefined : item.badge ? `${item.label} (${item.badge})` : item.label}
+                        title={open ? undefined : item.label}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`sq relative flex h-10 items-center rounded-[14px] text-[14px] whitespace-nowrap transition-colors ${
+                          open ? "gap-3 px-3" : "mx-auto w-11 justify-center"
+                        } ${
+                          isActive
+                            ? "bg-(--nv-solid) font-semibold text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_2px_6px_-2px_var(--nv-shadow)]"
+                            : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
+                        }`}
+                      >
+                        <HugeiconsIcon
+                          icon={item.icon}
+                          size={20}
+                          strokeWidth={isActive ? 2 : 1.6}
+                          className={`shrink-0 ${isActive ? "text-[#0076E8] dark:text-[#60B5FF]" : ""}`}
+                        />
+                        {open && <span className="truncate">{item.label}</span>}
+                        {item.badge &&
+                          (open ? (
+                            <NavBadge item={item} />
+                          ) : item.count ? (
+                            <span aria-hidden className={`${cornerBadge} top-0.5 right-0`}>
+                              {item.badge}
+                            </span>
+                          ) : (
+                            <span aria-hidden className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#4EA7EB] ring-2 ring-(--nv-bg)" />
+                          ))}
+                      </Link>
+                    </li>
+                  );
+                })}
             </ul>
           </div>
         ))}
@@ -279,11 +279,7 @@ export function Sidebar({
 }
 
 /** Tab bar flutuante em vidro (mobile): o essencial + "Mais". */
-export function MobileTabBar({
-  active,
-  scrolled = false,
-  onTrial,
-}: SidebarProps & { scrolled?: boolean; onTrial: () => void }) {
+export function MobileTabBar({ active, scrolled = false, onTrial }: SidebarProps & { scrolled?: boolean; onTrial: () => void }) {
   const items = useNavItems();
   const trial = useTrial();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -371,9 +367,7 @@ export function MobileTabBar({
         style={{
           // Em repouso: vidro claro. Ao rolar: liquid glass mais transparente,
           // com mais desfoque e saturação, deixando ver o conteúdo por baixo.
-          background: scrolled
-            ? "linear-gradient(180deg, var(--nv-tab-a), var(--nv-tab-b))"
-            : "var(--nv-tab-rest)",
+          background: scrolled ? "linear-gradient(180deg, var(--nv-tab-a), var(--nv-tab-b))" : "var(--nv-tab-rest)",
           backdropFilter: scrolled ? "blur(22px) saturate(200%)" : "blur(16px) saturate(160%)",
           WebkitBackdropFilter: scrolled ? "blur(22px) saturate(200%)" : "blur(16px) saturate(160%)",
           boxShadow: scrolled
@@ -385,12 +379,7 @@ export function MobileTabBar({
         {primary.map((item) => {
           const isActive = active === item.key;
           return (
-            <Link
-              key={item.key}
-              href={hrefOf(item.key)}
-              aria-current={isActive ? "page" : undefined}
-              className={tab(isActive)}
-            >
+            <Link key={item.key} href={hrefOf(item.key)} aria-current={isActive ? "page" : undefined} className={tab(isActive)}>
               <HugeiconsIcon icon={item.icon} size={21} strokeWidth={isActive ? 1.9 : 1.6} />
               {item.label}
               {item.count && <span className={`${cornerBadge} top-0.5 left-[calc(50%+5px)]`}>{item.badge}</span>}
@@ -407,9 +396,7 @@ export function MobileTabBar({
         >
           <HugeiconsIcon icon={MoreHorizontalIcon} size={21} strokeWidth={1.9} />
           Mais
-          {moreBadge && (
-            <span className="absolute top-1.5 right-[calc(50%-14px)] h-2 w-2 rounded-full bg-[#4EA7EB] ring-2 ring-(--nv-solid)" />
-          )}
+          {moreBadge && <span className="absolute top-1.5 right-[calc(50%-14px)] h-2 w-2 rounded-full bg-[#4EA7EB] ring-2 ring-(--nv-solid)" />}
         </button>
       </nav>
     </div>

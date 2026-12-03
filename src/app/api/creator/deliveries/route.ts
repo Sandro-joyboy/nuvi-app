@@ -6,7 +6,7 @@ const options = { role: "criador", limit: { reads: 600, writes: 60 }, maxBody: 6
 /** As entregas deste criador numa campanha aceite: ?campaign=<id>. */
 export const GET = accountRoute(
   async ({ request, account }) => getDeliveries(account.accountId, request.nextUrl.searchParams.get("campaign") ?? ""),
-  options
+  options,
 );
 
 /** Depois de enviar o vídeo para o Storage: cria a entrega ou a nova versão. { uploadId, title?, poster? } */

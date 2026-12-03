@@ -14,10 +14,7 @@ interface AccountContext {
 }
 
 export const tooMany = (wait: number) =>
-  NextResponse.json(
-    { error: "Demasiadas tentativas. Tenta de novo mais tarde." },
-    { status: 429, headers: { "Retry-After": String(wait) } }
-  );
+  NextResponse.json({ error: "Demasiadas tentativas. Tenta de novo mais tarde." }, { status: 429, headers: { "Retry-After": String(wait) } });
 
 interface AccountOptions {
   /** Só este tipo de conta pode usar a rota. */
@@ -33,7 +30,7 @@ interface AccountOptions {
  * Nuvi, que a sessão existe na base de dados, o tipo de conta e que o separador que o enviou é
  * desta conta. Só depois lê o corpo.
  */
-export function accountRoute(handler: (ctx: AccountContext) => Promise<NextResponse | object | undefined>, options: AccountOptions = {}) {
+export function accountRoute(handler: (ctx: AccountContext) => Promise<NextResponse | object | undefined | void>, options: AccountOptions = {}) {
   return async (request: NextRequest): Promise<NextResponse> => {
     try {
       const writes = request.method !== "GET";
@@ -45,11 +42,18 @@ export function accountRoute(handler: (ctx: AccountContext) => Promise<NextRespo
 
       if (options.limit) {
         const max = writes ? options.limit.writes : options.limit.reads;
-        const wait = await takeLimit([{ key: `${account.role}:${writes ? "w" : "r"}:${options.limit.scope ? `${options.limit.scope}:` : ""}${account.accountId}`, max, windowMs: 10 * 60_000 }]);
+        const wait = await takeLimit([
+          {
+            key: `${account.role}:${writes ? "w" : "r"}:${options.limit.scope ? `${options.limit.scope}:` : ""}${account.accountId}`,
+            max,
+            windowMs: 10 * 60_000,
+          },
+        ]);
         if (wait > 0) return tooMany(wait);
       }
 
-      const body = writes ? await readJson(request, options.maxBody) : {};
+      // DELETE não traz corpo; os outros pedidos de escrita trazem JSON.
+      const body = writes && request.method !== "DELETE" ? await readJson(request, options.maxBody) : {};
       if (body instanceof NextResponse) return body;
       const result = await handler({ request, account, body });
       if (result === undefined) return new NextResponse(null, { status: 204 });

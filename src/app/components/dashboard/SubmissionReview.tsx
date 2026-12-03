@@ -15,7 +15,8 @@ import {
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import { fmtShortDay, type Submission, type SubmissionStatus, type VideoComment, type VideoVersion } from "./inbox";
-import { addComment, decideSubmissions, resolveComment } from "@/app/components/sync/live";
+import { addComment, decideSubmissions, rateSubmission, resolveComment } from "@/app/components/sync/live";
+import AppIcon, { type AppId } from "@/app/components/AppIcon";
 import { requirePlan } from "./plan-gate";
 import { PersonAvatar } from "./inbox-ui";
 import { SelectPill, decisionBase, decisionBtn } from "./toolbar";
@@ -44,8 +45,7 @@ export function StatusPill({ status, className = "" }: { status: SubmissionStatu
 }
 
 const SPEEDS = [1, 1.5, 2, 0.5];
-const clock = (s: number) =>
-  `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** Vídeo e comentários: um por baixo do outro ou, com espaço, lado a lado. */
 function Panes({ video, comments }: { video: ReactNode; comments: ReactNode }) {
@@ -141,8 +141,7 @@ export default function SubmissionReview({ submission: s }: { submission: Submis
     setText("");
     setNeedsNote(false);
   };
-  const toggleResolved = (id: string) =>
-    resolveComment(s.id, id, !s.comments.find((c) => c.id === id)?.resolved);
+  const toggleResolved = (id: string) => resolveComment(s.id, id, !s.comments.find((c) => c.id === id)?.resolved);
 
   return (
     <Panes
@@ -171,6 +170,28 @@ export default function SubmissionReview({ submission: s }: { submission: Submis
                 }}
                 options={s.versions.map((v, i) => ({ id: v.id, label: `Versão ${i + 1}` }))}
               />
+            </div>
+          )}
+
+          {s.status === "aprovada" && (
+            <div className="mt-4 flex flex-col gap-3 rounded-[18px] bg-(--nv-solid) p-3.5 shadow-[inset_0_0_0_1px_var(--nv-line-strong)]">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13.5px] font-semibold">A tua nota ao criador</p>
+                <Stars value={s.rating ?? 0} onChange={(n) => rateSubmission(s.id, n)} />
+              </div>
+              {s.postUrl ? (
+                <a
+                  href={s.postUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="flex items-center gap-2 text-[13px] font-semibold text-[#0062C4] hover:underline dark:text-[#60B5FF]"
+                >
+                  {s.postPlatform && APP_IDS.has(s.postPlatform) && <AppIcon id={s.postPlatform as AppId} size={20} />}
+                  <span className="min-w-0 truncate">Ver o vídeo publicado</span>
+                </a>
+              ) : (
+                <p className="text-[12.5px] text-(--nv-text-3)">O criador ainda não colou o link do vídeo publicado.</p>
+              )}
             </div>
           )}
 
@@ -284,6 +305,45 @@ export default function SubmissionReview({ submission: s }: { submission: Submis
   );
 }
 
+const APP_IDS = new Set<string>(["tiktok", "instagram", "facebook", "youtube", "whatsapp"]);
+
+/** Cinco estrelas. Clicar na mesma nota não a tira: a nota é só de 1 a 5. */
+function Stars({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [hover, setHover] = useState(0);
+  const shown = hover || value;
+  return (
+    <div role="radiogroup" aria-label="Nota" className="flex items-center gap-0.5" onMouseLeave={() => setHover(0)}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={value === n}
+          aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`}
+          onMouseEnter={() => setHover(n)}
+          onFocus={() => setHover(n)}
+          onBlur={() => setHover(0)}
+          onClick={() => onChange(n)}
+          className="cursor-pointer p-0.5"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width={22}
+            height={22}
+            aria-hidden
+            fill={n <= shown ? "#FF9500" : "none"}
+            stroke={n <= shown ? "#FF9500" : "var(--nv-line-strong)"}
+            strokeWidth={1.8}
+            strokeLinejoin="round"
+          >
+            <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17.1 6.6 20l1.1-6.1L3.2 9.6l6.1-.8L12 3.2z" />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function TimeButton({ time, onSeek }: { time: number; onSeek: (t: number) => void }) {
   return (
     <button
@@ -334,7 +394,8 @@ function Player({
     if (v?.requestFullscreen) v.requestFullscreen().catch(() => {});
     else v?.webkitEnterFullscreen?.(); // iPhone
   };
-  const ctl = "flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-full hover:bg-(--nv-fill) disabled:cursor-default disabled:opacity-40";
+  const ctl =
+    "flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-full hover:bg-(--nv-fill) disabled:cursor-default disabled:opacity-40";
 
   return (
     <div>
@@ -354,7 +415,10 @@ function Player({
           className="h-full w-full cursor-pointer object-contain"
         />
         {failed && (
-          <p role="alert" className="absolute inset-0 flex items-center justify-center bg-black/70 p-4 text-center text-[13px] font-medium text-white">
+          <p
+            role="alert"
+            className="absolute inset-0 flex items-center justify-center bg-black/70 p-4 text-center text-[13px] font-medium text-white"
+          >
             Não foi possível abrir este vídeo.
           </p>
         )}

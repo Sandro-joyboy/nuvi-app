@@ -23,6 +23,7 @@ import { LogoutDialog } from "@/app/components/auth/Logout";
 import { levelOf } from "@/lib/creator-model";
 import { useEarnings } from "./data";
 import { LevelGem, Progress } from "./parts";
+import NotificationsSheet from "./views/NotificationsSheet";
 
 type Icon = typeof Home03Icon;
 
@@ -47,14 +48,14 @@ const NAV: {
     icon: Briefcase01Icon,
     mobile: true,
   },
-  { href: "/criador/mensagens", label: "Mensagens", icon: BubbleChatIcon },
+  { href: "/criador/mensagens", label: "Mensagens", icon: BubbleChatIcon, mobile: true },
   {
     href: "/criador/perfil",
     label: "Perfil",
     icon: UserCircleIcon,
     mobile: true,
   },
-  { href: "/criador/conta", label: "Conta", icon: Settings01Icon, mobile: true },
+  { href: "/criador/conta", label: "Conta", icon: Settings01Icon },
   { href: "/criador/portfolio", label: "Portfólio", icon: Note01Icon },
 ];
 
@@ -115,11 +116,23 @@ function LevelCard() {
 const pill =
   "sq flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-(--nv-solid) px-3 text-[14px] font-semibold text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line-strong),0_2px_6px_-2px_var(--nv-shadow)] transition-shadow hover:shadow-[0_0_0_1px_var(--nv-text-3),0_3px_8px_-3px_var(--nv-shadow)]";
 
+/** Número por ler, no canto de um item do menu. */
+function Count({ n, className = "" }: { n: number; className?: string }) {
+  if (!n) return null;
+  return (
+    <span
+      className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10.5px] font-bold text-white tabular-nums ring-2 ring-(--nv-solid) ${className}`}
+    >
+      {n > 9 ? "9+" : n}
+    </span>
+  );
+}
+
 /** Nível, avaliação e sequência de dias, no topo. Só números reais. */
-function TopPills() {
-  const d = useEarnings().data;
+function TopPills({ earnings: d, onBell }: { earnings: ReturnType<typeof useEarnings>["data"]; onBell: () => void }) {
   if (!d) return null;
   const { level, next, left } = levelOf(d.approvedVideos);
+  const rated = d.ratings > 0;
   return (
     <>
       <Link
@@ -131,10 +144,17 @@ function TopPills() {
         <LevelGem color={level.color} />
         <span className="hidden sm:inline">{level.label}</span>
       </Link>
-      <span className={`${pill} hidden sm:flex`} title="Ainda sem avaliações das marcas" aria-label="Avaliação: ainda sem avaliações">
+      <Link
+        href="/criador/perfil"
+        className={`${pill} hidden sm:flex`}
+        title={
+          rated ? `${d.rating} em 5, em ${d.ratings} ${d.ratings === 1 ? "avaliação" : "avaliações"} das marcas` : "Ainda sem avaliações das marcas"
+        }
+        aria-label={rated ? `Avaliação: ${d.rating} em 5` : "Avaliação: ainda sem avaliações"}
+      >
         <HugeiconsIcon icon={StarIcon} size={19} strokeWidth={2} className="text-[#FFB800]" />
-        <span className="text-(--nv-text-2)">—</span>
-      </span>
+        <span className={`tabular-nums ${rated ? "" : "text-(--nv-text-2)"}`}>{rated ? d.rating.toLocaleString("pt-PT") : "—"}</span>
+      </Link>
       <span
         className={pill}
         title={
@@ -147,19 +167,17 @@ function TopPills() {
         <HugeiconsIcon icon={FireIcon} size={19} strokeWidth={2} className={d.streakDays ? "text-[#FF6A00]" : "text-[#FF6A00]/60"} />
         <span className="tabular-nums">{d.streakDays}</span>
       </span>
-      <Link
-        href="/criador"
-        aria-label={d.alerts ? `Pendências: ${d.alerts}` : "Sem pendências"}
-        title={d.alerts ? "O que espera por ti" : "Estás em dia"}
-        className={`${pill} relative !w-[38px] justify-center !px-0`}
+      <button
+        type="button"
+        onClick={onBell}
+        aria-haspopup="dialog"
+        aria-label={d.unread ? `Avisos: ${d.unread} por ler` : "Avisos"}
+        title="Avisos"
+        className={`${pill} relative !w-[38px] cursor-pointer justify-center !px-0`}
       >
         <HugeiconsIcon icon={Notification02Icon} size={19} strokeWidth={1.9} />
-        {d.alerts > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10.5px] font-bold text-white tabular-nums ring-2 ring-(--nv-solid)">
-            {d.alerts > 9 ? "9+" : d.alerts}
-          </span>
-        )}
-      </Link>
+        <Count n={d.unread} className="absolute -top-1 -right-1" />
+      </button>
     </>
   );
 }
@@ -167,6 +185,10 @@ function TopPills() {
 export default function CreatorShell({ name, avatar, children }: { name: string; avatar: string | null; children: ReactNode }) {
   const pathname = usePathname() ?? "/criador";
   const [leaving, setLeaving] = useState(false);
+  const [bell, setBell] = useState(false);
+  const earnings = useEarnings();
+  const unreadMessages = earnings.data?.unreadMessages ?? 0;
+  const badgeOf = (href: string) => (href === "/criador/mensagens" ? unreadMessages : 0);
 
   return (
     <div className="nuvi-dash relative flex min-h-dvh w-full bg-(--nv-panel) font-sans text-(--nv-text)">
@@ -200,6 +222,11 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
                       className={`shrink-0 ${active ? "" : "text-(--nv-text-2)"}`}
                     />
                     <span className="truncate">{item.label}</span>
+                    {badgeOf(item.href) > 0 && (
+                      <span className="ml-auto flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#FF3B30] px-1.5 text-[11.5px] font-bold text-white tabular-nums">
+                        {badgeOf(item.href) > 99 ? "99+" : badgeOf(item.href)}
+                      </span>
+                    )}
                   </Link>
                 </li>
               );
@@ -227,7 +254,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
             <Link href="/criador" aria-label="Início" className="mr-auto lg:hidden">
               <Image src="/Logo-icon.svg" alt="" width={250} height={167} priority unoptimized className="h-9 w-auto" />
             </Link>
-            <TopPills />
+            <TopPills earnings={earnings.data} onBell={() => setBell(true)} />
             <Link
               href="/criador/conta"
               aria-label="Conta"
@@ -265,12 +292,14 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
             >
               <HugeiconsIcon icon={item.icon} size={21} strokeWidth={active ? 1.9 : 1.6} />
               {item.short ?? item.label}
+              <Count n={badgeOf(item.href)} className="absolute top-1 right-[calc(50%-20px)]" />
             </Link>
           );
         })}
       </nav>
 
       {leaving && <LogoutDialog onClose={() => setLeaving(false)} />}
+      {bell && <NotificationsSheet onClose={() => setBell(false)} onChanged={earnings.reload} />}
     </div>
   );
 }

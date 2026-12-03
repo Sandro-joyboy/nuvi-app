@@ -72,6 +72,7 @@ export interface ServerNotification {
   title: string;
   body: string;
   tag: string;
+  href?: string | null;
   read: boolean;
 }
 

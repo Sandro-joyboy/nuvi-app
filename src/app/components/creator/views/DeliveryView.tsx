@@ -1,11 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AlertCircleIcon, ArrowLeft01Icon, CheckmarkCircle02Icon, CloudUploadIcon, PlayIcon, Video01Icon } from "@hugeicons/core-free-icons";
+import {
+  AlertCircleIcon,
+  ArrowLeft01Icon,
+  CheckmarkCircle02Icon,
+  CloudUploadIcon,
+  Link01Icon,
+  Message01Icon,
+  PackageIcon,
+  PlayIcon,
+  UserAccountIcon,
+  Video01Icon,
+} from "@hugeicons/core-free-icons";
+import AppIcon from "@/app/components/AppIcon";
+import { PLATFORMS, labelOf, type PlatformId } from "@/app/components/campaigns/campaign-model";
 import { DELIVERY_LABEL, VIDEO_ACCEPT, type Delivery, type DeliveryPage, type DeliveryStatus } from "@/lib/creator-model";
-import { useCreatorApi } from "../data";
+import { cancelRequest, createRequest, sendMessage, setPostLink, useCreatorApi, useRequests, type MyRequest, type RequestItem } from "../data";
 import { CampaignThumb, Panel, Pay, Section, ui } from "../parts";
 import { capturePoster, fmtMb, uploadDelivery, videoType } from "../upload";
 
@@ -76,11 +90,12 @@ export default function DeliveryView({ campaignId }: { campaignId: string }) {
 
       <header className="flex items-center gap-4">
         <CampaignThumb campaign={campaign} size={64} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold text-(--nv-text-2)">{campaign.brand}</p>
           <h1 className="line-clamp-2 text-[24px] leading-tight font-bold tracking-[-0.03em] sm:text-[28px]">{campaign.name}</h1>
           <Pay campaign={campaign} className="mt-0.5 !text-[13.5px]" />
         </div>
+        <TalkToBrand campaignId={campaign.id} />
       </header>
 
       {/* Progresso: um traço por vídeo pedido */}
@@ -110,6 +125,8 @@ export default function DeliveryView({ campaignId }: { campaignId: string }) {
       )}
       {!waitingFirst && deliveries}
 
+      {open && <Requests campaignId={campaign.id} platforms={campaign.platforms} />}
+
       {campaign.message && (
         <Section title="Briefing">
           <Panel>
@@ -118,6 +135,262 @@ export default function DeliveryView({ campaignId }: { campaignId: string }) {
         </Section>
       )}
     </div>
+  );
+}
+
+/** Abre (ou cria) a conversa com a marca desta campanha. */
+function TalkToBrand({ campaignId }: { campaignId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    // Uma mensagem de abertura cria a conversa; a marca recebe-a de imediato.
+    const r = await sendMessage({ campaignId }, "Olá! Estou nesta campanha e qualquer dúvida falo por aqui.");
+    setBusy(false);
+    if (r.ok && r.data) router.push(`/criador/mensagens/${r.data.conversationId}`);
+  };
+  return (
+    <button
+      type="button"
+      onClick={go}
+      disabled={busy}
+      className={`${ui.secondaryBtn} shrink-0 !px-3.5 sm:!px-4`}
+      aria-label="Falar com a marca"
+      title="Falar com a marca"
+    >
+      <HugeiconsIcon icon={Message01Icon} size={18} strokeWidth={2} />
+      <span className="hidden sm:inline">Falar com a marca</span>
+    </button>
+  );
+}
+
+/* ---------------- Pedidos à marca ---------------- */
+
+const REQUEST_STATUS: Record<MyRequest["status"], { label: string; cls: string }> = {
+  pendente: { label: "Enviado", cls: "bg-(--nv-accent-soft) text-(--nv-accent)" },
+  criador: { label: "A marca respondeu", cls: "bg-[#FF9500]/14 text-(--nv-warning)" },
+  aprovado: { label: "Aprovado", cls: "bg-[#34C759]/15 text-(--nv-success)" },
+  recusado: { label: "Recusado", cls: "bg-(--nv-fill) text-(--nv-text-2)" },
+};
+
+function describe(item: RequestItem) {
+  return item.kind === "conta" ? `Acesso à conta ${labelOf(PLATFORMS, item.platform)} · ${item.handle}` : `Amostra: ${item.product} · ${item.place}`;
+}
+
+function Requests({ campaignId, platforms }: { campaignId: string; platforms: PlatformId[] }) {
+  const { data, reload } = useRequests();
+  const mine = (data?.items ?? []).filter((r) => r.campaign.id === campaignId);
+  const [form, setForm] = useState<"conta" | "amostra" | null>(null);
+  const [platform, setPlatform] = useState<PlatformId>(platforms[0] ?? "instagram");
+  const [handle, setHandle] = useState("");
+  const [product, setProduct] = useState("");
+  const [place, setPlace] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!form) return;
+    setBusy(true);
+    setFail("");
+    const item: RequestItem =
+      form === "conta" ? { kind: "conta", platform, handle: handle.trim() } : { kind: "amostra", product: product.trim(), place: place.trim() };
+    const r = await createRequest(campaignId, item);
+    setBusy(false);
+    if (!r.ok) return setFail(r.error);
+    setForm(null);
+    setHandle("");
+    setProduct("");
+    setPlace("");
+    reload();
+  };
+
+  const cancel = async (id: string) => {
+    const r = await cancelRequest(id);
+    if (!r.ok) setFail(r.error);
+    reload();
+  };
+
+  return (
+    <Section title="Pedidos à marca">
+      <Panel className="flex flex-col gap-3">
+        <p className="text-[13.5px] text-(--nv-text-2)">
+          Precisas de uma amostra do produto ou de publicar na conta da marca? Pede aqui e a marca responde.
+        </p>
+        {mine.length > 0 && (
+          <ul className="flex flex-col gap-1">
+            {mine.map((r) => {
+              const st = REQUEST_STATUS[r.status];
+              return (
+                <li key={r.id} className="flex items-center gap-3 rounded-[14px] bg-(--nv-fill) px-3 py-2.5">
+                  <HugeiconsIcon
+                    icon={r.item.kind === "conta" ? UserAccountIcon : PackageIcon}
+                    size={18}
+                    strokeWidth={2}
+                    className="shrink-0 text-(--nv-text-2)"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{describe(r.item)}</span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${st.cls}`}>{st.label}</span>
+                  {(r.status === "pendente" || r.status === "criador") && (
+                    <button
+                      type="button"
+                      onClick={() => cancel(r.id)}
+                      aria-label="Cancelar pedido"
+                      className="shrink-0 text-[12.5px] font-semibold text-(--nv-text-2) hover:text-(--nv-danger)"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {form ? (
+          <form onSubmit={submit} className="flex flex-col gap-3 border-t border-(--nv-line) pt-3">
+            {form === "conta" ? (
+              <>
+                <div role="group" aria-label="Rede" className="flex flex-wrap gap-1.5">
+                  {platforms.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPlatform(p)}
+                      aria-pressed={p === platform}
+                      className={`flex h-9 items-center gap-1.5 rounded-full pr-3 pl-1.5 text-[13px] font-semibold ${p === platform ? "bg-(--nv-text) text-(--nv-panel)" : "bg-(--nv-fill)"}`}
+                    >
+                      <AppIcon id={p} size={20} />
+                      {labelOf(PLATFORMS, p)}
+                    </button>
+                  ))}
+                </div>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-(--nv-text-2)">A tua conta nessa rede</span>
+                  <input
+                    value={handle}
+                    onChange={(e) => setHandle(e.target.value)}
+                    required
+                    maxLength={60}
+                    placeholder="@teu.nome"
+                    className={ui.field}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-(--nv-text-2)">O que precisas</span>
+                  <input
+                    value={product}
+                    onChange={(e) => setProduct(e.target.value)}
+                    required
+                    maxLength={120}
+                    placeholder="Ex.: 1 unidade do produto"
+                    className={ui.field}
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-(--nv-text-2)">Onde recebes</span>
+                  <input
+                    value={place}
+                    onChange={(e) => setPlace(e.target.value)}
+                    required
+                    maxLength={160}
+                    placeholder="Bairro, município e referência"
+                    className={ui.field}
+                  />
+                </label>
+              </>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy} className="nuvi-btn sq !h-11 !px-5">
+                {busy ? "A enviar…" : "Enviar pedido"}
+              </button>
+              <button type="button" onClick={() => setForm(null)} className={`${ui.secondaryBtn} !h-11`}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setForm("amostra")} className={`${ui.secondaryBtn} !h-10 !text-[13.5px]`}>
+              <HugeiconsIcon icon={PackageIcon} size={16} strokeWidth={2} />
+              Pedir amostra
+            </button>
+            <button type="button" onClick={() => setForm("conta")} className={`${ui.secondaryBtn} !h-10 !text-[13.5px]`}>
+              <HugeiconsIcon icon={UserAccountIcon} size={16} strokeWidth={2} />
+              Publicar na conta da marca
+            </button>
+          </div>
+        )}
+        {fail && (
+          <p role="alert" className="text-[13px] font-medium text-(--nv-danger)">
+            {fail}
+          </p>
+        )}
+      </Panel>
+    </Section>
+  );
+}
+
+/* ---------------- Link do vídeo publicado ---------------- */
+
+function PostLink({ delivery: s, onDone }: { delivery: Delivery; onDone: () => void }) {
+  const [editing, setEditing] = useState(!s.postUrl);
+  const [url, setUrl] = useState(s.postUrl ?? "");
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setFail("");
+    const r = await setPostLink(s.id, url.trim());
+    setBusy(false);
+    if (!r.ok) return setFail(r.error);
+    setEditing(false);
+    onDone();
+  };
+  if (!editing && s.postUrl)
+    return (
+      <p className="flex items-center gap-2 text-[13.5px]">
+        {s.postPlatform && <AppIcon id={s.postPlatform} size={20} />}
+        <a href={s.postUrl} target="_blank" rel="noreferrer" className={`${ui.link} min-w-0 truncate`}>
+          {s.postUrl.replace(/^https:\/\//, "")}
+        </a>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="shrink-0 text-[12.5px] font-semibold text-(--nv-text-2) hover:text-(--nv-text)"
+        >
+          Alterar
+        </button>
+      </p>
+    );
+  return (
+    <form onSubmit={save} className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1.5">
+        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-(--nv-text-2)">
+          <HugeiconsIcon icon={Link01Icon} size={15} strokeWidth={2} />
+          Já publicaste? Cola aqui o link do vídeo
+        </span>
+        <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.tiktok.com/@…" className={ui.field} />
+      </label>
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy || !url.trim()} className="nuvi-btn sq !h-10 !px-4 !text-[13.5px]">
+          {busy ? "A guardar…" : "Guardar link"}
+        </button>
+        {s.postUrl && (
+          <button type="button" onClick={() => setEditing(false)} className={`${ui.secondaryBtn} !h-10 !text-[13.5px]`}>
+            Cancelar
+          </button>
+        )}
+      </div>
+      {fail && (
+        <p role="alert" className="text-[13px] font-medium text-(--nv-danger)">
+          {fail}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -149,7 +422,7 @@ function DeliveryCard({
   onDone: () => void;
 }) {
   const waiting = s.status === "criador";
-  const [open, setOpen] = useState(waiting);
+  const [open, setOpen] = useState(waiting || (s.status === "aprovada" && !s.postUrl));
   const [versionId, setVersionId] = useState(s.versions.at(-1)?.id ?? "");
   const [resending, setResending] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -225,9 +498,12 @@ function DeliveryCard({
               </p>
             )}
             {s.status === "aprovada" && (
-              <p className="flex items-center gap-2 rounded-[14px] bg-[#34C759]/12 px-3 py-2.5 text-[13.5px] font-semibold text-(--nv-success)">
-                <HugeiconsIcon icon={CheckmarkCircle02Icon} size={18} strokeWidth={2} />A marca aprovou este vídeo
-              </p>
+              <>
+                <p className="flex items-center gap-2 rounded-[14px] bg-[#34C759]/12 px-3 py-2.5 text-[13.5px] font-semibold text-(--nv-success)">
+                  <HugeiconsIcon icon={CheckmarkCircle02Icon} size={18} strokeWidth={2} />A marca aprovou este vídeo
+                </p>
+                <PostLink delivery={s} onDone={onDone} />
+              </>
             )}
 
             {comments.length > 0 ? (

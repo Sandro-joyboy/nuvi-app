@@ -2,8 +2,8 @@ import { brandRoute } from "@/lib/brand";
 import { query } from "@/lib/db";
 
 /**
- * Saldo e pagamentos, só para ler. Não há forma de carregar, pagar ou mudar valores pela API:
- * isso só pode vir do processador de pagamentos, quando existir.
+ * Saldo e pagamentos, só para ler. O saldo só sobe com um carregamento confirmado pela AppyPay
+ * (payments/topup + webhook) e só baixa ao pagar criadores (payments/pay).
  */
 export const GET = brandRoute<{ company: string }>({}, async ({ companyId }) => {
   const [wallet, totals, payouts] = await Promise.all([

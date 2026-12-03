@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon, Location01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
@@ -239,7 +240,7 @@ function CampaignCard({ campaign: c, onApplied, featured = false }: { campaign: 
             <p className={`text-[14px] leading-relaxed whitespace-pre-line text-(--nv-text-2) ${open ? "" : "line-clamp-2"}`}>{c.message}</p>
             {c.message.length > 140 && (
               <button type="button" onClick={() => setOpen((v) => !v)} className={`${ui.link} mt-1 cursor-pointer`}>
-                {open ? "Ver menos" : "Ver briefing"}
+                {open ? "Ver menos" : "Ver mais"}
               </button>
             )}
           </div>
@@ -251,16 +252,19 @@ function CampaignCard({ campaign: c, onApplied, featured = false }: { campaign: 
           </div>
         )}
 
-        <div className={`mt-auto flex pt-4 ${featured ? "justify-end" : ""}`}>
+        <div className={`mt-auto flex items-center gap-2 pt-4 ${featured ? "justify-end" : ""}`}>
+          <Link href={`/criador/explorar/${c.id}`} className={`${ui.secondaryBtn} ${featured ? "" : "flex-1 !px-3"}`} aria-label={`Ver ${c.name}`}>
+            Ver campanha
+          </Link>
           {applied ? (
             <span
-              className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#34C759]/12 px-4 whitespace-nowrap ${featured ? "" : "w-full"} text-[14px] font-bold text-(--nv-success)`}
+              className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#34C759]/12 px-4 whitespace-nowrap ${featured ? "" : "flex-1"} text-[14px] font-bold text-(--nv-success)`}
             >
               <HugeiconsIcon icon={CheckmarkCircle02Icon} size={18} strokeWidth={2.2} />
               Candidatura enviada
             </span>
           ) : (
-            <button type="button" onClick={apply} disabled={busy} className={`nuvi-btn sq !h-11 !px-6 !text-[14.5px] ${featured ? "" : "w-full"}`}>
+            <button type="button" onClick={apply} disabled={busy} className={`nuvi-btn sq !h-11 !px-6 !text-[14.5px] ${featured ? "" : "flex-1"}`}>
               {busy ? "A enviar…" : "Candidatar-me"}
             </button>
           )}

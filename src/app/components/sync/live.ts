@@ -78,14 +78,17 @@ function decide<K extends keyof Status>(
   kind: K,
   list: { get: () => { id: string; status: Status[K] }[]; update: (ids: string[], change: (x: { id: string }) => { status: Status[K] }) => void },
   ids: string[],
-  status: Status[K]
+  status: Status[K],
 ) {
   if (ids.length === 0) return;
-  const before = new Map(list.get().filter((x) => ids.includes(x.id)).map((x) => [x.id, x.status]));
-  list.update(ids, () => ({ status }));
-  void save(api("PATCH", companyPath(`/${kind}`), { ids, status }), () =>
-    list.update([...before.keys()], (x) => ({ status: before.get(x.id)! }))
+  const before = new Map(
+    list
+      .get()
+      .filter((x) => ids.includes(x.id))
+      .map((x) => [x.id, x.status]),
   );
+  list.update(ids, () => ({ status }));
+  void save(api("PATCH", companyPath(`/${kind}`), { ids, status }), () => list.update([...before.keys()], (x) => ({ status: before.get(x.id)! })));
 }
 
 export const decideApplicants = (ids: string[], status: ApplicantStatus) => decide("applicants", applicants, ids, status);
@@ -98,7 +101,7 @@ export function addComment(submissionId: string, c: VideoComment) {
   submissions.update([submissionId], (s) => ({ comments: [...s.comments, c] }));
   const { versionId, time, text } = c;
   void save(api("PUT", commentPath(submissionId, c.id), { versionId, time, text }), () =>
-    submissions.update([submissionId], (s) => ({ comments: s.comments.filter((x) => x.id !== c.id) }))
+    submissions.update([submissionId], (s) => ({ comments: s.comments.filter((x) => x.id !== c.id) })),
   );
 }
 
@@ -112,10 +115,27 @@ export function resolveComment(submissionId: string, id: string, resolved: boole
 }
 
 export function readNotifications(ids: string[]) {
-  const unread = serverNotifications.get().filter((n) => !n.read && ids.includes(n.id)).map((n) => n.id);
+  const unread = serverNotifications
+    .get()
+    .filter((n) => !n.read && ids.includes(n.id))
+    .map((n) => n.id);
   if (unread.length === 0) return;
   serverNotifications.update(unread, () => ({ read: true }));
-  void save(api("PATCH", companyPath("/notifications"), { ids: unread }), () =>
-    serverNotifications.update(unread, () => ({ read: false }))
+  void save(api("PATCH", companyPath("/notifications"), { ids: unread }), () => serverNotifications.update(unread, () => ({ read: false })));
+}
+
+/** A nota da marca a um vídeo aprovado (1 a 5). */
+export function rateSubmission(submissionId: string, rating: number) {
+  const before = submissions.get().find((s) => s.id === submissionId)?.rating ?? null;
+  submissions.update([submissionId], () => ({ rating }));
+  void save(api("PATCH", companyPath(`/submissions/${submissionId}/rating`), { rating }), () =>
+    submissions.update([submissionId], () => ({ rating: before })),
   );
+}
+
+/** Paga criadores com o saldo da carteira. Devolve o erro, se houver; depois volta a ler a carteira. */
+export async function payCreators(ids: string[]): Promise<string | null> {
+  const r = await api<{ paid: number }>("POST", companyPath("/payments/pay"), { ids });
+  void refreshOverview();
+  return r.ok ? null : r.error;
 }

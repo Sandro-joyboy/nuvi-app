@@ -51,6 +51,8 @@ export interface CreatorProfileData {
   platforms: PlatformId[];
   avatar: string | null;
   onboarded: boolean;
+  /** Recebe avisos por e-mail (candidaturas, entregas, mensagens, pagamentos). */
+  emailAlerts: boolean;
 }
 
 /** Quanto do perfil está feito, para o cartão "Completa o teu perfil". */
@@ -94,9 +96,26 @@ export function payOf(c: Pick<OpenCampaign, "payModel" | "payPerVideo" | "payPer
 
 export type ApplicationStatus = "pendente" | "aceite" | "recusado";
 
+/** O resto do briefing, para a página de detalhe da campanha. */
+export interface CampaignBrief {
+  open: boolean;
+  videos: number;
+  duration: string;
+  language: string;
+  rights: string;
+  access: string;
+  destination: string;
+  startsOn: string;
+  endsOn: string;
+  payCycle: string;
+  viewsCap: number;
+}
+
 export interface MyApplication {
   id: string;
   status: ApplicationStatus;
+  /** A marca já terminou a campanha. */
+  completed: boolean;
   appliedAt: string;
   campaign: Pick<OpenCampaign, "id" | "name" | "brand" | "cover" | "type" | "payModel" | "payPerVideo" | "payPerCreator" | "payPer1000">;
 }
@@ -144,6 +163,9 @@ export interface Delivery {
   title: string;
   status: DeliveryStatus;
   createdAt: string;
+  /** Link do post publicado, depois de aprovado. */
+  postUrl: string | null;
+  postPlatform: PlatformId | null;
   versions: DeliveryVersion[];
   comments: DeliveryComment[];
 }

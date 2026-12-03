@@ -4,9 +4,9 @@ import type { GlassIconName } from "@/app/components/dashboard/GlassIcon";
 import { useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Briefcase01Icon, CloudUploadIcon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Briefcase01Icon, CheckmarkCircle02Icon, CloudUploadIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { STATUS_LABEL, type ApplicationStatus, type MyApplication } from "@/lib/creator-model";
-import { useApplications } from "../data";
+import { cancelApplication, useApplications } from "../data";
 import { CampaignThumb, NuviEmpty, PageTitle, Panel, Pay, Segmented, ui } from "../parts";
 
 const STATUS_TONE: Record<ApplicationStatus, string> = {
@@ -17,8 +17,22 @@ const STATUS_TONE: Record<ApplicationStatus, string> = {
 
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "");
 
-export function ApplicationRow({ application: a }: { application: MyApplication }) {
+type Tab = ApplicationStatus | "concluida";
+const tabOf = (a: MyApplication): Tab => (a.status === "aceite" && a.completed ? "concluida" : a.status);
+
+export function ApplicationRow({ application: a, onChanged }: { application: MyApplication; onChanged?: () => void }) {
   const accepted = a.status === "aceite";
+  const done = tabOf(a) === "concluida";
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
+  const cancel = async () => {
+    if (!confirm("Cancelar esta candidatura? A marca deixa de te ver nesta campanha.")) return;
+    setBusy(true);
+    const r = await cancelApplication(a.id);
+    setBusy(false);
+    if (!r.ok) return setFail(r.error);
+    onChanged?.();
+  };
   const body = (
     <>
       <CampaignThumb campaign={a.campaign} size={46} />
@@ -29,7 +43,12 @@ export function ApplicationRow({ application: a }: { application: MyApplication 
         <p className="truncate text-[14.5px] font-bold">{a.campaign.name}</p>
         <Pay campaign={a.campaign} className="!text-[12.5px]" />
       </div>
-      {accepted ? (
+      {done ? (
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-(--nv-fill) px-2.5 py-1 text-[12px] font-bold text-(--nv-text-2)">
+          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} strokeWidth={2.2} />
+          Concluída
+        </span>
+      ) : accepted ? (
         <span className="nuvi-btn-sm sq shrink-0 !px-3.5">
           <HugeiconsIcon icon={CloudUploadIcon} size={16} strokeWidth={2} />
           Entregar
@@ -39,21 +58,41 @@ export function ApplicationRow({ application: a }: { application: MyApplication 
       )}
     </>
   );
-  // Aceite: abre as entregas desta campanha.
-  return accepted ? (
-    <Link
-      href={`/criador/campanhas/${a.campaign.id}`}
-      className="sq flex items-center gap-3 rounded-[18px] p-2.5 transition-colors hover:bg-(--nv-fill)"
-    >
-      {body}
-    </Link>
-  ) : (
-    <div className="flex items-center gap-3 rounded-[18px] p-2.5">{body}</div>
+  // Aceite: abre as entregas desta campanha. Em análise: pode cancelar.
+  if (accepted)
+    return (
+      <Link
+        href={`/criador/campanhas/${a.campaign.id}`}
+        className="sq flex items-center gap-3 rounded-[18px] p-2.5 transition-colors hover:bg-(--nv-fill)"
+      >
+        {body}
+      </Link>
+    );
+  return (
+    <div className="rounded-[18px] p-2.5">
+      <div className="flex items-center gap-3">{body}</div>
+      {a.status === "pendente" && onChanged && (
+        <div className="mt-1 flex items-center gap-3 pl-[58px]">
+          <Link href={`/criador/explorar/${a.campaign.id}`} className={ui.link}>
+            Ver campanha
+          </Link>
+          <button
+            type="button"
+            onClick={cancel}
+            disabled={busy}
+            className="cursor-pointer text-[13.5px] font-semibold text-(--nv-text-2) hover:text-(--nv-danger)"
+          >
+            {busy ? "A cancelar…" : "Cancelar candidatura"}
+          </button>
+          {fail && <span className="text-[12.5px] font-medium text-(--nv-danger)">{fail}</span>}
+        </div>
+      )}
+    </div>
   );
 }
 
 const TABS: {
-  id: ApplicationStatus;
+  id: Tab;
   label: string;
   empty: string;
   text: string;
@@ -74,6 +113,13 @@ const TABS: {
     icon: "clock",
   },
   {
+    id: "concluida",
+    label: "Concluídas",
+    empty: "Ainda sem campanhas concluídas",
+    text: "Quando a marca terminar uma campanha em que participaste, fica aqui.",
+    icon: "tick",
+  },
+  {
     id: "recusado",
     label: "Não selecionado",
     empty: "Nenhuma recusa",
@@ -83,13 +129,13 @@ const TABS: {
 ];
 
 export default function MyCampaignsView() {
-  const { data, error, loading } = useApplications();
+  const { data, error, loading, reload } = useApplications();
   const items = data?.items ?? [];
-  const [picked, setPicked] = useState<ApplicationStatus | null>(null);
+  const [picked, setPicked] = useState<Tab | null>(null);
   // Abre no primeiro separador com campanhas, até o criador escolher outro.
-  const tab = picked ?? TABS.find((t) => items.some((a) => a.status === t.id))?.id ?? "aceite";
+  const tab = picked ?? TABS.find((t) => items.some((a) => tabOf(a) === t.id))?.id ?? "aceite";
   const current = TABS.find((t) => t.id === tab)!;
-  const list = items.filter((a) => a.status === tab);
+  const list = items.filter((a) => tabOf(a) === tab);
 
   return (
     <div className="flex flex-col gap-6">
@@ -135,12 +181,12 @@ export default function MyCampaignsView() {
             items={TABS.map((t) => ({
               id: t.id,
               label: t.label,
-              count: items.filter((a) => a.status === t.id).length,
+              count: items.filter((a) => tabOf(a) === t.id).length,
             }))}
           />
           <Panel className={list.length ? "!p-2" : ""}>
             {list.length ? (
-              list.map((a) => <ApplicationRow key={a.id} application={a} />)
+              list.map((a) => <ApplicationRow key={a.id} application={a} onChanged={reload} />)
             ) : (
               <NuviEmpty icon={current.icon} title={current.empty} text={current.text} />
             )}
