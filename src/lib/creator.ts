@@ -16,6 +16,7 @@ import {
   type OpenCampaign,
 } from "./creator-model";
 import { query } from "./db";
+import { notifyCompany } from "./notify";
 
 // Tudo o que a área do criador lê e grava. Cada função recebe o id da conta já confirmado
 // pela sessão: nunca um id vindo do browser.
@@ -137,6 +138,7 @@ export interface CampaignRow {
   form: CampaignForm;
   company: string;
   applied?: boolean;
+  invited?: boolean;
 }
 
 export const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
@@ -158,17 +160,19 @@ export function toOpenCampaign(r: CampaignRow): OpenCampaign {
     message: text(f.message, 600),
     where: f.nationwide !== false ? "Todo o país" : (f.provinces ?? []).slice(0, 3).join(", "),
     applied: r.applied === true,
+    invited: r.invited === true,
   };
 }
 
 /** Ainda aberta: completa, não arquivada e dentro das datas. */
-const isOpen = (f: Partial<CampaignForm>) => f.ongoing !== false || !f.endsOn || f.endsOn >= isoDay();
+export const isOpen = (f: Partial<CampaignForm>) => f.ongoing !== false || !f.endsOn || f.endsOn >= isoDay();
 
 export async function listOpenCampaigns(accountId: string): Promise<OpenCampaign[]> {
   const { rows } = await query<CampaignRow>(
     `select ca.id, ca.form - 'cover' || jsonb_build_object('cover', case when ca.form ? 'cover' and ca.form ->> 'cover' <> '' then '1' else '' end) as form,
        co.name as company,
-       exists (select 1 from nuvi.applications a where a.campaign_id = ca.id and a.creator_id = $1) as applied
+       exists (select 1 from nuvi.applications a where a.campaign_id = ca.id and a.creator_id = $1) as applied,
+       exists (select 1 from nuvi.campaign_invites i where i.campaign_id = ca.id and i.creator_id = $1) as invited
      from nuvi.campaigns ca join nuvi.companies co on co.id = ca.company_id
      where ca.ready and not ca.archived
      order by ca.updated_at desc limit 60`,
@@ -191,7 +195,7 @@ export async function campaignCover(campaignId: string): Promise<{ type: string;
 
 /** Candidata-se a várias campanhas de uma vez. Repetir não duplica. Devolve quantas são novas. */
 export async function apply(accountId: string, campaignIds: string[]): Promise<number> {
-  const { rows } = await query<{ n: number; profile: number }>(
+  const { rows } = await query<{ n: number; profile: number; who: string | null; added: { company: string; campaign: string }[] }>(
     `with me as (
        select id, name from nuvi.creators where id = $1 and onboarded_at is not null
      ), added as (
@@ -205,10 +209,26 @@ export async function apply(accountId: string, campaignIds: string[]): Promise<n
        select ca.company_id, 'candidato', me.name || ' candidatou-se', coalesce(ca.form ->> 'name', '')
        from added join nuvi.campaigns ca on ca.id = added.campaign_id, me
      )
-     select (select count(*)::int from added) as n, (select count(*)::int from me) as profile`,
+     select (select count(*)::int from added) as n, (select count(*)::int from me) as profile, (select name from me) as who,
+       (select coalesce(json_agg(json_build_object('company', ca.company_id, 'campaign', coalesce(ca.form ->> 'name', ''))), '[]')
+          from added join nuvi.campaigns ca on ca.id = added.campaign_id) as added`,
     [accountId, campaignIds],
   );
   if (rows[0].profile === 0) throw new ApiError(409, "Completa o teu perfil primeiro.");
+  const who = text(rows[0].who, 60) || "Um criador";
+  for (const a of rows[0].added) {
+    const campaign = text(a.campaign, 120) || "uma campanha";
+    void notifyCompany(a.company, {
+      title: "Nova candidatura",
+      body: `${who} candidatou-se a ${campaign}.`,
+      tag: "Candidatura",
+      href: "/painel/candidatos",
+      facts: [
+        { label: "Criador", value: who },
+        { label: "Campanha", value: campaign },
+      ],
+    });
+  }
   return rows[0].n;
 }
 
@@ -261,7 +281,8 @@ export async function getOpenCampaign(accountId: string, campaignId: string): Pr
   const { rows } = await query<CampaignRow & { archived: boolean; ready: boolean }>(
     `select ca.id, ca.archived, ca.ready, ca.form - 'cover' || jsonb_build_object('cover', case when ca.form ->> 'cover' <> '' then '1' else '' end) as form,
        co.name as company,
-       exists (select 1 from nuvi.applications a where a.campaign_id = ca.id and a.creator_id = $1) as applied
+       exists (select 1 from nuvi.applications a where a.campaign_id = ca.id and a.creator_id = $1) as applied,
+       exists (select 1 from nuvi.campaign_invites i where i.campaign_id = ca.id and i.creator_id = $1) as invited
      from nuvi.campaigns ca join nuvi.companies co on co.id = ca.company_id where ca.id = $2`,
     [accountId, campaignId],
   );
@@ -469,9 +490,10 @@ export async function publicProfile(handle: string): Promise<PublicProfile | nul
     niches: string[];
     platforms: string[];
     created_at: Date;
-  }>("select id, name, handle, avatar, location, niches, platforms, created_at from nuvi.creators where handle = $1 and onboarded_at is not null", [
-    h,
-  ]);
+  }>(
+    "select id, name, handle, avatar, location, niches, platforms, created_at from nuvi.creators c where handle = $1 and onboarded_at is not null and not exists (select 1 from nuvi.accounts a where a.id = c.id and a.deleted_at is not null)",
+    [h],
+  );
   const r = rows[0];
   if (!r) return null;
   const [social, videos] = await Promise.all([

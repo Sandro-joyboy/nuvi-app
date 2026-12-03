@@ -3,12 +3,15 @@
 import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, SentIcon } from "@hugeicons/core-free-icons";
+import type { ComposeTo } from "./dashboard-context";
 import { useDialog } from "./useDialog";
 import { parseRecipient, startConversation } from "./messages";
 import { CreatorAvatar } from "./MessagesView";
 
 interface NewMessageDialogProps {
   open: boolean;
+  /** Criador já escolhido (vem de um perfil): o campo "Para" fica fixo. */
+  to?: ComposeTo | null;
   onClose: () => void;
   /** Recebe o id da conversa criada (ou reutilizada). */
   onSent: (id: string) => void;
@@ -20,19 +23,20 @@ export default function NewMessageDialog(props: NewMessageDialogProps) {
   return <DialogBody {...props} />;
 }
 
-function DialogBody({ onClose, onSent }: Omit<NewMessageDialogProps, "open">) {
+function DialogBody({ to: fixed, onClose, onSent }: Omit<NewMessageDialogProps, "open">) {
   const [to, setTo] = useState("");
   const [body, setBody] = useState("");
   const panelRef = useRef<HTMLDivElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
-  useDialog(true, onClose, panelRef, toRef);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  useDialog(true, onClose, panelRef, fixed ? bodyRef : toRef);
 
-  const recipient = to.trim().replace(/^@+/, "") ? parseRecipient(to) : null;
+  const recipient = fixed ? { name: fixed.name, handle: `@${fixed.handle}` } : to.trim().replace(/^@+/, "") ? parseRecipient(to) : null;
   const canSend = !!recipient && recipient.handle.length > 1 && body.trim().length > 0;
 
   const submit = () => {
     if (!canSend) return;
-    const id = startConversation(to, body);
+    const id = startConversation(fixed ?? to, body);
     onSent(id);
   };
 
@@ -84,15 +88,21 @@ function DialogBody({ onClose, onSent }: Omit<NewMessageDialogProps, "open">) {
               ) : (
                 <span className="text-[15px] font-semibold text-(--nv-text-3)">@</span>
               )}
-              <input
-                id="new-msg-to"
-                ref={toRef}
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                placeholder="Nome ou @ do criador"
-                autoComplete="off"
-                className="w-full min-w-0 bg-transparent outline-none placeholder:text-(--nv-text-3)"
-              />
+              {fixed ? (
+                <p id="new-msg-to" className="min-w-0 truncate">
+                  <span className="font-semibold">{fixed.name}</span> <span className="text-(--nv-text-3)">@{fixed.handle}</span>
+                </p>
+              ) : (
+                <input
+                  id="new-msg-to"
+                  ref={toRef}
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  placeholder="Nome ou @ do criador"
+                  autoComplete="off"
+                  className="w-full min-w-0 bg-transparent outline-none placeholder:text-(--nv-text-3)"
+                />
+              )}
             </div>
           </div>
 
@@ -102,6 +112,7 @@ function DialogBody({ onClose, onSent }: Omit<NewMessageDialogProps, "open">) {
             </label>
             <textarea
               id="new-msg-body"
+              ref={bodyRef}
               value={body}
               onChange={(e) => setBody(e.target.value)}
               onKeyDown={(e) => {

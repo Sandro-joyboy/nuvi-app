@@ -14,6 +14,7 @@ import {
   ShieldIcon,
   Wallet01Icon,
   LanguageSquareIcon,
+  Mail01Icon,
 } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
 import { Notice } from "@/app/components/auth/ui";
@@ -130,6 +131,12 @@ export default function CampaignDetailView({ id }: { id: string }) {
           <img src={c.cover} alt="" className="aspect-[16/7] w-full object-cover" />
         )}
         <div className="flex flex-col gap-4 p-5 sm:p-6">
+          {c.invited && !c.applied && (
+            <p className="flex items-center gap-2 rounded-[16px] bg-(--nv-accent-soft) px-3.5 py-2.5 text-[13.5px] font-semibold text-(--nv-text)">
+              <HugeiconsIcon icon={Mail01Icon} size={17} strokeWidth={2} className="shrink-0 text-(--nv-accent)" />
+              {c.brand} convidou-te para esta campanha.
+            </p>
+          )}
           <div className="flex items-start gap-3.5">
             {!c.cover && <CampaignThumb campaign={c} size={56} />}
             <div className="min-w-0 flex-1">

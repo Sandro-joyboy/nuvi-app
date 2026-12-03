@@ -282,6 +282,7 @@ export interface EmailFact {
 /** Cada etiqueta tem o seu símbolo e cor, para o e-mail se reconhecer à primeira vista. */
 const THEMES: Record<string, { glyph: string; color: string; soft: string }> = {
   Candidatura: { glyph: "✦", color: "#0076E8", soft: "#EAF5FD" },
+  Convite: { glyph: "✦", color: "#0076E8", soft: "#EAF5FD" },
   Entrega: { glyph: "▶", color: "#AF52DE", soft: "#F5ECFC" },
   Mensagem: { glyph: "✉", color: "#0076E8", soft: "#EAF5FD" },
   Pagamento: { glyph: "Kz", color: "#15803D", soft: "#EAF9EE" },

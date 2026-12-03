@@ -277,11 +277,6 @@ function InviteLink({ onBack }: { onBack: () => void }) {
             </option>
           ))}
         </Select>
-        <Select label="Máximo de utilizações" value="sem-limite">
-          <option value="sem-limite">Sem limite</option>
-          <option disabled>1 utilização (em breve)</option>
-          <option disabled>10 utilizações (em breve)</option>
-        </Select>
 
         <div className="border-t border-(--nv-line) pt-4">
           {ready?.error ? (

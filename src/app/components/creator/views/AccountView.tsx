@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Logout01Icon, Mail01Icon, Moon02Icon, Notification03Icon, Shield01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Delete02Icon, Logout01Icon, Mail01Icon, Moon02Icon, Notification03Icon, Shield01Icon } from "@hugeicons/core-free-icons";
+import DeleteAccountDialog from "@/app/components/auth/DeleteAccount";
 import { LogoutDialog } from "@/app/components/auth/Logout";
 import ThemeToggle from "@/app/components/auth/ThemeToggle";
 import { TwoFactorDialog, useTwoFactor } from "@/app/components/dashboard/TwoFactor";
@@ -18,6 +19,7 @@ export default function AccountView() {
   const { status, error, reload } = useTwoFactor();
   const [twoFactor, setTwoFactor] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const profile = useProfile();
   const alerts = profile.data?.profile?.emailAlerts ?? true;
   const [savingAlerts, setSavingAlerts] = useState(false);
@@ -89,10 +91,16 @@ export default function AccountView() {
           <RowText icon={Logout01Icon} tone="#FF9500" title="Sair" body="Termina a sessão neste dispositivo" />
           <Chevron />
         </button>
+
+        <button type="button" onClick={() => setDeleting(true)} aria-haspopup="dialog" className={rowBtn}>
+          <RowText icon={Delete02Icon} tone="#FF3B30" title="Apagar conta" body="Apaga os teus dados da Nuvi. Não dá para desfazer." />
+          <Chevron />
+        </button>
       </div>
 
       {twoFactor && status && <TwoFactorDialog status={status} onClose={() => setTwoFactor(false)} onChanged={reload} />}
       {leaving && <LogoutDialog onClose={() => setLeaving(false)} />}
+      {deleting && <DeleteAccountDialog role="criador" onClose={() => setDeleting(false)} />}
     </div>
   );
 }

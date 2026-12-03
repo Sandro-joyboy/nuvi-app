@@ -14,7 +14,7 @@ import NotificationsSheet, { type NotificationItem } from "./NotificationsSheet"
 import AccountMenu from "./AccountMenu";
 import ProfileModal from "./ProfileModal";
 import NewMessageDialog from "./NewMessageDialog";
-import { DashboardContext } from "./dashboard-context";
+import { DashboardContext, type ComposeTo } from "./dashboard-context";
 import TrialDialog from "./TrialDialog";
 import PlanGate from "./PlanGate";
 import BrandSync from "@/app/components/sync/BrandSync";
@@ -22,7 +22,6 @@ import { readNotifications } from "@/app/components/sync/live";
 import { serverNotifications, useWallet } from "./home-data";
 import { useList } from "./inbox";
 import CompanyDialog from "./CompanyDialog";
-import AiSheet, { AiOrb } from "./AiSheet";
 import { requirePlan } from "./plan-gate";
 import { applyTheme, setSidebarOpen, useProfile, useSidebarOpen, useThemePref } from "./prefs";
 import { LogoutDialog } from "@/app/components/auth/Logout";
@@ -88,10 +87,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const [accountOpen, setAccountOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [composeTo, setComposeTo] = useState<ComposeTo | null>(null);
   const [trialOpen, setTrialOpen] = useState(false);
   const [companiesOpen, setCompaniesOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
   const [openConvo, setOpenConvo] = useState<string | null>(null);
   const [news, setNews] = useState(INITIAL_NOTIFICATIONS);
   const notifications = [...useList(serverNotifications), ...news];
@@ -154,7 +153,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const closeNotif = useCallback(() => setNotifOpen(false), []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
   const closeProfile = useCallback(() => setProfileOpen(false), []);
-  const closeAi = useCallback(() => setAiOpen(false), []);
   const closeTrial = useCallback(() => setTrialOpen(false), []);
   const closeCompose = useCallback(() => setComposeOpen(false), []);
   const isMessages = active === "mensagens";
@@ -165,7 +163,11 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     () => ({
       balance,
       openWallet: () => requirePlan(() => setWalletOpen(true)),
-      openCompose: () => requirePlan(() => setComposeOpen(true)),
+      openCompose: (to?: ComposeTo) =>
+        requirePlan(() => {
+          setComposeTo(to ?? null);
+          setComposeOpen(true);
+        }),
       openConvo,
       setOpenConvo,
     }),
@@ -178,6 +180,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     if (id === "new-message") {
       return requirePlan(() => {
         router.push("/painel/mensagens");
+        setComposeTo(null);
         setComposeOpen(true);
       });
     }
@@ -236,17 +239,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                   </button>
 
                   <div className="ml-auto flex items-center gap-2.5 md:ml-0">
-                    {/* No telemóvel não cabe ao lado do título */}
-                    <button
-                      type="button"
-                      onClick={() => setAiOpen(true)}
-                      aria-label="Nuvi IA"
-                      aria-haspopup="dialog"
-                      title="Nuvi IA"
-                      className="hidden shrink-0 cursor-pointer rounded-full transition-transform duration-300 active:scale-95 motion-reduce:transition-none md:block"
-                    >
-                      <AiOrb className="h-11 w-11" />
-                    </button>
                     <IconButton label="Pesquisar" onClick={() => setPaletteOpen(true)} className="md:hidden">
                       <HugeiconsIcon icon={Search01Icon} size={19} strokeWidth={1.8} />
                     </IconButton>
@@ -342,6 +334,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         <ProfileModal open={profileOpen} profile={profile} onClose={closeProfile} />
         <NewMessageDialog
           open={composeOpen}
+          to={composeTo}
           onClose={closeCompose}
           onSent={(id) => {
             setComposeOpen(false);
@@ -350,7 +343,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           }}
         />
 
-        <AiSheet open={aiOpen} onClose={closeAi} />
         <PlanGate />
         <BrandSync />
         <TrialDialog open={trialOpen} onClose={closeTrial} />

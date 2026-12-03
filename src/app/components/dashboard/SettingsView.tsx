@@ -9,25 +9,17 @@ import {
   ArrowUpRight01Icon,
   BubbleChatIcon,
   Building03Icon,
-  Calendar03Icon,
   Camera01Icon,
   Cancel01Icon,
   CheckmarkBadge01Icon,
-  Clock01Icon,
-  CreditCardIcon,
   Delete02Icon,
   Download01Icon,
-  Globe02Icon,
-  GoogleDriveIcon,
   Invoice01Icon,
   Mail01Icon,
   MoneyReceive01Icon,
   Notification02Icon,
-  PlugSocketIcon,
-  Search01Icon,
   Shield01Icon,
   ShoppingBag01Icon,
-  SlackIcon,
   Tick02Icon,
   UserCheck01Icon,
   UserGroupIcon,
@@ -49,6 +41,7 @@ import {
 } from "./settings";
 import GlassIcon from "./GlassIcon";
 import { useTrial } from "./trial";
+import DeleteAccountDialog from "@/app/components/auth/DeleteAccount";
 import { TwoFactorDialog, useTwoFactor } from "./TwoFactor";
 import { useDialog } from "./useDialog";
 import PaymentMark from "./PaymentMark";
@@ -59,17 +52,7 @@ type Icon = typeof UserCheck01Icon;
 /* ================================================================
    Navegação: cada secção tem o seu #hash (link partilhável, "Voltar" funciona)
    ================================================================ */
-const SECTIONS = [
-  "perfil",
-  "notificacoes",
-  "empresa",
-  "lojas",
-  "verificacao",
-  "equipa",
-  "plano",
-  "historico",
-  "conectores",
-] as const;
+const SECTIONS = ["perfil", "notificacoes", "empresa", "lojas", "verificacao", "equipa", "plano", "historico"] as const;
 type SectionId = (typeof SECTIONS)[number];
 
 const NAV_GROUPS: { group: string; items: { id: SectionId; label: string; icon: Icon }[] }[] = [
@@ -96,10 +79,6 @@ const NAV_GROUPS: { group: string; items: { id: SectionId; label: string; icon: 
       { id: "historico", label: "Histórico", icon: Invoice01Icon },
     ],
   },
-  {
-    group: "Integrações",
-    items: [{ id: "conectores", label: "Conectores", icon: PlugSocketIcon }],
-  },
 ];
 
 function subscribeHash(cb: () => void) {
@@ -111,7 +90,7 @@ function useSection(): SectionId {
   const hash = useSyncExternalStore(
     subscribeHash,
     () => window.location.hash.slice(1),
-    () => ""
+    () => "",
   );
   return ((SECTIONS as readonly string[]).includes(hash) ? hash : "perfil") as SectionId;
 }
@@ -130,29 +109,31 @@ const NOTIFY_GROUPS: { title: string; items: { key: NotifyKey; title: string; bo
     title: "Criadores",
     items: [
       { key: "messages", title: "Mensagens", body: "Um criador envia-te uma mensagem.", icon: BubbleChatIcon },
-      { key: "applicants", title: "Candidaturas", body: "Um criador candidata-se a uma campanha.", icon: UserGroupIcon },
-      { key: "videoReview", title: "Vídeos para aprovar", body: "Uma entrega nova fica pronta para rever.", icon: Video01Icon },
+      { key: "applicants", title: "Candidaturas e pedidos", body: "Um criador candidata-se ou faz um pedido numa campanha.", icon: UserGroupIcon },
+      {
+        key: "videoReview",
+        title: "Vídeos e publicações",
+        body: "Uma entrega fica pronta para rever ou o criador publica o vídeo.",
+        icon: Video01Icon,
+      },
     ],
   },
   {
     title: "Pagamentos",
     items: [
-      { key: "payoutReceipts", title: "Recibos de pagamento", body: "Comprovativo sempre que um pagamento em Kwanzas é concluído.", icon: MoneyReceive01Icon },
-      { key: "pendingPayouts", title: "Pagamentos pendentes", body: "Lembrete diário enquanto houver valores por aprovar.", icon: Clock01Icon },
-    ],
-  },
-  {
-    title: "Resumos",
-    items: [
-      { key: "weeklySummary", title: "Resumo semanal", body: "Métricas e atividade da conta, todas as segundas.", icon: Calendar03Icon },
+      {
+        key: "payoutReceipts",
+        title: "Pagamentos e carregamentos",
+        body: "Um carregamento da carteira é confirmado ou um pagamento sai.",
+        icon: MoneyReceive01Icon,
+      },
     ],
   },
 ];
 
 const CHANNELS: ({ id: NotifyChannel; label: string; noun: string } & ({ icon: Icon } | { app: AppId }))[] = [
   { id: "email", label: "E-mail", icon: Mail01Icon, noun: "e-mail" },
-  { id: "app", label: "Na app", icon: Notification02Icon, noun: "notificação na app" },
-  { id: "whatsapp", label: "WhatsApp", app: "whatsapp", noun: "WhatsApp" },
+  { id: "app", label: "Na Nuvi", icon: Notification02Icon, noun: "aviso na Nuvi" },
 ];
 
 const MOCO_URL = "https://moco-lp.vercel.app/";
@@ -164,7 +145,11 @@ const ghostBtn =
 
 const MAX_IMG_BYTES = 2 * 1024 * 1024;
 const fmtKz = (n: number) => `${n.toLocaleString("pt-PT")} Kz`;
-const cleanDomain = (v: string) => v.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+const cleanDomain = (v: string) =>
+  v
+    .trim()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/+$/, "");
 
 /* ================================================================
    Página
@@ -177,9 +162,7 @@ export default function SettingsView() {
 
   // Mobile: a pílula da secção ativa fica sempre à vista.
   useEffect(() => {
-    pillsRef.current
-      ?.querySelector<HTMLElement>('[aria-current="page"]')
-      ?.scrollIntoView({ inline: "center", block: "nearest" });
+    pillsRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [section]);
 
   const flash = (msg: string) => {
@@ -235,9 +218,7 @@ export default function SettingsView() {
                         onClick={scrollTop}
                         aria-current={active ? "page" : undefined}
                         className={`sq flex items-center gap-2.5 rounded-[14px] px-3 py-2 text-[13.5px] font-semibold transition-all ${
-                          active
-                            ? "lg-control text-(--nv-text)"
-                            : "text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
+                          active ? "lg-control text-(--nv-text)" : "text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
                         }`}
                       >
                         <HugeiconsIcon
@@ -266,7 +247,6 @@ export default function SettingsView() {
           {section === "equipa" && <TeamSection onSaved={flash} />}
           {section === "plano" && <PlanSection />}
           {section === "historico" && <HistorySection />}
-          {section === "conectores" && <ConnectorsSection />}
         </div>
       </div>
 
@@ -296,6 +276,7 @@ function ProfileSection({ onSaved }: { onSaved: (msg: string) => void }) {
     <>
       <ProfileForm key={key} onSaved={onSaved} />
       <SecurityGroup />
+      <DeleteGroup />
     </>
   );
 }
@@ -388,13 +369,7 @@ function ProfileForm({ onSaved }: { onSaved: (msg: string) => void }) {
       <Group title="Dados pessoais">
         <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
           <Field label="O teu nome" required>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Sandro Vieira"
-              autoComplete="name"
-              className={inputCls}
-            />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Sandro Vieira" autoComplete="name" className={inputCls} />
           </Field>
           <Field label="E-mail">
             <input
@@ -436,18 +411,35 @@ function SecurityGroup() {
           }
           muted={!status?.enabled}
           control={
-            <button
-              type="button"
-              disabled={!status && !error}
-              onClick={() => (status ? setOpen(true) : reload())}
-              className={ghostBtn}
-            >
+            <button type="button" disabled={!status && !error} onClick={() => (status ? setOpen(true) : reload())} className={ghostBtn}>
               {status ? (status.enabled ? "Gerir" : "Ativar") : error ? "Tentar de novo" : "A carregar…"}
             </button>
           }
         />
       </Group>
       {open && status && <TwoFactorDialog status={status} onClose={() => setOpen(false)} onChanged={reload} />}
+    </>
+  );
+}
+
+function DeleteGroup() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Group title="Apagar conta" subtitle="Apaga os teus dados da Nuvi. Não dá para desfazer.">
+        <Row
+          icon={Delete02Icon}
+          title="Apagar a conta e os dados"
+          body="O que outras contas precisam de guardar fica, mas sem o teu nome."
+          muted
+          control={
+            <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={`${ghostBtn} !text-[#D70015] dark:!text-[#FF6961]`}>
+              Apagar
+            </button>
+          }
+        />
+      </Group>
+      {open && <DeleteAccountDialog role="marca" onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -461,12 +453,11 @@ function NotificationsSection() {
   const current = settings.notifications[channel];
   const meta = CHANNELS.find((c) => c.id === channel)!;
 
-  const setPrefs = (next: NotificationPrefs) =>
-    saveSettings({ ...settings, notifications: { ...settings.notifications, [channel]: next } });
+  const setPrefs = (next: NotificationPrefs) => saveSettings({ ...settings, notifications: { ...settings.notifications, [channel]: next } });
 
   const toggleAll = () => {
     const v = !current.all;
-    setPrefs({ all: v, messages: v, applicants: v, videoReview: v, payoutReceipts: v, pendingPayouts: v, weeklySummary: v });
+    setPrefs({ ...current, all: v, messages: v, applicants: v, videoReview: v, payoutReceipts: v });
   };
 
   const toggle = (key: NotifyKey) => {
@@ -477,10 +468,7 @@ function NotificationsSection() {
 
   return (
     <>
-      <SectionHeader
-        title="Notificações"
-        subtitle="Guarda já as tuas preferências. O envio de avisos ainda não está ativo."
-      />
+      <SectionHeader title="Notificações" subtitle="Escolhe o que te avisamos por e-mail e no sino da Nuvi." />
 
       {/* Canal: separadores com sublinhado */}
       <div role="tablist" aria-label="Canal" className="mb-5 flex gap-1 border-b border-(--nv-line)">
@@ -494,9 +482,7 @@ function NotificationsSection() {
               aria-selected={sel}
               onClick={() => setChannel(c.id)}
               className={`-mb-px flex cursor-pointer items-center gap-1.5 border-b-2 px-3 pt-1 pb-2.5 text-[14px] font-semibold transition-colors ${
-                sel
-                  ? "border-[#0076E8] text-(--nv-text) dark:border-[#60B5FF]"
-                  : "border-transparent text-(--nv-text-3) hover:text-(--nv-text)"
+                sel ? "border-[#0076E8] text-(--nv-text) dark:border-[#60B5FF]" : "border-transparent text-(--nv-text-3) hover:text-(--nv-text)"
               }`}
             >
               {"app" in c ? <AppIcon id={c.app} size={18} /> : <HugeiconsIcon icon={c.icon} size={16} strokeWidth={1.9} />}
@@ -689,7 +675,9 @@ function DangerZone({ onSaved }: { onSaved: (msg: string) => void }) {
       <div className="sq mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#FF3B30]/20 bg-[#FF3B30]/[0.06] p-4">
         <div>
           <p className="text-[14px] font-semibold text-(--nv-text)">Apagar dados do espaço de trabalho</p>
-          <p className="mt-0.5 text-[12.5px] text-(--nv-text-3)">Remove as definições desta empresa: dados, lojas, equipa e preferências. As campanhas e mensagens ficam.</p>
+          <p className="mt-0.5 text-[12.5px] text-(--nv-text-3)">
+            Remove as definições desta empresa: dados, lojas, equipa e preferências. As campanhas e mensagens ficam.
+          </p>
         </div>
         {confirm ? (
           <div className="flex items-center gap-2">
@@ -737,10 +725,7 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
 
       {/* Moco */}
       <div className="lg-surface sq relative mb-6 overflow-hidden rounded-[24px]">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-[#0A5CFF]/15 blur-3xl"
-        />
+        <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-[#0A5CFF]/15 blur-3xl" />
         <div className="relative flex flex-wrap items-start gap-4 p-5 sm:p-6">
           <Image
             src="/brands/moco.png"
@@ -757,7 +742,7 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
               </StatusPill>
             </div>
             <p className="mt-1 text-[13.5px] leading-snug text-(--nv-text-2)">
-              Loja online, pagamentos, faturação AGT e stock num só lugar. A ligação automática à Nuvi chega em breve.
+              Loja online, pagamentos, faturação AGT e stock num só lugar. Guarda aqui as tuas lojas para as teres sempre à mão.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => setMocoOpen(true)} className="nuvi-btn-sm sq !h-10 !gap-1.5 !px-5 !text-[13.5px]">
@@ -812,17 +797,6 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
         )}
       </div>
 
-      {/* Nuvi Pixel: ainda não há servidor que receba as visitas, por isso não se entrega código */}
-      <Group title="Outros websites" subtitle="Para medir visitas e vendas em qualquer site.">
-        <Row
-          icon={Globe02Icon}
-          title="Nuvi Pixel"
-          body="Vais poder juntar os teus websites aqui."
-          muted
-          control={<StatusPill tone="neutral">Em breve</StatusPill>}
-        />
-      </Group>
-
       <FormModal
         open={mocoOpen}
         title="Guardar loja Moco"
@@ -863,15 +837,8 @@ function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
 
   return (
     <>
-      <SectionHeader title="Verificação" subtitle="Guarda o NIF da empresa. O pedido de verificação chega em breve." />
+      <SectionHeader title="Verificação" subtitle="O NIF da empresa, para as faturas e para confirmarmos que a marca é tua." />
       <Group>
-        <Row
-          icon={Shield01Icon}
-          title="Marca por verificar"
-          body="O selo de marca verificada ainda não está disponível."
-          muted
-          control={<StatusPill tone="neutral">Em breve</StatusPill>}
-        />
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -882,13 +849,7 @@ function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
           className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5"
         >
           <Field label="NIF da empresa" className="flex-1">
-            <input
-              value={nif}
-              onChange={(e) => setNif(e.target.value)}
-              placeholder="Ex.: 5417000000"
-              inputMode="numeric"
-              className={inputCls}
-            />
+            <input value={nif} onChange={(e) => setNif(e.target.value)} placeholder="Ex.: 5417000000" inputMode="numeric" className={inputCls} />
           </Field>
           <button type="submit" disabled={!nif.trim() || nif.trim() === settings.nif} className="nuvi-btn-sm sq !h-11 shrink-0 !px-6">
             Guardar NIF
@@ -909,11 +870,7 @@ function TeamSection({ onSaved }: { onSaved: (msg: string) => void }) {
 
   return (
     <>
-      <SectionHeader
-        title="Equipa"
-        subtitle="Por agora, só tu tens acesso a esta conta."
-        action={<StatusPill tone="neutral">Convites em breve</StatusPill>}
-      />
+      <SectionHeader title="Equipa" subtitle="Por agora, só tu tens acesso a esta conta." />
 
       <div className="lg-surface sq overflow-hidden rounded-[22px]">
         <div className="hidden grid-cols-[minmax(0,1fr)_130px_120px_40px] gap-3 border-b border-(--nv-line) px-5 py-2.5 text-[12px] font-semibold text-(--nv-text-3) sm:grid">
@@ -924,9 +881,7 @@ function TeamSection({ onSaved }: { onSaved: (msg: string) => void }) {
         </div>
         <ul className="divide-y divide-(--nv-line)">
           <MemberRow
-            avatar={
-              <Avatar profile={profile} />
-            }
+            avatar={<Avatar profile={profile} />}
             name={ownerName ? `${ownerName} (tu)` : "Tu"}
             email={settings.email || "Sem e-mail definido"}
             role={<StatusPill tone="accent">Proprietário</StatusPill>}
@@ -1036,9 +991,7 @@ function PlanSection() {
             <p className="truncate text-[12.5px] text-(--nv-text-3)">Subscrição da plataforma Nuvi</p>
           </div>
           <p className="shrink-0 text-right">
-            <span className="font-title text-[24px] leading-none font-bold tracking-[-0.03em] text-(--nv-text) tabular-nums">
-              {fmtKz(0)}
-            </span>
+            <span className="font-title text-[24px] leading-none font-bold tracking-[-0.03em] text-(--nv-text) tabular-nums">{fmtKz(0)}</span>
             <span className="block text-[11.5px] text-(--nv-text-3)">por mês</span>
           </p>
         </div>
@@ -1088,13 +1041,6 @@ function PlanSection() {
             control={<StatusPill tone="neutral">Em breve</StatusPill>}
           />
         ))}
-        <Row
-          icon={CreditCardIcon}
-          title="Cartão internacional"
-          body="Visa e Mastercard."
-          muted
-          control={<StatusPill tone="neutral">Em breve</StatusPill>}
-        />
       </Group>
 
       <div id="dados-fiscais" className="scroll-mt-6" />
@@ -1116,11 +1062,22 @@ function PlanSection() {
   );
 }
 
-
 const PLANS: { name: string; body: string; features: string[] }[] = [
-  { name: "Essencial", body: "Para marcas a começar com criadores.", features: ["Até 3 campanhas ativas", "Mensagens com criadores", "Pagamentos em Kwanzas"] },
-  { name: "Pro", body: "Para marcas que lançam todos os meses.", features: ["Campanhas ilimitadas", "Equipa com várias pessoas", "Relatórios de desempenho"] },
-  { name: "Agência", body: "Para gerir várias marcas num só sítio.", features: ["Vários espaços de trabalho", "Aprovações por cliente", "Apoio dedicado"] },
+  {
+    name: "Essencial",
+    body: "Para marcas a começar com criadores.",
+    features: ["Até 3 campanhas ativas", "Mensagens com criadores", "Pagamentos em Kwanzas"],
+  },
+  {
+    name: "Pro",
+    body: "Para marcas que lançam todos os meses.",
+    features: ["Campanhas ilimitadas", "Equipa com várias pessoas", "Relatórios de desempenho"],
+  },
+  {
+    name: "Agência",
+    body: "Para gerir várias marcas num só sítio.",
+    features: ["Vários espaços de trabalho", "Aprovações por cliente", "Apoio dedicado"],
+  },
 ];
 
 function PlansModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -1148,9 +1105,7 @@ function PlansModalBody({ onClose }: { onClose: () => void }) {
             <h3 id="plans-title" className="text-[20px] font-bold tracking-[-0.022em] text-(--nv-text)">
               Planos da Nuvi
             </h3>
-            <p className="mt-0.5 text-[13px] text-(--nv-text-3)">
-              Os planos pagos estão a chegar. Até lá, usas a Nuvi sem mensalidade.
-            </p>
+            <p className="mt-0.5 text-[13px] text-(--nv-text-3)">Os planos pagos estão a chegar. Até lá, usas a Nuvi sem mensalidade.</p>
           </div>
           <button
             type="button"
@@ -1228,91 +1183,6 @@ function HistorySection() {
 }
 
 /* ================================================================
-   9. CONECTORES
-   ================================================================ */
-const COMING_SOON: ({ name: string; body: string } & ({ icon: Icon; color: string } | { app: AppId }))[] = [
-  { name: "E-mail", body: "Mensagens, entregas por rever e resumo semanal.", icon: Mail01Icon, color: "#0076E8" },
-  { name: "WhatsApp Business", body: "Responde a criadores e recebe avisos no WhatsApp.", app: "whatsapp-business" },
-  { name: "Instagram", body: "Vê o desempenho das publicações dos criadores.", app: "instagram" },
-  { name: "TikTok", body: "Métricas dos vídeos e Spark Ads.", app: "tiktok" },
-  { name: "Google Drive", body: "Briefings e contratos sempre à mão.", icon: GoogleDriveIcon, color: "#1FA463" },
-  { name: "Google Calendar", body: "Marca reuniões com criadores sem sair da Nuvi.", icon: Calendar03Icon, color: "#4285F4" },
-  { name: "Slack", body: "Avisos da equipa num canal à tua escolha.", icon: SlackIcon, color: "#611F69" },
-];
-
-function ConnectorsSection() {
-  const [query, setQuery] = useState("");
-
-  const q = query.trim().toLowerCase();
-  const match = (s: string) => !q || s.toLowerCase().includes(q);
-  const soon = COMING_SOON.filter((c) => match(`${c.name} ${c.body}`));
-
-  return (
-    <>
-      <SectionHeader title="Conectores" subtitle="As ferramentas que vais poder ligar à Nuvi." />
-
-      <label className="lg-control sq mb-6 flex h-11 items-center gap-2.5 rounded-full px-4">
-        <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={2} className="shrink-0 text-(--nv-text-3)" />
-        <span className="sr-only">Pesquisar conectores</span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Pesquisar conectores"
-          className="w-full bg-transparent text-[14px] text-(--nv-text) outline-none placeholder:text-(--nv-text-3) [&::-webkit-search-cancel-button]:hidden"
-        />
-      </label>
-
-      {soon.length > 0 && (
-        <>
-          <GroupLabel>Em breve</GroupLabel>
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {soon.map((c) => (
-              <li key={c.name} className="sq flex items-start gap-3.5 rounded-[20px] border border-(--nv-line) bg-(--nv-fill-2) p-4">
-                {"app" in c ? (
-                  <AppIcon id={c.app} size={44} />
-                ) : (
-                  <span
-                    className="sq flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-(--nv-solid) shadow-[0_0_0_0.5px_var(--nv-line)]"
-                    style={{ color: c.color }}
-                  >
-                    <HugeiconsIcon icon={c.icon} size={21} strokeWidth={1.8} />
-                  </span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-[14px] font-semibold text-(--nv-text)">{c.name}</p>
-                    <StatusPill tone="neutral">Em breve</StatusPill>
-                  </div>
-                  <p className="mt-0.5 text-[12.5px] leading-snug text-(--nv-text-3)">{c.body}</p>
-                </div>
-              </li>
-            ))}
-            {!q && (
-              <li className="sq flex items-center gap-3.5 rounded-[20px] border border-dashed border-(--nv-line-strong) p-4 sm:col-span-2">
-                <span className="sq flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-(--nv-accent-soft) text-[#0076E8] dark:text-[#60B5FF]">
-                  <HugeiconsIcon icon={PlugSocketIcon} size={21} strokeWidth={1.8} />
-                </span>
-                <div>
-                  <p className="text-[14px] font-semibold text-(--nv-text)">Mais conectores a caminho</p>
-                  <p className="mt-0.5 text-[12.5px] text-(--nv-text-3)">
-                    Estamos a juntar novas integrações. Aparecem aqui assim que ficarem prontas.
-                  </p>
-                </div>
-              </li>
-            )}
-          </ul>
-        </>
-      )}
-
-      {soon.length === 0 && (
-        <p className="py-10 text-center text-[13.5px] text-(--nv-text-3)">Sem conectores para “{query.trim()}”.</p>
-      )}
-    </>
-  );
-}
-
-/* ================================================================
    PEÇAS PARTILHADAS
    ================================================================ */
 function SectionHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
@@ -1327,22 +1197,8 @@ function SectionHeader({ title, subtitle, action }: { title: string; subtitle: s
   );
 }
 
-function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mb-2 px-1 text-[12.5px] font-semibold text-(--nv-text-3)">{children}</p>;
-}
-
 /** Bloco agrupado (estilo lista do iOS): título fora, linhas dentro de um cartão de vidro. */
-function Group({
-  title,
-  subtitle,
-  action,
-  children,
-}: {
-  title?: string;
-  subtitle?: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
+function Group({ title, subtitle, action, children }: { title?: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="mb-6">
       {(title || action) && (
@@ -1422,24 +1278,16 @@ const PILL_TONES = {
 
 function StatusPill({ tone, children }: { tone: keyof typeof PILL_TONES; children: React.ReactNode }) {
   return (
-    <span className={`sq inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap ${PILL_TONES[tone]}`}>
+    <span
+      className={`sq inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap ${PILL_TONES[tone]}`}
+    >
       {tone === "success" && <span className="h-1.5 w-1.5 rounded-full bg-[#34C759]" />}
       {children}
     </span>
   );
 }
 
-function Field({
-  label,
-  required,
-  className = "",
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
+function Field({ label, required, className = "", children }: { label: string; required?: boolean; className?: string; children: React.ReactNode }) {
   return (
     <label className={`block ${className}`}>
       <span className="mb-1.5 block text-[12.5px] font-semibold text-(--nv-text-2)">
@@ -1460,9 +1308,7 @@ function Switch({ checked, label, onToggle }: { checked: boolean; label: string;
       aria-label={label}
       onClick={onToggle}
       className={`relative inline-flex h-[30px] w-[50px] shrink-0 cursor-pointer items-center rounded-full p-[3px] transition-colors duration-200 ${
-        checked
-          ? "bg-gradient-to-b from-[#4EA7EB] to-[#0076E8] shadow-[inset_0_1px_1px_rgba(255,255,255,0.35)]"
-          : "bg-(--nv-line-strong)"
+        checked ? "bg-gradient-to-b from-[#4EA7EB] to-[#0076E8] shadow-[inset_0_1px_1px_rgba(255,255,255,0.35)]" : "bg-(--nv-line-strong)"
       }`}
     >
       <span
@@ -1524,17 +1370,9 @@ function FormModal(props: {
   return <FormModalBody {...props} />;
 }
 
-function FormModalBody({
-  title,
-  subtitle,
-  submitLabel,
-  fields,
-  footnote,
-  onClose,
-  onSubmit,
-}: Parameters<typeof FormModal>[0]) {
+function FormModalBody({ title, subtitle, submitLabel, fields, footnote, onClose, onSubmit }: Parameters<typeof FormModal>[0]) {
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? f.options?.[0]?.value ?? ""]))
+    Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? f.options?.[0]?.value ?? ""])),
   );
   const [error, setError] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);

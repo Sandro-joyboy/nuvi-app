@@ -11,26 +11,17 @@ import {
   MoreHorizontalIcon,
   SparklesIcon,
   Tick02Icon,
+  UserIcon,
 } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
 import { PLATFORMS, type PlatformId } from "@/app/components/campaigns/campaigns";
+import CreatorProfileSheet from "./CreatorProfileSheet";
 import { useDashboard } from "./dashboard-context";
 import { applicants, fmtDay, fmtShortDay, useList, type Applicant, type ApplicantStatus, type Fit } from "./inbox";
 import { decideApplicants } from "@/app/components/sync/live";
 import { requirePlan } from "./plan-gate";
 import { ALL, CampaignSelect, InboxEmpty, Page, PersonAvatar, Toolbar, platformName, searchText } from "./inbox-ui";
-import {
-  FilterGroup,
-  Popover,
-  SearchBox,
-  SelectionBar,
-  Tabs,
-  downloadCsv,
-  norm,
-  solidCard,
-  toolBtn,
-  useSelection,
-} from "./toolbar";
+import { FilterGroup, Popover, SearchBox, SelectionBar, Tabs, downloadCsv, norm, solidCard, toolBtn, useSelection } from "./toolbar";
 
 const FITS: { id: Fit; label: string }[] = [
   { id: "otimo", label: "Ótimos" },
@@ -59,6 +50,9 @@ export default function ApplicantsView() {
   const [campaign, setCampaign] = useState<string>(ALL);
   const [platform, setPlatform] = useState<PlatformId | null>(null);
   const [status, setStatus] = useState<ApplicantStatus | null>(null);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  // Lido da lista: a decisão tomada na folha aparece logo nos botões dela.
+  const profile = all.find((a) => a.id === profileId) ?? null;
 
   const q = norm(query.trim());
   // Os números dos separadores seguem a pesquisa e os filtros.
@@ -67,7 +61,7 @@ export default function ApplicantsView() {
       (campaign === ALL || a.campaign.id === campaign) &&
       (!platform || a.platforms.includes(platform)) &&
       (!status || a.status === status) &&
-      (!q || norm(searchText(a.creator, a.location)).includes(q))
+      (!q || norm(searchText(a.creator, a.location)).includes(q)),
   );
   const shown = matching.filter((a) => fit === "todos" || a.fit === fit);
   const selection = useSelection(shown.map((a) => a.id));
@@ -107,10 +101,7 @@ export default function ApplicantsView() {
             label="Compatibilidade"
             value={fit}
             onChange={setFit}
-            options={[
-              { id: "todos", label: "Todos" },
-              ...FITS.map((f) => ({ ...f, count: matching.filter((a) => a.fit === f.id).length })),
-            ]}
+            options={[{ id: "todos", label: "Todos" }, ...FITS.map((f) => ({ ...f, count: matching.filter((a) => a.fit === f.id).length }))]}
           />
           <button type="button" onClick={exportCsv} disabled={shown.length === 0} className={toolBtn}>
             <HugeiconsIcon icon={Download04Icon} size={16} strokeWidth={2} />
@@ -131,7 +122,12 @@ export default function ApplicantsView() {
         <button type="button" disabled={pending.length === 0} onClick={() => decidePicked("recusado")} className={`${toolBtn} !h-9`}>
           Recusar
         </button>
-        <button type="button" disabled={pending.length === 0} onClick={() => decidePicked("aceite")} className="nuvi-btn-sm sq !h-9 !px-4 !text-[13px]">
+        <button
+          type="button"
+          disabled={pending.length === 0}
+          onClick={() => decidePicked("aceite")}
+          className="nuvi-btn-sm sq !h-9 !px-4 !text-[13px]"
+        >
           Aceitar
         </button>
       </SelectionBar>
@@ -139,7 +135,13 @@ export default function ApplicantsView() {
       {shown.length > 0 ? (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {shown.map((a) => (
-            <ApplicantCard key={a.id} applicant={a} selected={picked.includes(a.id)} onSelect={() => selection.toggle(a.id)} />
+            <ApplicantCard
+              key={a.id}
+              applicant={a}
+              selected={picked.includes(a.id)}
+              onSelect={() => selection.toggle(a.id)}
+              onOpen={() => setProfileId(a.id)}
+            />
           ))}
         </ul>
       ) : (
@@ -152,19 +154,76 @@ export default function ApplicantsView() {
           />
         </section>
       )}
+
+      {profile && (
+        <CreatorProfileSheet
+          handle={profile.creator.handle}
+          onClose={() => setProfileId(null)}
+          actions={() => <ProfileDecision applicant={profile} />}
+        />
+      )}
     </Page>
   );
 }
 
-function ApplicantCard({ applicant: a, selected, onSelect }: { applicant: Applicant; selected: boolean; onSelect: () => void }) {
+/** Os botões de decisão dentro do perfil, para a candidatura de onde ele abriu. */
+function ProfileDecision({ applicant: a }: { applicant: Applicant }) {
+  if (a.status !== "pendente")
+    return (
+      <>
+        <span className={`text-[13px] font-semibold ${a.status === "aceite" ? "text-[#1B7F3A] dark:text-[#34C759]" : "text-(--nv-text-2)"}`}>
+          {STATUS_LABEL[a.status]} em {a.campaign.name}
+        </span>
+        <button
+          type="button"
+          onClick={() => decide([a.id], "pendente")}
+          className="lg-control sq h-11 cursor-pointer rounded-full px-4 text-[14px] font-semibold"
+        >
+          Voltar a decidir
+        </button>
+      </>
+    );
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => decide([a.id], "recusado")}
+        className={`lg-control sq h-11 cursor-pointer rounded-full px-4 text-[14px] font-semibold ${decisionText}`}
+      >
+        Recusar
+      </button>
+      <button type="button" onClick={() => decide([a.id], "aceite")} className="nuvi-btn-sm sq !h-11 !px-5 !text-[14px]">
+        <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2.4} />
+        Aceitar
+      </button>
+    </>
+  );
+}
+
+function ApplicantCard({
+  applicant: a,
+  selected,
+  onSelect,
+  onOpen,
+}: {
+  applicant: Applicant;
+  selected: boolean;
+  onSelect: () => void;
+  onOpen: () => void;
+}) {
   const { openCompose } = useDashboard();
   const { name } = a.creator;
-  const item =
-    "flex w-full cursor-pointer items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13.5px] font-medium hover:bg-(--nv-fill)";
+  const item = "flex w-full cursor-pointer items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13.5px] font-medium hover:bg-(--nv-fill)";
 
   return (
     <li className={`relative p-2 pb-3 ${solidCard} ${selected ? "!shadow-[0_0_0_2px_#4EA7EB]" : ""}`}>
-      <div className="grid h-[164px] grid-cols-3 gap-0.5 overflow-hidden rounded-[16px]">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden
+        onClick={onOpen}
+        className="grid h-[164px] w-full cursor-pointer grid-cols-3 gap-0.5 overflow-hidden rounded-[16px]"
+      >
         {[0, 1, 2].map((i) => (
           <span key={i} className="overflow-hidden bg-(--nv-tile)">
             {a.samples[i] && (
@@ -173,15 +232,9 @@ function ApplicantCard({ applicant: a, selected, onSelect }: { applicant: Applic
             )}
           </span>
         ))}
-      </div>
+      </button>
       <label className="absolute top-2 right-2 flex h-10 w-10 cursor-pointer items-center justify-center">
-        <input
-          type="checkbox"
-          aria-label={`Selecionar ${name}`}
-          checked={selected}
-          onChange={onSelect}
-          className="nuvi-check"
-        />
+        <input type="checkbox" aria-label={`Selecionar ${name}`} checked={selected} onChange={onSelect} className="nuvi-check" />
       </label>
 
       <div className="relative -mt-6 flex items-end gap-2.5 px-1.5">
@@ -207,7 +260,11 @@ function ApplicantCard({ applicant: a, selected, onSelect }: { applicant: Applic
 
       <div className="mt-2.5 px-1.5">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="truncate text-[14.5px] font-bold tracking-[-0.015em]">{name}</h2>
+          <h2 className="min-w-0 truncate text-[14.5px] font-bold tracking-[-0.015em]">
+            <button type="button" onClick={onOpen} className="cursor-pointer truncate text-left hover:underline">
+              {name}
+            </button>
+          </h2>
           <span className="shrink-0 text-[12px] text-(--nv-text-3)">{fmtShortDay(a.appliedAt)}</span>
         </div>
         <p className="truncate text-[12.5px] text-(--nv-text-3)">{a.location}</p>
@@ -215,7 +272,12 @@ function ApplicantCard({ applicant: a, selected, onSelect }: { applicant: Applic
 
       <div className="relative mt-3 flex items-center gap-2 px-1.5">
         {a.status === "pendente" ? (
-          <button type="button" onClick={() => decide([a.id], "aceite")} aria-label={`Aceitar ${name}`} className="nuvi-btn-sm sq !h-10 flex-1 !text-[13.5px]">
+          <button
+            type="button"
+            onClick={() => decide([a.id], "aceite")}
+            aria-label={`Aceitar ${name}`}
+            className="nuvi-btn-sm sq !h-10 flex-1 !text-[13.5px]"
+          >
             <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2.4} />
             Aceitar
           </button>
@@ -237,7 +299,18 @@ function ApplicantCard({ applicant: a, selected, onSelect }: { applicant: Applic
                 className={item}
                 onClick={() => {
                   close();
-                  openCompose();
+                  onOpen();
+                }}
+              >
+                <HugeiconsIcon icon={UserIcon} size={17} strokeWidth={1.8} />
+                Ver perfil e portfólio
+              </button>
+              <button
+                type="button"
+                className={item}
+                onClick={() => {
+                  close();
+                  openCompose({ name, handle: a.creator.handle });
                 }}
               >
                 <HugeiconsIcon icon={BubbleChatIcon} size={17} strokeWidth={1.8} />

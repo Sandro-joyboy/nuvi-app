@@ -48,23 +48,44 @@ export async function notifyCreator(accountId: string, n: Notice, email = true) 
   }).catch(log("E-mail ao criador"));
 }
 
-/** Aviso no sino da marca e por e-mail à conta da empresa. */
+/** Que preferência da marca (Definições → Notificações) controla cada etiqueta. */
+const PREF_OF: Record<string, string> = {
+  Mensagem: "messages",
+  Candidatura: "applicants",
+  Pedido: "applicants",
+  Entrega: "videoReview",
+  Publicação: "videoReview",
+  Pagamento: "payoutReceipts",
+};
+
+/** A marca quer este aviso neste canal? Sem preferências guardadas, sim. */
+function wants(settings: unknown, channel: "email" | "app", tag: string) {
+  const prefs = (settings as { notifications?: Record<string, Record<string, unknown>> } | null)?.notifications?.[channel];
+  if (!prefs) return true;
+  if (prefs.all === false) return false;
+  const key = PREF_OF[tag];
+  return !key || prefs[key] !== false;
+}
+
+/** Aviso no sino da marca e por e-mail à conta da empresa, como ela escolheu nas Definições. */
 export async function notifyCompany(companyId: string, n: Notice, email = true) {
-  await query("insert into nuvi.notifications (company_id, title, body, tag, href) values ($1, $2, $3, $4, $5)", [
-    companyId,
-    n.title,
-    n.body,
-    n.tag,
-    n.href ?? null,
-  ]).catch(log("Aviso à marca"));
-  if (!email) return;
-  const { rows } = await query<{ email: string }>(
-    "select a.email from nuvi.companies co join nuvi.accounts a on a.id = co.account_id where co.id = $1",
+  const { rows } = await query<{ email: string; settings: unknown }>(
+    "select a.email, co.settings from nuvi.companies co join nuvi.accounts a on a.id = co.account_id where co.id = $1",
     [companyId],
-  ).catch(() => ({ rows: [] as { email: string }[] }));
-  if (!rows[0]) return;
+  ).catch(() => ({ rows: [] as { email: string; settings: unknown }[] }));
+  const to = rows[0];
+  if (!to || wants(to.settings, "app", n.tag)) {
+    await query("insert into nuvi.notifications (company_id, title, body, tag, href) values ($1, $2, $3, $4, $5)", [
+      companyId,
+      n.title,
+      n.body,
+      n.tag,
+      n.href ?? null,
+    ]).catch(log("Aviso à marca"));
+  }
+  if (!email || !to || !wants(to.settings, "email", n.tag)) return;
   void sendEventEmail({
-    email: rows[0].email,
+    email: to.email,
     title: n.title,
     lead: n.body,
     cta: "Abrir o painel",

@@ -111,7 +111,7 @@ export default function MessagesView() {
           </label>
           <button
             type="button"
-            onClick={onCompose}
+            onClick={() => onCompose()}
             aria-label="Nova mensagem"
             title="Nova mensagem"
             className="nuvi-btn-sm sq !h-10 !w-10 shrink-0 !p-0"
@@ -163,7 +163,7 @@ export default function MessagesView() {
               </p>
               <button
                 type="button"
-                onClick={onCompose}
+                onClick={() => onCompose()}
                 className="lg-control sq mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-(--nv-text)"
               >
                 <HugeiconsIcon icon={PencilEdit02Icon} size={15} strokeWidth={2} />
@@ -216,7 +216,7 @@ export default function MessagesView() {
             <p className="mt-1.5 max-w-[300px] text-[13.5px] leading-snug text-(--nv-text-3)">
               Escolhe um criador à esquerda ou começa uma nova mensagem.
             </p>
-            <button type="button" onClick={onCompose} className="nuvi-btn-sm sq mt-5 !h-11 !px-6">
+            <button type="button" onClick={() => onCompose()} className="nuvi-btn-sm sq mt-5 !h-11 !px-6">
               <HugeiconsIcon icon={PencilEdit02Icon} size={17} strokeWidth={2} />
               Nova mensagem
             </button>

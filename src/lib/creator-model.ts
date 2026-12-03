@@ -82,6 +82,8 @@ export interface OpenCampaign {
   message: string;
   where: string;
   applied: boolean;
+  /** A marca convidou este criador. */
+  invited: boolean;
 }
 
 /** O valor principal e a unidade: "10 000 Kz" + "por vídeo". Sem valor definido, "A combinar". */

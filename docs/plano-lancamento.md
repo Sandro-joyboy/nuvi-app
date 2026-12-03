@@ -34,7 +34,7 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 2. **Marca cria campanha** (tipo, redes, nº de vídeos, pagamento, briefing, capa) → publica. ✅
 3. **Criador regista-se** → código → onboarding (nome, idade, nichos, redes, província) → Início. ✅
 4. **Criador vê a campanha** em Explorar e candidata-se. ✅
-5. **Marca recebe o candidato** → vê perfil e portfólio → aceita ou recusa. 🟡 *Falta: ver o portfólio do criador a partir do candidato; aviso por e-mail ao criador.*
+5. **Marca recebe o candidato** (aviso e e-mail "Nova candidatura") → vê perfil e portfólio → aceita ou recusa (o criador recebe aviso e e-mail). ✅
 6. **Criador aceite** → vê "Entrega o teu vídeo" no Início → envia vídeo. ✅
 7. **Marca revê o vídeo** → aprova ou pede alterações com comentários no tempo do vídeo. ✅ *Falta: aviso ao criador.*
 8. **Criador envia nova versão** → volta à revisão. ✅
@@ -53,16 +53,16 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 | Onboarding da empresa | ✅ | — |
 | Início do painel | ✅ | Números reais em todos os cartões (confirmar que nenhum é exemplo). |
 | Campanhas (lista, criar, editar, arquivar) | ✅ | Duplicar campanha; pré-visualizar como o criador vê. |
-| Candidatos | 🟡 | Abrir perfil completo + portfólio do criador; aceitar/recusar em lote com aviso por e-mail. |
+| Candidatos | ✅ | Perfil completo + portfólio (vídeos aprovados, redes, notas, histórico com a marca) ✅. Aceitar/recusar em lote. |
 | Entregas (revisão de vídeo) | ✅ | Link do post e nota ao criador ✅. Descarregar o vídeo original. |
 | Criadores (os da marca) | 🟡 | Histórico por criador (campanhas, vídeos, pagamentos). |
-| Descobrir criadores | 🟡 | Tem partes "em breve": filtros reais por nicho, província, rede, nível. |
+| Descobrir criadores | ✅ | Diretório real (só criadores listados), filtros por rede, nível, província e nicho, perfil e convite para campanha (30 por dia). |
 | Pedidos | ✅ | O criador pede amostra/conta na página da campanha; a marca aprova, recusa ou devolve. |
 | Mensagens | ✅ | Ligadas nas duas pontas (conversa ligada ao @ do criador). |
 | Pagamentos | 🟡 | Carregar (AppyPay) e "Rever e pagar" ✅. Faturas, recibos. |
 | Análises | 🟡 | Precisa das métricas das redes (1.11). |
 | Anúncios | 🟡 | Escondido do menu e da paleta (a página ainda existe em /painel/anuncios). |
-| Definições (conta, empresa, equipa, 2FA, tema) | 🟡 | Convites de equipa ✅; partes "em breve" a fechar ou esconder. Apagar conta. |
+| Definições (conta, empresa, equipa, 2FA, tema) | ✅ | Sem "em breve". Preferências de avisos (e-mail e sino) respeitadas. Apagar conta ✅. |
 | Notificações | ✅ | Ligar a eventos reais de todos os fluxos. |
 | Plano / período de teste | 🟡 | Hoje é um aviso; sem cobrança real (depende de 1.7). |
 
@@ -74,7 +74,7 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 |---|---|---|
 | Onboarding | ✅ | — |
 | Início (ganhos, pendências, perfil, campanhas, próximos passos) | ✅ | Pendências reais: alterações pedidas, entrega, link por colar, pedido devolvido. |
-| Explorar (destaque, filtros, candidatar) | ✅ | Página de detalhe ✅. Guardar campanhas (favoritos). |
+| Explorar (destaque, filtros, candidatar) | ✅ | Página de detalhe ✅. Convites das marcas aparecem primeiro ✅. Guardar campanhas (favoritos). |
 | As minhas campanhas | ✅ | Concluídas e cancelar candidatura ✅. |
 | Entrega de vídeo (enviar, versões, comentários) | ✅ | Link do post, pedidos à marca e "Falar com a marca" ✅. Testar com vídeo real no telemóvel. |
 | Mensagens | ✅ | Lista e conversa, com por ler no menu. |
@@ -82,7 +82,7 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 | Perfil → Dinheiro | ✅ | Saldo disponível, método, pedir/cancelar levantamento, histórico. |
 | Perfil → Progresso | ✅ | — |
 | Conta (foto, redes, vídeos em destaque, pessoal) | ✅ | Instagram/Facebook por OAuth ✅ (quando `META_*` estiver no Vercel). |
-| Gerir conta (e-mail, 2FA, avisos por e-mail, aspeto, sair) | ✅ | Apagar conta. |
+| Gerir conta (e-mail, 2FA, avisos por e-mail, aspeto, sair) | ✅ | Apagar conta ✅. |
 | Portfólio | ✅ | Página pública `/c/@` e "Copiar link" ✅. |
 | Notificações (o sino) | ✅ | Lista de avisos com links. |
 
@@ -97,21 +97,21 @@ Cada passo tem de funcionar, avisar quem tem de agir e deixar rasto.
 - [ ] Mensagem de sucesso depois de cada ação (guardado, enviado, aceite).
 
 **Telemóvel**
-- [ ] Testar todos os ecrãs a 360 px (Android barato é o público principal).
+- [x] Testar todos os ecrãs a 360 px (Android barato é o público principal): 32 ecrãs sem nada a sair da largura. Falta testar num telemóvel real.
 - [ ] Envio de vídeo pela galeria e pela câmara, com rede lenta (3G) e retoma.
 - [ ] Teclado não tapa campos; barra de baixo não tapa botões.
 
 **Contas e segurança**
 - [ ] Mesmo e-mail como marca e criador: escolha clara ao entrar. ✅
 - [ ] Sessão expira → volta ao login sem perder o que estava a escrever.
-- [ ] 2FA ✅ · Códigos de recuperação ✅ · Apagar conta e dados (lei de proteção de dados de Angola, Lei 22/11).
+- [x] 2FA ✅ · Códigos de recuperação ✅ · Apagar conta e dados (Lei 22/11) ✅: dados pessoais saem; o que outras contas precisam fica como "Conta apagada". Com dinheiro em curso, não apaga.
 - [ ] Trocar senha da BD e a chave secreta do Supabase antes do lançamento.
 
 **Conteúdo e legal**
 - [ ] Termos e Privacidade revistos por advogado (pagamentos, direitos de imagem dos vídeos, menores de idade).
 - [ ] Idade mínima do criador e regra para menores.
 - [ ] Quem é dono do vídeo depois de aprovado e pago (licença de uso para a marca).
-- [x] Área do criador sem "em breve". Falta rever Definições da marca (partes "em breve") e Descobrir.
+- [x] Sem "em breve" nas duas áreas (criador, Definições da marca, Descobrir).
 
 **Operação**
 - [x] Painel interno (admin): levantamentos em `/admin` (lista com número completo, copiar, marcar pago/recusado com nota).

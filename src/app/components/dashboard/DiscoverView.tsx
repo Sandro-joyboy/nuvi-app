@@ -1,852 +1,270 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+// Descobrir: os criadores que publicaram o perfil na Nuvi. Tudo o que aparece vem do que
+// fizeram na plataforma (vídeos aprovados, notas das marcas, redes ligadas): nada é estimado.
+import { useMemo, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Bookmark01Icon,
-  Cancel01Icon,
-  CheckmarkBadge01Icon,
-  CrownIcon,
-  FilterHorizontalIcon,
-  Mail01Icon,
-  Megaphone01Icon,
-  Message01Icon,
-  MoreHorizontalIcon,
-  SparklesIcon,
-  StarIcon,
-  Tick02Icon,
-  UserGroupIcon,
-} from "@hugeicons/core-free-icons";
+import { FilterHorizontalIcon, Mail01Icon, SparklesIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
-import {
-  creators,
-  type CreatorProfile,
-  type DiscoverCategory,
-} from "@/app/components/onboarding/creators";
-import { useCampaign } from "@/app/components/onboarding/campaign";
-import GlassIcon from "./GlassIcon";
-import MentionSearch from "./MentionSearch";
-import { useList } from "./inbox";
-import { useDashboard } from "./dashboard-context";
-import DiscoverFilterSheet, {
-  DEFAULT_FILTERS,
-  FILTER_NICHES,
-  MAX_CPM_LIMIT,
-  MIN_VIEWS_OPTIONS,
-  SORT_OPTIONS,
-  countActiveFilters,
-  type DiscoverFilters,
-} from "./DiscoverFilterSheet";
+import { PLATFORMS, PROVINCES } from "@/app/components/campaigns/campaign-model";
+import { useCreatorApi } from "@/app/components/creator/data";
+import { companyPath } from "@/app/components/sync/api";
+import { LEVELS, NICHES, levelOf } from "@/lib/creator-model";
+import type { DirectoryCreator, InviteCampaign } from "@/lib/directory-model";
+import CreatorProfileSheet, { LevelPill, Rating, isNew, nicheLabel } from "./CreatorProfileSheet";
+import { fmtCompact } from "./home-data";
+import { InboxEmpty, Page, PersonAvatar, Toolbar, platformName } from "./inbox-ui";
+import InviteDialog from "./InviteDialog";
+import { requirePlan } from "./plan-gate";
+import { FilterGroup, Popover, SearchBox, SelectPill, norm, solidCard, toolBtn } from "./toolbar";
 
-const CATEGORIES: {
-  id: DiscoverCategory;
-  label: string;
-  icon: typeof UserGroupIcon;
-}[] = [
-  { id: "criadores", label: "Criadores", icon: UserGroupIcon },
-  { id: "influenciadores", label: "Influenciadores", icon: Megaphone01Icon },
+type Sort = "recomendados" | "recentes" | "seguidores" | "nota";
+type LevelId = (typeof LEVELS)[number]["id"];
+
+const SORTS: { id: Sort; label: string }[] = [
+  { id: "recomendados", label: "Recomendados" },
+  { id: "recentes", label: "Mais recentes" },
+  { id: "seguidores", label: "Mais seguidores" },
+  { id: "nota", label: "Melhor nota" },
 ];
 
-const DAILY_INVITE_LIMIT = 30;
+interface Directory {
+  items: DirectoryCreator[];
+  campaigns: InviteCampaign[];
+  invitesLeft: number;
+}
 
+/** Página /painel/descobrir. */
 export default function DiscoverView() {
-  const allCreators = useList(creators);
-  const router = useRouter();
-  const campaign = useCampaign();
-  const { openCompose } = useDashboard();
-
-  const [category, setCategory] = useState<DiscoverCategory>("criadores");
+  const dir = useCreatorApi<Directory>(companyPath("/directory"), 120_000);
+  // Convites enviados nesta visita, até a lista voltar do servidor.
+  const [sent, setSent] = useState<Record<string, string[]>>({});
+  const [left, setLeft] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [filters, setFilters] = useState<DiscoverFilters>(DEFAULT_FILTERS);
+  const [platform, setPlatform] = useState<string | null>(null);
+  const [province, setProvince] = useState<string | null>(null);
+  const [niche, setNiche] = useState<string | null>(null);
+  const [level, setLevel] = useState<LevelId | null>(null);
+  const [sort, setSort] = useState<Sort>("recomendados");
+  const [profile, setProfile] = useState<string | null>(null);
+  const [inviting, setInviting] = useState<{ name: string; handle: string } | null>(null);
 
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [extraInvitedIds, setExtraInvitedIds] = useState<string[]>([]);
-  const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [inspectCreator, setInspectCreator] = useState<CreatorProfile | null>(null);
-  const [limitNotice, setLimitNotice] = useState(false);
-
-  const invitedIds = useMemo(() => {
-    const base = campaign?.invitedCreators ?? [];
-    return Array.from(new Set([...base, ...extraInvitedIds]));
-  }, [campaign?.invitedCreators, extraInvitedIds]);
-
-  const activeFilterCount = countActiveFilters(filters);
-
-  const filteredCreators = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = allCreators.filter((c) => {
-      if (!c.categories.includes(category)) return false;
-      if (filters.platform !== "todos" && !c.platforms.includes(filters.platform)) return false;
-      if (filters.regions.length > 0 && !filters.regions.includes(c.regionKey)) return false;
-      if (filters.niches.length > 0) {
-        const nicheText = c.niches.map((n) => n.label.toLowerCase()).join(" ");
-        const matchesNiche = filters.niches.some((id) => {
-          const def = FILTER_NICHES.find((n) => n.id === id);
-          return def?.keywords.some((kw) => nicheText.includes(kw));
-        });
-        if (!matchesNiche) return false;
-      }
-      if (filters.minViews > 0 && c.viewsNum < filters.minViews) return false;
-      if (filters.maxCpm < MAX_CPM_LIMIT && c.cpmNum > filters.maxCpm) return false;
-      if (filters.onlyTop && !c.topCreator) return false;
-      if (filters.onlyRated && !c.rating) return false;
-      if (filters.onlySaved && !savedIds.includes(c.id)) return false;
-      if (q) {
-        const hay = `${c.name} @${c.handle.replace(/^@+/, "")} ${c.location} ${c.niches.map((n) => n.label).join(" ")}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    if (filters.sortBy === "views") return [...list].sort((a, b) => b.viewsNum - a.viewsNum);
-    if (filters.sortBy === "engajamento") return [...list].sort((a, b) => b.engagementNum - a.engagementNum);
-    if (filters.sortBy === "cpm") return [...list].sort((a, b) => a.cpmNum - b.cpmNum);
-    return list;
-  }, [allCreators, category, filters, query, savedIds]);
-
-  const activeChips = useMemo(() => {
-    const chips: { key: string; label: string; remove: () => void }[] = [];
-    if (filters.sortBy !== "recomendados") {
-      const s = SORT_OPTIONS.find((o) => o.id === filters.sortBy);
-      if (s) chips.push({ key: "sort", label: `Ordenar: ${s.label}`, remove: () => setFilters((f) => ({ ...f, sortBy: "recomendados" })) });
-    }
-    if (filters.platform !== "todos") {
-      const label = filters.platform === "tiktok" ? "TikTok" : filters.platform === "instagram" ? "Instagram" : "YouTube";
-      chips.push({ key: "platform", label, remove: () => setFilters((f) => ({ ...f, platform: "todos" })) });
-    }
-    for (const r of filters.regions) {
-      chips.push({ key: `r-${r}`, label: r, remove: () => setFilters((f) => ({ ...f, regions: f.regions.filter((x) => x !== r) })) });
-    }
-    for (const id of filters.niches) {
-      const n = FILTER_NICHES.find((x) => x.id === id);
-      if (n) chips.push({ key: `n-${id}`, label: n.label, remove: () => setFilters((f) => ({ ...f, niches: f.niches.filter((x) => x !== id) })) });
-    }
-    if (filters.minViews > 0) {
-      const v = MIN_VIEWS_OPTIONS.find((o) => o.value === filters.minViews);
-      if (v) chips.push({ key: "views", label: `${v.label} views`, remove: () => setFilters((f) => ({ ...f, minViews: 0 })) });
-    }
-    if (filters.maxCpm < MAX_CPM_LIMIT) {
-      chips.push({ key: "cpm", label: `CPM ≤ ${filters.maxCpm.toLocaleString("pt-PT")} Kz`, remove: () => setFilters((f) => ({ ...f, maxCpm: MAX_CPM_LIMIT })) });
-    }
-    if (filters.onlyTop) {
-      chips.push({ key: "top", label: "Top Criadores", remove: () => setFilters((f) => ({ ...f, onlyTop: false })) });
-    }
-    if (filters.onlyRated) {
-      chips.push({ key: "rated", label: "Com avaliações", remove: () => setFilters((f) => ({ ...f, onlyRated: false })) });
-    }
-    if (filters.onlySaved) {
-      chips.push({ key: "saved", label: "Guardados", remove: () => setFilters((f) => ({ ...f, onlySaved: false })) });
-    }
-    return chips;
-  }, [filters]);
-
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
-  const toggleInvite = (id: string) => {
-    setExtraInvitedIds((prev) => {
-      if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (DAILY_INVITE_LIMIT - prev.length <= 0) {
-        setLimitNotice(true);
-        return prev;
-      }
-      return [...prev, id];
-    });
-  };
-
-  const inviteSelected = () => {
-    setExtraInvitedIds((prev) => {
-      const next = [...prev];
-      for (const id of selectedIds) {
-        if (!next.includes(id) && next.length < DAILY_INVITE_LIMIT) next.push(id);
-      }
-      return next;
-    });
-    setSelectedIds([]);
-  };
-
-  const toggleSave = (id: string) => {
-    setSavedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
-  const clearFilters = () => setFilters(DEFAULT_FILTERS);
-
-  // Fecha menu de contexto ao clicar fora
-  useEffect(() => {
-    if (!openMenuId) return;
-    const onDown = () => setOpenMenuId(null);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenMenuId(null);
-    window.addEventListener("pointerdown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [openMenuId]);
-
-  return (
-    <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-5">
-      {/* Categorias em controlo segmentado Nuvi + convites restantes */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Categorias de criadores"
-          className="sq inline-flex max-w-full overflow-x-auto rounded-full bg-(--nv-fill) p-[3px]"
-        >
-          {CATEGORIES.map((c) => {
-            const active = category === c.id;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setCategory(c.id)}
-                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-all duration-200 ${
-                  active ? "lg-control text-(--nv-text)" : "text-(--nv-text-3) hover:text-(--nv-text)"
-                }`}
-              >
-                <HugeiconsIcon
-                  icon={c.icon}
-                  size={15}
-                  strokeWidth={active ? 2.1 : 1.8}
-                  className={active ? "text-[#4EA7EB]" : "text-(--nv-text-3)"}
-                />
-                {c.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="lg-surface sq inline-flex items-center gap-2 rounded-full py-1 pr-1.5 pl-3.5 text-[12.5px]">
-          <HugeiconsIcon icon={Mail01Icon} size={14} strokeWidth={2} className="text-[#4EA7EB]" />
-          <span className="pr-2 font-semibold text-(--nv-text)">Convites em breve</span>
-        </div>
-      </div>
-
-      {/* Pesquisa + Filtros (por cima dos cartões, para as sugestões não ficarem tapadas) */}
-      <div className="relative z-30 flex items-center gap-2.5">
-        <MentionSearch
-          label="Pesquisar criadores"
-          placeholder="Nome, nicho ou cidade. Escreve @ para encontrar alguém"
-          value={query}
-          onChange={setQuery}
-          people={allCreators.filter((c) => c.categories.includes(category))}
-          className="h-11 min-w-0 flex-1"
-        />
-
-        <button
-          type="button"
-          onClick={() => setFiltersOpen((v) => !v)}
-          aria-expanded={filtersOpen}
-          className={`lg-control sq inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
-            filtersOpen || activeFilterCount > 0 ? "text-[#0076E8] dark:text-[#60B5FF]" : "text-(--nv-text)"
-          }`}
-        >
-          <HugeiconsIcon icon={FilterHorizontalIcon} size={16} strokeWidth={2} />
-          Filtros
-          {activeFilterCount > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#4EA7EB] px-1 text-[11px] font-bold text-white tabular-nums">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* Chips dos filtros ativos (removíveis num toque) */}
-      {activeChips.length > 0 && (
-        <div className="nuvi-step flex flex-wrap items-center gap-2">
-          {activeChips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={chip.remove}
-              aria-label={`Remover filtro ${chip.label}`}
-              className="lg-control sq inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full pr-2.5 pl-3.5 text-[12.5px] font-semibold text-(--nv-text)"
-            >
-              <span>{chip.label}</span>
-              <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={2.4} className="text-(--nv-text-3)" />
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="cursor-pointer px-1 text-[12.5px] font-semibold text-[#4EA7EB] hover:underline"
-          >
-            Limpar tudo
-          </button>
-          <span className="ml-auto text-[12.5px] font-medium text-(--nv-text-3) tabular-nums">
-            {filteredCreators.length} {filteredCreators.length === 1 ? "criador" : "criadores"}
-          </span>
-        </div>
-      )}
-
-      {/* Folha lateral de filtros estilo Apple / Nuvi */}
-      <DiscoverFilterSheet
-        open={filtersOpen}
-        filters={filters}
-        resultCount={filteredCreators.length}
-        savedCount={savedIds.length}
-        onChange={setFilters}
-        onReset={clearFilters}
-        onClose={() => setFiltersOpen(false)}
-      />
-
-      {/* Aviso de limite / upgrade */}
-      {limitNotice && (
-        <div
-          role="status"
-          className="nuvi-step lg-surface sq flex items-center justify-between gap-3 rounded-[16px] border border-[#4EA7EB]/25 bg-(--nv-accent-soft)/60 px-4 py-2.5 text-[13px] text-(--nv-text)"
-        >
-          <span>
-            Já escolheste o máximo de criadores por agora. O envio de convites chega em breve.
-          </span>
-          <button
-            type="button"
-            onClick={() => setLimitNotice(false)}
-            aria-label="Fechar"
-            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--nv-text-3) hover:bg-(--nv-fill)"
-          >
-            <HugeiconsIcon icon={Cancel01Icon} size={13} strokeWidth={2.2} />
-          </button>
-        </div>
-      )}
-
-      {/* Grelha de criadores */}
-      {filteredCreators.length === 0 ? (
-        <section className="lg-surface sq flex min-h-[420px] flex-col items-center justify-center rounded-[28px] px-6 py-16 text-center">
-          <GlassIcon name={category === "criadores" ? "discovery" : "profile"} />
-          <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
-            {allCreators.length === 0
-              ? category === "criadores"
-                ? "Sem criadores ainda"
-                : "Sem influenciadores ainda"
-              : "Nenhum resultado encontrado"}
-          </h2>
-          <p className="mt-1.5 max-w-[360px] text-[13.5px] leading-relaxed text-(--nv-text-3)">
-            {allCreators.length === 0
-              ? category === "criadores"
-                ? "Os criadores vão aparecer aqui assim que se registarem na Nuvi."
-                : "Os influenciadores vão aparecer aqui assim que se registarem na Nuvi."
-              : "Tenta outra pesquisa ou limpa os filtros aplicados."}
-          </p>
-          {(query || activeFilterCount > 0) && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                clearFilters();
-              }}
-              className="lg-control sq mt-5 h-10 cursor-pointer rounded-full px-5 text-[13.5px] font-semibold text-(--nv-text)"
-            >
-              Limpar filtros
-            </button>
-          )}
-        </section>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {filteredCreators.map((creator) => (
-            <DiscoverCard
-              key={creator.id}
-              creator={creator}
-              selected={selectedIds.includes(creator.id)}
-              invited={invitedIds.includes(creator.id)}
-              saved={savedIds.includes(creator.id)}
-              menuOpen={openMenuId === creator.id}
-              onToggleSelect={() => toggleSelect(creator.id)}
-              onToggleInvite={() => toggleInvite(creator.id)}
-              onToggleSave={() => toggleSave(creator.id)}
-              onToggleMenu={() => setOpenMenuId((cur) => (cur === creator.id ? null : creator.id))}
-              onInspect={() => {
-                setOpenMenuId(null);
-                setInspectCreator(creator);
-              }}
-              onMessage={() => {
-                setOpenMenuId(null);
-                router.push("/painel/mensagens");
-                openCompose();
-              }}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Barra flutuante de seleção em lote */}
-      {selectedIds.length > 0 && (
-        <div className="nuvi-pop lg-surface sq fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-(--nv-line-strong) py-2 pr-2 pl-4 shadow-[0_16px_40px_-14px_var(--nv-shadow)] lg:bottom-6">
-          <span className="text-[13.5px] font-semibold whitespace-nowrap text-(--nv-text) tabular-nums">
-            {selectedIds.length} {selectedIds.length === 1 ? "selecionado" : "selecionados"}
-          </span>
-          <button
-            type="button"
-            onClick={inviteSelected}
-            className="sq inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-b from-[#55B0F4] to-[#2684E6] px-4 text-[13px] font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105"
-          >
-            <HugeiconsIcon icon={Message01Icon} size={14} strokeWidth={2.2} />
-            Convidar selecionados
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedIds([])}
-            aria-label="Limpar seleção"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-(--nv-text-3) hover:bg-(--nv-fill) hover:text-(--nv-text)"
-          >
-            <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={2.2} />
-          </button>
-        </div>
-      )}
-
-      {/* Modal de perfil rápido do criador */}
-      {inspectCreator && (
-        <CreatorDetailModal
-          creator={inspectCreator}
-          invited={invitedIds.includes(inspectCreator.id)}
-          saved={savedIds.includes(inspectCreator.id)}
-          onToggleInvite={() => toggleInvite(inspectCreator.id)}
-          onToggleSave={() => toggleSave(inspectCreator.id)}
-          onClose={() => setInspectCreator(null)}
-        />
-      )}
-    </div>
+  const campaigns = dir.data?.campaigns ?? [];
+  const invitesLeft = left ?? dir.data?.invitesLeft ?? 0;
+  const all = useMemo(
+    () => (dir.data?.items ?? []).map((c) => ({ ...c, invitedTo: [...new Set([...c.invitedTo, ...(sent[c.handle] ?? [])])] })),
+    [dir.data, sent],
   );
-}
+  const invitedOf = (handle: string) => all.find((c) => c.handle === handle)?.invitedTo ?? sent[handle] ?? [];
+  const appliedOf = (handle: string) => all.find((c) => c.handle === handle)?.appliedTo ?? [];
 
-/* ---------------- Cartão individual de criador ---------------- */
+  // Só se oferecem filtros com resultados.
+  const provinces = PROVINCES.filter((p) => all.some((c) => c.province === p)).map((p) => ({ id: p, label: p }));
+  const niches = NICHES.filter((n) => all.some((c) => c.niches.includes(n.id))).map((n) => ({ id: n.id as string, label: n.label }));
+  const platforms = PLATFORMS.filter((p) => all.some((c) => c.platforms.includes(p.id))).map((p) => ({ id: p.id as string, label: p.label }));
 
-function DiscoverCard({
-  creator,
-  selected,
-  invited,
-  saved,
-  menuOpen,
-  onToggleSelect,
-  onToggleInvite,
-  onToggleSave,
-  onToggleMenu,
-  onInspect,
-  onMessage,
-}: {
-  creator: CreatorProfile;
-  selected: boolean;
-  invited: boolean;
-  saved: boolean;
-  menuOpen: boolean;
-  onToggleSelect: () => void;
-  onToggleInvite: () => void;
-  onToggleSave: () => void;
-  onToggleMenu: () => void;
-  onInspect: () => void;
-  onMessage: () => void;
-}) {
+  const q = norm(query.trim().replace(/^@/, ""));
+  const shown = all
+    .filter(
+      (c) =>
+        (!platform || c.platforms.some((p) => p === platform)) &&
+        (!province || c.province === province) &&
+        (!niche || c.niches.some((n) => n === niche)) &&
+        (!level || levelOf(c.approved).level.id === level) &&
+        (!q || norm(`${c.name} ${c.handle} ${c.province} ${c.niches.map(nicheLabel).join(" ")}`).includes(q)),
+    )
+    .sort((a, b) => {
+      if (sort === "recentes") return b.joinedAt.localeCompare(a.joinedAt);
+      if (sort === "seguidores") return b.followers - a.followers;
+      if (sort === "nota") return (b.rating ?? 0) - (a.rating ?? 0) || b.ratings - a.ratings;
+      // Recomendados: quem já entregou bem primeiro; depois quem tem redes ligadas; depois os mais recentes.
+      return b.approved - a.approved || (b.rating ?? 0) - (a.rating ?? 0) || b.followers - a.followers || b.joinedAt.localeCompare(a.joinedAt);
+    });
+  const filters = [platform, province, niche, level].filter(Boolean).length;
+  const clear = () => {
+    setPlatform(null);
+    setProvince(null);
+    setNiche(null);
+    setLevel(null);
+    setQuery("");
+  };
+
+  const invite = (c: { name: string; handle: string }) => requirePlan(() => setInviting(c));
+
   return (
-    <article
-      className={`lg-surface sq group relative flex flex-col rounded-[22px] p-2.5 transition-all duration-200 ${
-        selected
-          ? "ring-2 ring-[#4EA7EB] shadow-[0_12px_30px_-14px_rgba(78,167,235,0.45)]"
-          : "hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-16px_var(--nv-shadow)]"
-      }`}
-    >
-      {/* Tira de 3 vídeos/reels + checkbox */}
-      <div className="relative">
-        <button
-          type="button"
-          onClick={onInspect}
-          aria-label={`Ver portfólio de ${creator.name}`}
-          className="sq grid h-[156px] w-full cursor-pointer grid-cols-3 gap-1 overflow-hidden rounded-[16px] text-left"
-        >
-          {creator.reels.map((reel) => (
-            <span
-              key={reel.caption}
-              className="relative flex flex-col justify-between overflow-hidden p-2 text-white"
-              style={{ background: reel.gradient }}
-            >
-              <span
-                aria-hidden
-                className="pointer-events-none absolute -top-8 -right-8 h-20 w-20 rounded-full opacity-35 blur-xl"
-                style={{ background: reel.accent }}
-              />
-              <span className="relative z-10 mt-auto mb-5 line-clamp-3 text-center text-[10.5px] leading-tight font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
-                {reel.caption}
-              </span>
+    <Page>
+      <Toolbar>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <SelectPill label="Ordenar" value={sort} onChange={setSort} options={SORTS} />
+          {dir.data && (
+            <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-(--nv-fill) px-3.5 text-[12.5px] font-semibold text-(--nv-text-2) tabular-nums">
+              <HugeiconsIcon icon={Mail01Icon} size={14} strokeWidth={2} className="text-[#4EA7EB]" />
+              {invitesLeft} {invitesLeft === 1 ? "convite" : "convites"} hoje
             </span>
-          ))}
-        </button>
+          )}
+        </div>
+        <div className="relative flex w-full flex-wrap items-center gap-2 sm:static sm:w-auto">
+          <SearchBox label="Pesquisar criadores" value={query} onChange={setQuery} />
+          <Popover label="Filtros" icon={FilterHorizontalIcon} count={filters}>
+            {platforms.length > 0 && <FilterGroup label="Rede social" options={platforms} value={platform} onChange={setPlatform} />}
+            <FilterGroup label="Nível" options={LEVELS.map((l) => ({ id: l.id, label: l.label }))} value={level} onChange={setLevel} />
+            {provinces.length > 0 && <FilterGroup label="Província" options={provinces} value={province} onChange={setProvince} />}
+            {niches.length > 0 && <FilterGroup label="Nicho" options={niches} value={niche} onChange={setNiche} />}
+          </Popover>
+        </div>
+      </Toolbar>
 
-        {/* Checkbox de seleção múltipla no canto superior direito */}
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={selected}
-          aria-label={`Selecionar ${creator.name}`}
-          onClick={onToggleSelect}
-          className={`absolute top-2 right-2 z-20 flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-[7px] border transition-all ${
-            selected
-              ? "border-[#0076E8] bg-[#0076E8] text-white shadow-sm"
-              : "border-[#7B8391] bg-white/90 text-transparent shadow-sm hover:border-[#0076E8]"
-          }`}
-        >
-          <HugeiconsIcon icon={Tick02Icon} size={13} strokeWidth={3} />
-        </button>
-
-        {/* Barra sobreposta: Avatar + redes + KPIs (ou badge "Novo na Nuvi") */}
-        <div className="relative z-10 -mt-7 flex items-end gap-2 px-1.5">
-          <button
-            type="button"
-            onClick={onInspect}
-            aria-label={`Abrir perfil de ${creator.name}`}
-            className="relative shrink-0 cursor-pointer"
-          >
-            <span
-              className="flex h-11 w-11 items-center justify-center rounded-full border-[2.5px] border-(--nv-solid) text-[13px] font-bold text-white shadow-[0_6px_14px_-4px_var(--nv-shadow)]"
-              style={{ background: creator.avatarBg }}
-            >
-              {creator.initials}
-            </span>
-            <span className="absolute -right-1 -bottom-0.5 flex -space-x-1">
-              {(["instagram", "tiktok", "youtube"] as const)
-                .filter((p) => creator.platforms.includes(p))
-                .map((p) => (
-                  <AppIcon key={p} id={p} size={16} className="ring-1 ring-(--nv-solid)" />
-                ))}
-            </span>
+      {(filters > 0 || q) && all.length > 0 && (
+        <p className="-mt-2 flex items-center gap-3 text-[13px] text-(--nv-text-3) tabular-nums">
+          {shown.length} {shown.length === 1 ? "criador" : "criadores"}
+          <button type="button" onClick={clear} className="cursor-pointer font-semibold text-[#0076E8] hover:underline dark:text-[#60B5FF]">
+            Limpar filtros
           </button>
-
-          {creator.newToNuvi ? (
-            <div className="sq min-w-0 flex-1 rounded-[13px] border border-[#AF52DE]/20 bg-[#F5ECFF] px-2.5 py-1.5 shadow-[0_6px_16px_-8px_var(--nv-shadow)] dark:bg-[#2A1D38]">
-              <p className="flex items-center gap-1 text-[11px] leading-tight font-semibold text-[#7E3AF2] dark:text-[#D8B4FE]">
-                <HugeiconsIcon icon={SparklesIcon} size={11} strokeWidth={2.2} />
-                Novo na Nuvi
-              </p>
-              <p className="mt-0.5 truncate text-[10px] text-(--nv-text-3)">{creator.newToNuvi}</p>
-            </div>
-          ) : (
-            <div className="sq grid min-w-0 flex-1 grid-cols-3 divide-x divide-(--nv-line) rounded-[13px] border border-(--nv-line) bg-(--nv-solid) px-1 py-1.5 text-center shadow-[0_6px_18px_-8px_var(--nv-shadow)]">
-              <div className="min-w-0 px-0.5">
-                <p className="text-[9.5px] font-medium text-(--nv-text-3)">Views</p>
-                <p className="font-title truncate text-[12.5px] font-bold text-(--nv-text) tabular-nums">
-                  {creator.views}
-                </p>
-              </div>
-              <div className="min-w-0 px-0.5">
-                <p className="text-[9.5px] font-medium text-(--nv-text-3)">Eng.</p>
-                <p className="font-title truncate text-[12.5px] font-bold text-(--nv-text) tabular-nums">
-                  {creator.engagement}
-                </p>
-              </div>
-              <div className="min-w-0 px-0.5">
-                <p className="text-[9.5px] font-medium text-(--nv-text-3)">CPM</p>
-                <p className="font-title truncate text-[11px] font-bold text-(--nv-text) tabular-nums">
-                  {creator.cpm}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Nome, selos, avaliação e localização */}
-      <div className="mt-2.5 px-1">
-        <div className="flex items-center justify-between gap-1.5">
-          <div className="flex min-w-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={onInspect}
-              className="cursor-pointer truncate text-[13.5px] font-bold tracking-[-0.015em] text-(--nv-text) hover:text-[#4EA7EB]"
-            >
-              {creator.name}
-            </button>
-            {creator.topCreator && (
-              <span title="Top criador Nuvi" className="shrink-0 text-[#4EA7EB]">
-                <HugeiconsIcon icon={CrownIcon} size={13} strokeWidth={2.2} />
-              </span>
-            )}
-            {creator.verified && (
-              <span title="Verificado" className="shrink-0 text-[#34C759]">
-                <HugeiconsIcon icon={CheckmarkBadge01Icon} size={13} strokeWidth={2.2} />
-              </span>
-            )}
-          </div>
-
-          {creator.rating && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-semibold text-(--nv-text-2) tabular-nums">
-              <HugeiconsIcon icon={StarIcon} size={12} strokeWidth={2.2} className="fill-[#FF9500] text-[#FF9500]" />
-              {creator.rating.toFixed(1).replace(".", ",")}
-              {creator.reviewsCount ? (
-                <span className="font-normal text-(--nv-text-3)">({creator.reviewsCount})</span>
-              ) : null}
-            </span>
-          )}
-        </div>
-        <p className="mt-0.5 truncate text-[11.5px] text-(--nv-text-3)">
-          <span className="mr-1">{creator.flag}</span>
-          {creator.location}
         </p>
-      </div>
+      )}
 
-      {/* Botão Convidar + Menu ••• */}
-      <div className="relative mt-3 flex items-center gap-1.5 px-0.5">
-        <button
-          type="button"
-          onClick={onToggleInvite}
-          className={`sq flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] text-[13px] font-semibold transition-all duration-200 active:scale-[0.98] ${
-            invited
-              ? "border border-[#34C759]/30 bg-(--nv-success-soft) text-[#1E9E47] dark:text-[#34C759]"
-              : "border border-white/25 bg-gradient-to-b from-[#55B0F4] to-[#2684E6] text-white shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.4),0_6px_16px_-8px_rgba(0,118,232,0.55)] hover:brightness-105"
-          }`}
-        >
-          <HugeiconsIcon icon={invited ? Tick02Icon : Message01Icon} size={14} strokeWidth={2.2} />
-          {invited ? "Escolhido" : "Escolher"}
-        </button>
+      {dir.error && !dir.data && <p className="text-[14px] font-semibold text-(--nv-danger)">{dir.error}</p>}
 
-        <div className="relative" onPointerDown={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            onClick={onToggleMenu}
-            aria-label={`Mais opções para ${creator.name}`}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            className="lg-control sq flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[12px] text-(--nv-text-2) hover:text-(--nv-text)"
-          >
-            <HugeiconsIcon icon={MoreHorizontalIcon} size={16} strokeWidth={2.2} />
-          </button>
+      {dir.loading && !dir.data ? (
+        <ul aria-hidden className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i} className={`h-[248px] animate-pulse ${solidCard}`} />
+          ))}
+        </ul>
+      ) : shown.length > 0 ? (
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {shown.map((c) => (
+            <CreatorCard key={c.id} c={c} onOpen={() => setProfile(c.handle)} onInvite={() => invite(c)} />
+          ))}
+        </ul>
+      ) : (
+        dir.data && (
+          <section aria-label="Criadores" className="lg-surface sq flex min-h-[420px] flex-col rounded-[28px]">
+            <InboxEmpty
+              icon="profile"
+              title="Sem criadores ainda"
+              body="Os criadores aparecem aqui assim que publicam o perfil na Nuvi."
+              filtered={all.length > 0}
+            />
+          </section>
+        )
+      )}
 
-          {menuOpen && (
-            <div
-              role="menu"
-              className="nuvi-pop lg-surface sq absolute right-0 bottom-11 z-30 w-44 rounded-[16px] border border-(--nv-line) p-1.5 shadow-[0_14px_34px_-10px_var(--nv-shadow)]"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={onInspect}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] font-medium text-(--nv-text) hover:bg-(--nv-fill)"
-              >
-                <HugeiconsIcon icon={UserGroupIcon} size={14} strokeWidth={2} className="text-(--nv-text-3)" />
-                Ver perfil completo
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={onToggleSave}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] font-medium text-(--nv-text) hover:bg-(--nv-fill)"
-              >
-                <HugeiconsIcon
-                  icon={Bookmark01Icon}
-                  size={14}
-                  strokeWidth={2}
-                  className={saved ? "text-[#4EA7EB]" : "text-(--nv-text-3)"}
-                />
-                {saved ? "Remover dos guardados" : "Guardar criador"}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={onMessage}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] font-medium text-(--nv-text) hover:bg-(--nv-fill)"
-              >
-                <HugeiconsIcon icon={Message01Icon} size={14} strokeWidth={2} className="text-(--nv-text-3)" />
-                Enviar mensagem
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </article>
+      {profile && (
+        <CreatorProfileSheet
+          handle={profile}
+          onClose={() => setProfile(null)}
+          actions={(c) => <InviteButton invited={invitedOf(c.handle).length} onClick={() => invite(c)} big />}
+        />
+      )}
+
+      {inviting && (
+        <InviteDialog
+          creator={inviting}
+          campaigns={campaigns}
+          invitedTo={invitedOf(inviting.handle)}
+          appliedTo={appliedOf(inviting.handle)}
+          invitesLeft={invitesLeft}
+          onClose={() => setInviting(null)}
+          onSent={(campaignId, n) => {
+            setSent((s) => ({ ...s, [inviting.handle]: [...(s[inviting.handle] ?? []), campaignId] }));
+            setLeft(n);
+          }}
+        />
+      )}
+    </Page>
   );
 }
 
-/* ---------------- Modal de perfil completo do criador ---------------- */
-
-function CreatorDetailModal({
-  creator,
-  invited,
-  saved,
-  onToggleInvite,
-  onToggleSave,
-  onClose,
-}: {
-  creator: CreatorProfile;
-  invited: boolean;
-  saved: boolean;
-  onToggleInvite: () => void;
-  onToggleSave: () => void;
-  onClose: () => void;
-}) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const maxAge = Math.max(...creator.ages.map((a) => a.pct), 1);
-
-  useEffect(() => {
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
+function CreatorCard({ c, onOpen, onInvite }: { c: DirectoryCreator; onOpen: () => void; onInvite: () => void }) {
+  const extra = c.niches.length - 2;
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Perfil de ${creator.name}`}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-(--nv-scrim) p-4 backdrop-blur-sm"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="nuvi-pop lg-surface sq max-h-[90dvh] w-full max-w-[680px] overflow-y-auto rounded-[28px] border border-(--nv-line) p-5 sm:p-6"
-      >
-        {/* Topo */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <span
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-[17px] font-bold text-white"
-              style={{ background: creator.avatarBg }}
-            >
-              {creator.initials}
-            </span>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h2 className="text-[19px] font-bold tracking-[-0.02em] text-(--nv-text)">{creator.name}</h2>
-                {creator.topCreator && <HugeiconsIcon icon={CrownIcon} size={16} strokeWidth={2.2} className="text-[#4EA7EB]" />}
-                {creator.verified && <HugeiconsIcon icon={CheckmarkBadge01Icon} size={16} strokeWidth={2.2} className="text-[#34C759]" />}
-              </div>
-              <p className="text-[13px] text-(--nv-text-3)">
-                {creator.handle} · {creator.flag} {creator.location}
-              </p>
-            </div>
-          </div>
-
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar"
-            className="lg-control flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--nv-text-2)"
-          >
-            <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2.2} />
-          </button>
-        </div>
-
-        {/* KPIs */}
-        <div className="mt-5 grid grid-cols-3 gap-2.5">
-          {[
-            { label: "Visualizações", value: creator.views },
-            { label: "Engajamento", value: creator.engagement },
-            { label: "CPM médio", value: creator.cpm },
-          ].map((k) => (
-            <div key={k.label} className="sq rounded-[16px] border border-(--nv-line) bg-(--nv-solid) p-3.5 text-center">
-              <p className="font-title text-[20px] font-bold text-(--nv-text) tabular-nums">{k.value}</p>
-              <p className="mt-0.5 text-[11.5px] font-medium text-(--nv-text-3)">{k.label}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Experiências */}
-        <div className="mt-5">
-          <p className="mb-2 text-[13px] font-semibold text-(--nv-text)">Experiências com marcas</p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {creator.experiences.map((exp) => (
-              <div
-                key={exp.brand}
-                className="sq flex items-center gap-3 rounded-[16px] border border-(--nv-line) bg-(--nv-solid) px-3.5 py-2.5"
-              >
-                <span
-                  className="sq flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-[12px] font-bold text-white"
-                  style={{ background: exp.bg }}
-                >
-                  {exp.monogram}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-semibold text-(--nv-text)">{exp.brand}</p>
-                  <p className="text-[12px] text-(--nv-text-3) tabular-nums">
-                    {[exp.instagram && `IG ${exp.instagram}`, exp.tiktok && `TikTok ${exp.tiktok}`, exp.platformOnly]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Público */}
-        <div className="mt-5">
-          <p className="mb-2 text-[13px] font-semibold text-(--nv-text)">
-            Público <span className="font-normal text-(--nv-text-3)">· {creator.audienceSource}</span>
+    <li className={`flex flex-col p-4 ${solidCard}`}>
+      <div className="flex items-start gap-3">
+        <button type="button" onClick={onOpen} tabIndex={-1} aria-hidden className="shrink-0 cursor-pointer">
+          <PersonAvatar person={{ ...c, avatar: c.avatar ?? undefined }} size={52} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[15px] font-bold tracking-[-0.015em]">
+            <button type="button" onClick={onOpen} className="cursor-pointer truncate text-left hover:underline">
+              {c.name}
+            </button>
+          </h2>
+          <p className="truncate text-[12.5px] text-(--nv-text-3)">
+            @{c.handle}
+            {c.province && ` · ${c.province}`}
           </p>
-          <div className="sq grid grid-cols-1 gap-4 rounded-[18px] border border-(--nv-line) bg-(--nv-solid) p-4 sm:grid-cols-2">
-            <div>
-              <p className="text-[11.5px] font-medium text-(--nv-text-3)">Idade</p>
-              <div className="mt-2 flex items-end gap-1.5 pt-3">
-                {creator.ages.map((a) => (
-                  <div key={a.label} className="flex flex-1 flex-col items-center">
-                    <span className="mb-1 text-[9.5px] font-semibold text-(--nv-text-2) tabular-nums">{a.pct}%</span>
-                    <div
-                      className="w-full rounded-t-[5px] bg-gradient-to-b from-[#55B0F4] to-[#2684E6]"
-                      style={{ height: `${Math.max(4, Math.round((a.pct / maxAge) * 76))}px` }}
-                    />
-                    <span className="mt-1 text-[9px] text-(--nv-text-3)">{a.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-between gap-3">
-              <div>
-                <p className="text-[11.5px] font-medium text-(--nv-text-3)">Género</p>
-                <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-(--nv-fill)">
-                  <span style={{ width: `${creator.gender.female}%` }} className="bg-[#4EA7EB]" />
-                  <span style={{ width: `${creator.gender.male}%` }} className="bg-[#34C759]" />
-                  <span style={{ width: `${creator.gender.unknown}%` }} className="bg-[#FF5A5F]" />
-                </div>
-                <p className="mt-1.5 text-[11px] text-(--nv-text-3) tabular-nums">
-                  Mulheres {creator.gender.female}% · Homens {creator.gender.male}% · Outro {creator.gender.unknown}%
-                </p>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                {creator.countries.map((c) => (
-                  <div key={c.code} className="flex items-center gap-2 text-[11.5px]">
-                    <span className="w-11 font-semibold text-(--nv-text-2)">
-                      {c.flag} {c.code}
-                    </span>
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--nv-fill)">
-                      <span className="block h-full rounded-full bg-[#4EA7EB]" style={{ width: `${c.pct}%` }} />
-                    </span>
-                    <span className="w-8 text-right font-semibold text-(--nv-text) tabular-nums">{c.pct}%</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <LevelPill approved={c.approved} />
+            {isNew(c.joinedAt) && (
+              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[#F1EAFE] px-2 text-[11.5px] font-bold text-[#6D28D9] dark:bg-[#2A1D38] dark:text-[#D8B4FE]">
+                <HugeiconsIcon icon={SparklesIcon} size={12} strokeWidth={2.2} />
+                Novo
+              </span>
+            )}
           </div>
-        </div>
-
-        {/* Ações */}
-        <div className="mt-6 flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onToggleSave}
-            className="lg-control sq inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-5 text-[14px] font-semibold text-(--nv-text)"
-          >
-            <HugeiconsIcon icon={Bookmark01Icon} size={16} strokeWidth={2} className={saved ? "text-[#4EA7EB]" : undefined} />
-            {saved ? "Guardado" : "Guardar"}
-          </button>
-          <button
-            type="button"
-            onClick={onToggleInvite}
-            className={`sq flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold transition-all ${
-              invited
-                ? "border border-[#34C759]/30 bg-(--nv-success-soft) text-[#1E9E47] dark:text-[#34C759]"
-                : "nuvi-btn !h-11 !text-[14.5px]"
-            }`}
-          >
-            <HugeiconsIcon icon={invited ? Tick02Icon : Message01Icon} size={16} strokeWidth={2.2} />
-            {invited ? "Criador escolhido" : "Escolher para campanha"}
-          </button>
         </div>
       </div>
+
+      <dl className="mt-4 grid grid-cols-3 gap-1.5 text-center">
+        <Fact label="Aprovados" value={String(c.approved)} />
+        <div className="rounded-[12px] bg-(--nv-fill) px-1 py-2">
+          <dt className="text-[11px] text-(--nv-text-3)">Nota</dt>
+          <dd className="mt-0.5 text-[14px]">
+            {c.rating === null ? (
+              <span className="font-bold text-(--nv-text-3)">—</span>
+            ) : (
+              <Rating rating={c.rating} count={c.ratings} className="justify-center" />
+            )}
+          </dd>
+        </div>
+        <Fact label="Seguidores" value={c.followers ? fmtCompact(c.followers) : "—"} />
+      </dl>
+
+      <div className="mt-3 flex min-h-[26px] flex-wrap items-center gap-1.5">
+        {c.platforms.map((p) => (
+          <span key={p} title={platformName(p)}>
+            <AppIcon id={p} size={20} />
+            <span className="sr-only">{platformName(p)}</span>
+          </span>
+        ))}
+        {c.niches.slice(0, 2).map((n) => (
+          <span key={n} className="truncate rounded-full bg-(--nv-fill) px-2.5 py-1 text-[11.5px] font-semibold text-(--nv-text-2)">
+            {nicheLabel(n)}
+          </span>
+        ))}
+        {extra > 0 && <span className="text-[11.5px] font-semibold text-(--nv-text-3)">+{extra}</span>}
+      </div>
+
+      <div className="mt-auto flex items-center gap-2 pt-4">
+        <button type="button" onClick={onOpen} className={`${toolBtn} flex-1 justify-center`}>
+          Ver perfil
+        </button>
+        <InviteButton invited={c.invitedTo.length} onClick={onInvite} />
+      </div>
+    </li>
+  );
+}
+
+function InviteButton({ invited, onClick, big }: { invited: number; onClick: () => void; big?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`nuvi-btn-sm sq flex-1 ${big ? "!h-11 !px-5 !text-[14px]" : "!h-10 !text-[13.5px]"}`}
+      title={invited ? `Já convidado para ${invited} ${invited === 1 ? "campanha" : "campanhas"}` : undefined}
+    >
+      {invited > 0 && <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={2.4} />}
+      {invited > 0 ? "Convidado" : "Convidar"}
+    </button>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[12px] bg-(--nv-fill) px-1 py-2">
+      <dt className="text-[11px] text-(--nv-text-3)">{label}</dt>
+      <dd className="mt-0.5 text-[14px] font-bold tabular-nums">{value}</dd>
     </div>
   );
 }

@@ -52,8 +52,9 @@ export function accountRoute(handler: (ctx: AccountContext) => Promise<NextRespo
         if (wait > 0) return tooMany(wait);
       }
 
-      // DELETE não traz corpo; os outros pedidos de escrita trazem JSON.
-      const body = writes && request.method !== "DELETE" ? await readJson(request, options.maxBody) : {};
+      // Os pedidos de escrita trazem JSON. Um DELETE só às vezes (ex.: o código para desligar os dois passos).
+      const plainDelete = request.method === "DELETE" && !request.headers.get("content-type");
+      const body = writes && !plainDelete ? await readJson(request, options.maxBody) : {};
       if (body instanceof NextResponse) return body;
       const result = await handler({ request, account, body });
       if (result === undefined) return new NextResponse(null, { status: 204 });

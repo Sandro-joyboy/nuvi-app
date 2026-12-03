@@ -70,9 +70,7 @@ function writeAll(list: Conversation[]) {
 }
 
 const uid = () =>
-  typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 /** Conversas, mais recentes primeiro. */
 export function useConversations(): Conversation[] {
@@ -99,8 +97,9 @@ export function parseRecipient(input: string) {
 }
 
 /** Abre (ou reutiliza) a conversa com o destinatário e envia a 1.ª mensagem. Devolve o id. */
-export function startConversation(recipient: string, body: string): string {
-  const { name, handle } = parseRecipient(recipient);
+export function startConversation(recipient: string | { name: string; handle: string }, body: string): string {
+  const { name, handle } =
+    typeof recipient === "string" ? parseRecipient(recipient) : { name: recipient.name, handle: `@${recipient.handle.replace(/^@+/, "")}` };
   const list = readAll();
   const existing = list.find((c) => c.handle === handle);
   if (existing) {
@@ -156,17 +155,14 @@ const DAY = 86_400_000;
 const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
 
 /** Hora na conversa: "14:05". */
-export const fmtClock = (t: number) =>
-  new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+export const fmtClock = (t: number) => new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
 
 /** Na lista: hoje → hora; ontem → "Ontem"; resto → "12 nov". */
 export function fmtListTime(t: number, now = Date.now()) {
   const diff = startOfDay(now) - startOfDay(t);
   if (diff <= 0) return fmtClock(t);
   if (diff <= DAY) return "Ontem";
-  return new Date(t)
-    .toLocaleDateString("pt-PT", { day: "numeric", month: "short" })
-    .replace(".", "");
+  return new Date(t).toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "");
 }
 
 /** Separador de dia: "Hoje", "Ontem" ou "quinta, 12 de novembro". */

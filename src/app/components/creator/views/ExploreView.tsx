@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle02Icon, Location01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { CheckmarkCircle02Icon, Location01Icon, Mail01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
 import { Notice } from "@/app/components/auth/ui";
 import { PLATFORMS, labelOf, typeTitle, type PlatformId } from "@/app/components/campaigns/campaign-model";
@@ -52,7 +52,7 @@ export default function ExploreView() {
   const { featured, others } = useMemo(() => {
     const top = base
       .filter((c) => !c.applied)
-      .sort((x, y) => payValue(y) - payValue(x))
+      .sort((x, y) => Number(y.invited) - Number(x.invited) || payValue(y) - payValue(x))
       .slice(0, base.length > 6 ? 6 : base.length > 2 ? 2 : 0);
     return { featured: top, others: base.filter((c) => !top.includes(c)) };
   }, [base]);
@@ -207,6 +207,12 @@ function CampaignCard({ campaign: c, onApplied, featured = false }: { campaign: 
         <div className="flex items-start gap-3">
           {!c.cover && <CampaignThumb campaign={c} size={featured ? 52 : 44} />}
           <div className="min-w-0 flex-1">
+            {c.invited && !applied && (
+              <p className="mb-1 inline-flex items-center gap-1 rounded-full bg-(--nv-accent-soft) px-2.5 py-0.5 text-[12px] font-bold text-(--nv-accent)">
+                <HugeiconsIcon icon={Mail01Icon} size={13} strokeWidth={2.2} />
+                Foste convidado
+              </p>
+            )}
             <p className="truncate text-[12.5px] font-semibold text-(--nv-text-2)">
               {c.brand}
               {c.type && ` · ${typeTitle(c.type)}`}

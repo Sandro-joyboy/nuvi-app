@@ -106,8 +106,8 @@ export default function WalletView() {
         </section>
 
         {/* Ao lado */}
-        <div className="flex flex-col gap-3">
-          <button type="button" onClick={() => setEditing(true)} className={`${row} ${ui.cardHover} cursor-pointer text-left`}>
+        <div className="flex min-w-0 flex-col gap-3">
+          <button type="button" onClick={() => setEditing(true)} className={`${row} ${ui.cardHover} w-full min-w-0 cursor-pointer text-left`}>
             {method ? (
               <>
                 <span className={ui.icon}>
