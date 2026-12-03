@@ -2,7 +2,6 @@
 
 // Peças do criador de campanhas, com os tokens e o vidro do resto da Nuvi.
 import { useId, useState, type ComponentProps, type DragEvent, type ReactNode } from "react";
-import Image from "next/image";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
@@ -15,6 +14,7 @@ import {
   Settings02Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
 import InfoTip from "@/app/components/dashboard/InfoTip";
 import { TYPES, fmtNum, type CampaignForm, type GlassName } from "./campaigns";
 import { COVER_ACCEPT, COVER_HINT, prepareCover } from "./cover";
@@ -44,16 +44,7 @@ export function ErrorText({ id, children }: { id?: string; children?: string }) 
 /* ---------------- Ícones ---------------- */
 
 export function Glass({ name, size = 44 }: { name: GlassName; size?: number }) {
-  return (
-    <Image
-      src={`/icons/glass/${name}.svg`}
-      alt=""
-      width={size}
-      height={Math.round((size * 90) / 105)}
-      className="shrink-0 select-none"
-      draggable={false}
-    />
-  );
+  return <GlassIcon name={name} size={size} />;
 }
 
 /** Quadrado suave com um ícone de linha. */

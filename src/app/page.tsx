@@ -1,20 +1,19 @@
-import Image from "next/image";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Store01Icon, Video01Icon } from "@hugeicons/core-free-icons";
 import { AuthShell, PageTitle, textLink } from "@/app/components/auth/ui";
 import ThemeToggle from "@/app/components/auth/ThemeToggle";
 
 const OPTIONS = [
   {
     href: "/cadastro/marca",
-    icon: "/Glass-Search.svg",
+    icon: Store01Icon,
     title: "Sou uma marca",
     body: "Lança campanhas de UGC, aprova vídeos e paga criadores num só lugar.",
   },
   {
     href: "/cadastro/criador",
-    icon: "/Glass-Gallery.svg",
+    icon: Video01Icon,
     title: "Sou criador",
     body: "Cria conteúdo para marcas de que gostas e recebe por visualização.",
   },
@@ -43,7 +42,9 @@ export default function Home() {
               href={o.href}
               className="lg-surface sq group flex h-full flex-col rounded-[28px] p-6 transition-transform duration-300 hover:-translate-y-0.5 active:scale-[0.99] motion-reduce:transform-none"
             >
-              <Image src={o.icon} alt="" width={52} height={46} className="h-[46px] w-auto self-start" />
+              <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[#0A84D6] dark:text-[#7CC4F5]">
+                <HugeiconsIcon icon={o.icon} size={23} strokeWidth={1.8} />
+              </span>
               <span className="mt-6 flex items-center justify-between gap-2 text-[18px] font-bold tracking-[-0.02em]">
                 {o.title}
                 <HugeiconsIcon

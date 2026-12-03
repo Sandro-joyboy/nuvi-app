@@ -4,6 +4,7 @@ import { OfflineBanner, Toaster } from "@/app/components/feedback";
 import { SessionExpiredDialog } from "@/app/components/session";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
+import NuviLogo from "@/app/components/NuviLogo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -267,13 +268,13 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
       {/* Menu lateral (computador): branco, como na referência */}
       <aside
         aria-label="Menu lateral"
-        className="sticky top-0 z-20 hidden h-dvh w-[256px] shrink-0 flex-col border-r border-(--nv-line) bg-(--nv-solid) px-4 py-6 lg:flex"
+        className="sticky top-0 z-20 hidden h-dvh w-[256px] shrink-0 flex-col border-r border-(--nv-line) bg-(--nv-solid) px-4 pt-5 pb-5 lg:flex"
       >
-        <Link href="/criador" aria-label="Início" className="flex w-fit items-center gap-2 rounded-2xl px-2">
-          <Image src="/Logo-icon.svg" alt="" width={250} height={167} priority unoptimized className="h-11 w-auto" />
+        <Link href="/criador" aria-label="Nuvi, Início" className="flex h-10 w-fit items-center rounded-xl px-3 text-(--nv-text)">
+          <NuviLogo height={21} />
         </Link>
-        <nav aria-label="Navegação principal" className="mt-8 min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
-          <ul className="flex flex-col gap-1.5">
+        <nav aria-label="Navegação principal" className="mt-5 min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
+          <ul className="flex flex-col gap-0.5">
             {NAV.map((item) => {
               const active = isActive(pathname, item.href);
               return (
@@ -281,7 +282,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={`sq flex h-12 items-center gap-3 rounded-full px-4 text-[15px] whitespace-nowrap transition-colors ${
+                    className={`sq flex h-11 items-center gap-3 rounded-full px-4 text-[15px] whitespace-nowrap transition-colors ${
                       active
                         ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_12px_rgba(255,255,255,0.42),inset_0_1.5px_2px_rgba(255,255,255,0.52)] ring-[1.5px] ring-white/40 ring-inset"
                         : "font-medium text-(--nv-text) hover:bg-(--nv-fill)"
@@ -311,7 +312,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
             type="button"
             onClick={() => setLeaving(true)}
             aria-haspopup="dialog"
-            className="flex h-12 cursor-pointer items-center gap-3 rounded-full px-4 text-[15px] font-medium text-(--nv-text) transition-colors hover:bg-(--nv-fill)"
+            className="flex h-11 cursor-pointer items-center gap-3 rounded-full px-4 text-[15px] font-medium text-(--nv-text) transition-colors hover:bg-(--nv-fill)"
           >
             <HugeiconsIcon icon={Logout01Icon} size={21} strokeWidth={1.7} />
             Sair
@@ -325,7 +326,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
         <header className="relative z-30 px-4 py-4 sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[820px] items-center justify-end gap-2">
             <Link href="/criador" aria-label="Início" className="mr-auto lg:hidden">
-              <Image src="/Logo-icon.svg" alt="" width={250} height={167} priority unoptimized className="h-9 w-auto" />
+              <Image src="/nuvi-logo-cloud.png" alt="" width={44} height={27} priority className="h-[27px] w-11" />
             </Link>
             <TopPills earnings={earnings.data} />
             <AvatarMenu name={name} avatar={avatar} onLeave={() => setLeaving(true)} />
