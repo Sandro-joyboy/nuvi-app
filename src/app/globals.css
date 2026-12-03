@@ -714,3 +714,21 @@ html[data-theme="dark"] input.nuvi-check:focus-visible {
     content: none;
   }
 }
+
+/* Slider com a parte escolhida a azul (idade do criador). Usa --fill: 0%–100%. */
+.nuvi-range-fill {
+  height: 10px;
+  background: linear-gradient(to right, #2684e6 var(--fill, 0%), color-mix(in srgb, #4ea7eb 22%, transparent) var(--fill, 0%));
+}
+.nuvi-range-fill::-webkit-slider-thumb {
+  width: 30px;
+  height: 30px;
+  background: #ffffff;
+  border: 0;
+}
+.nuvi-range-fill::-moz-range-thumb {
+  width: 30px;
+  height: 30px;
+  background: #ffffff;
+  border: 0;
+}

@@ -1,0 +1,562 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  ArrowLeft01Icon,
+  Calendar03Icon,
+  CheckmarkCircle02Icon,
+  Clock01Icon,
+  Edit02Icon,
+  Location01Icon,
+  Search01Icon,
+  Tick02Icon,
+  UserGroupIcon,
+  UserIcon,
+  Wallet01Icon,
+} from "@hugeicons/core-free-icons";
+import AppIcon, { type AppId } from "@/app/components/AppIcon";
+import { currentAccount } from "@/app/components/account-storage";
+import Confetti from "@/app/components/celebration/Confetti";
+import { Notice, PrimaryButton } from "@/app/components/auth/ui";
+import { MAX_AGE, MAX_NICHES, MIN_AGE, NICHES, SOURCES, type NicheId, type OpenCampaign, type SourceId } from "@/lib/creator-model";
+import { useHydrated } from "@/app/components/onboarding/campaign";
+import { applyTo, saveProfile, useOpenCampaigns } from "./data";
+import { CampaignThumb, NICHE_ICON, Pay } from "./parts";
+
+const STEPS = ["nome", "idade", "nichos", "marcas", "rotina", "kwanzas", "origem", "campanhas"] as const;
+const LAST_QUESTION = STEPS.indexOf("origem");
+
+const APP_SOURCES: Partial<Record<SourceId, AppId>> = {
+  tiktok: "tiktok",
+  instagram: "instagram",
+  facebook: "facebook",
+  youtube: "youtube",
+  whatsapp: "whatsapp",
+};
+const OTHER_SOURCE_ICON: Partial<Record<SourceId, typeof UserIcon>> = {
+  amigo: UserGroupIcon,
+  marca: Wallet01Icon,
+  google: Search01Icon,
+  evento: Location01Icon,
+  outro: Edit02Icon,
+};
+
+interface Answers {
+  step: number;
+  name: string;
+  age: number;
+  niches: NicheId[];
+  source: SourceId | null;
+}
+
+/** As respostas ficam neste separador até ao fim, para um recarregar não apagar tudo. */
+const storeKey = () => `nuvi-criador-onboarding:${currentAccount() ?? ""}`;
+function loadAnswers(defaultName: string): Answers {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storeKey()) ?? "null") as Partial<Answers> | null;
+    if (saved) return { step: 0, name: defaultName, age: 21, niches: [], source: null, ...saved };
+  } catch {
+    /* sem armazenamento: começa do zero */
+  }
+  return { step: 0, name: defaultName, age: 21, niches: [], source: null };
+}
+
+export default function CreatorOnboarding({ defaultName }: { defaultName: string }) {
+  // Só monta no browser: as respostas vêm do sessionStorage.
+  const hydrated = useHydrated();
+  return (
+    <div className="nuvi-ui relative min-h-dvh overflow-hidden bg-(--nv-panel) font-sans text-(--nv-text)">
+      <div aria-hidden className="pointer-events-none fixed inset-0 bg-[url(/criador-bg.jpg)] bg-cover bg-[50%_85%] opacity-95 dark:opacity-30" />
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-(--nv-panel) via-(--nv-panel)/85 to-transparent" />
+      {hydrated && <Wizard defaultName={defaultName} />}
+    </div>
+  );
+}
+
+function Wizard({ defaultName }: { defaultName: string }) {
+  const [a, setA] = useState<Answers>(() => loadAnswers(defaultName));
+  const router = useRouter();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const step = Math.min(Math.max(0, a.step), STEPS.length - 1);
+  const id = STEPS[step];
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(storeKey(), JSON.stringify(a));
+    } catch {
+      /* ignora */
+    }
+  }, [a]);
+  useEffect(() => headingRef.current?.focus(), [step]);
+
+  const set = <K extends keyof Answers>(k: K, v: Answers[K]) => setA((p) => ({ ...p, [k]: v }));
+  const go = (n: number) => {
+    setError("");
+    set("step", n);
+  };
+
+  const valid =
+    id === "nome" ? a.name.trim().length >= 2 : id === "nichos" ? a.niches.length > 0 : id === "origem" ? a.source !== null : true;
+
+  const next = async () => {
+    if (!valid || busy) return;
+    if (step < LAST_QUESTION) return go(step + 1);
+    // Último passo com perguntas: cria o perfil e mostra as campanhas.
+    setBusy(true);
+    const r = await saveProfile({ name: a.name.trim(), age: a.age, niches: a.niches, source: a.source });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    go(step + 1);
+  };
+
+  if (id === "campanhas") {
+    return (
+      <Welcome
+        name={a.name.trim().split(" ")[0]}
+        onDone={() => {
+          sessionStorage.removeItem(storeKey());
+          router.replace("/criador");
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[560px] flex-col px-4 pb-6">
+      <header className="flex items-center gap-3 pt-5 sm:pt-7">
+        {step > 0 ? (
+          <button type="button" onClick={() => go(step - 1)} aria-label="Passo anterior" className="lg-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+            <HugeiconsIcon icon={ArrowLeft01Icon} size={19} strokeWidth={2} />
+          </button>
+        ) : (
+          <span className="h-11 w-11 shrink-0" />
+        )}
+        <div
+          role="progressbar"
+          aria-label="Progresso"
+          aria-valuemin={1}
+          aria-valuemax={LAST_QUESTION + 1}
+          aria-valuenow={step + 1}
+          className="h-3 flex-1 overflow-hidden rounded-full bg-white/80 shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)] dark:bg-white/10"
+        >
+          <span
+            className="block h-full rounded-full bg-[linear-gradient(180deg,#5DB6F5,#0076E8)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
+            style={{ width: `${((step + 1) / (LAST_QUESTION + 1)) * 100}%` }}
+          />
+        </div>
+        <span className="h-11 w-11 shrink-0" />
+      </header>
+
+      <form
+        className="flex flex-1 flex-col"
+        onSubmit={(e) => {
+          e.preventDefault();
+          next();
+        }}
+      >
+        <div key={id} className="nuvi-step flex flex-1 flex-col justify-center py-10">
+          {id === "nome" && (
+            <Question headingRef={headingRef} icon={<RoundIcon icon={UserIcon} />} title="Como te chamas?" subtitle="É assim que as marcas te vão ver.">
+              <input
+                autoFocus
+                value={a.name}
+                maxLength={60}
+                autoComplete="name"
+                aria-label="O teu nome"
+                placeholder="O teu nome"
+                onChange={(e) => set("name", e.target.value)}
+                className="sq h-14 w-full rounded-[18px] border-2 border-[#4EA7EB] bg-(--nv-solid) px-5 text-[17px] font-semibold text-(--nv-text) outline-none placeholder:font-medium placeholder:text-(--nv-text-3) focus:shadow-[0_0_0_5px_rgba(78,167,235,0.18)]"
+              />
+            </Question>
+          )}
+
+          {id === "idade" && (
+            <Question headingRef={headingRef} title="Quantos anos tens?" subtitle="Algumas campanhas são só para maiores de 18.">
+              <AgePicker value={a.age} onChange={(v) => set("age", v)} />
+            </Question>
+          )}
+
+          {id === "nichos" && (
+            <Question headingRef={headingRef} title="Sobre o que publicas?" subtitle={`Escolhe até ${MAX_NICHES}. As marcas usam isto para te encontrar.`}>
+              <NichePicker value={a.niches} onChange={(v) => set("niches", v)} />
+            </Question>
+          )}
+
+          {id === "marcas" && (
+            <Explainer
+              headingRef={headingRef}
+              title="Cria para marcas de Angola"
+              points={["Recebes um briefing simples, com o valor em Kwanzas.", "Gravas com o teu telemóvel e envias na Nuvi.", "A marca aprova e o vídeo conta para ti."]}
+              art={<ArtApproved />}
+            />
+          )}
+
+          {id === "rotina" && (
+            <Explainer
+              headingRef={headingRef}
+              title="Publica com regularidade"
+              points={["Um ou dois vídeos por dia para as tuas campanhas.", "Cada vídeo é mais uma hipótese de chegar longe."]}
+              art={<ArtCalendar />}
+            />
+          )}
+
+          {id === "kwanzas" && (
+            <Explainer
+              headingRef={headingRef}
+              title="Ganha em Kwanzas"
+              points={["Por vídeo aprovado, por campanha ou por visualizações.", "Acompanhas tudo na tua Carteira da Nuvi."]}
+              art={<ArtWallet />}
+            />
+          )}
+
+          {id === "origem" && (
+            <Question headingRef={headingRef} title="Como conheceste a Nuvi?" subtitle="Escolhe uma. Ajuda-nos a chegar a mais criadores.">
+              <div role="radiogroup" aria-label="Como conheceste a Nuvi" className="grid grid-cols-2 gap-2.5">
+                {SOURCES.map((s) => {
+                  const sel = a.source === s.id;
+                  const app = APP_SOURCES[s.id];
+                  const icon = OTHER_SOURCE_ICON[s.id];
+                  return (
+                    <button key={s.id} type="button" role="radio" aria-checked={sel} onClick={() => set("source", s.id)} className={choiceCls(sel)}>
+                      {app ? <AppIcon id={app} size={26} /> : icon && <ChoiceIcon icon={icon} selected={sel} />}
+                      <span className="truncate">{s.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Question>
+          )}
+        </div>
+
+        {error && <Notice>{error}</Notice>}
+        <div className="sticky bottom-4 mt-4">
+          <PrimaryButton type="submit" loading={busy} loadingText="A criar o teu perfil…" aria-disabled={!valid} className={valid ? "" : "!opacity-60"}>
+            {step === LAST_QUESTION ? "Concluir" : "Continuar"}
+          </PrimaryButton>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/* ---------------- Perguntas ---------------- */
+
+const choiceCls = (sel: boolean) =>
+  `sq flex min-h-[58px] cursor-pointer items-center gap-3 rounded-[18px] px-3.5 text-left text-[14.5px] font-semibold transition-all ${
+    sel
+      ? "bg-(--nv-solid) text-(--nv-text) shadow-[0_0_0_2px_#4EA7EB,0_10px_24px_-14px_rgba(0,118,232,0.6)]"
+      : "bg-(--nv-solid)/85 text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line),0_4px_14px_-10px_var(--nv-shadow)] hover:shadow-[0_0_0_1px_var(--nv-line-strong)]"
+  }`;
+
+function ChoiceIcon({ icon, selected }: { icon: typeof UserIcon; selected: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+        selected ? "bg-[#0076E8] text-white" : "bg-(--nv-accent-soft) text-[#0076E8] dark:text-[#60B5FF]"
+      }`}
+    >
+      <HugeiconsIcon icon={selected ? Tick02Icon : icon} size={16} strokeWidth={2.1} />
+    </span>
+  );
+}
+
+function RoundIcon({ icon }: { icon: typeof UserIcon }) {
+  return (
+    <span aria-hidden className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-[linear-gradient(180deg,#5DB6F5,#0076E8)] text-white shadow-[inset_0_-4px_0_rgba(0,0,0,0.12),0_14px_30px_-12px_rgba(0,118,232,0.7)]">
+      <HugeiconsIcon icon={icon} size={36} strokeWidth={2} />
+    </span>
+  );
+}
+
+function Question({
+  title,
+  subtitle,
+  icon,
+  children,
+  headingRef,
+}: {
+  title: string;
+  subtitle: string;
+  icon?: ReactNode;
+  children: ReactNode;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  return (
+    <section className="text-center">
+      {icon}
+      <h1 ref={headingRef} tabIndex={-1} className="text-[30px] leading-[1.12] font-bold tracking-[-0.03em] text-balance outline-none sm:text-[36px]">
+        {title}
+      </h1>
+      <p className="mt-2 text-[15px] text-(--nv-text-2)">{subtitle}</p>
+      <div className="mt-8 text-left">{children}</div>
+    </section>
+  );
+}
+
+export function AgePicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const pct = ((value - MIN_AGE) / (MAX_AGE - MIN_AGE)) * 100;
+  return (
+    <div className="text-center">
+      <p aria-hidden className="font-title text-[88px] leading-none font-bold tracking-[-0.04em] tabular-nums">
+        {value >= MAX_AGE ? `${MAX_AGE}+` : value}
+      </p>
+      <input
+        type="range"
+        min={MIN_AGE}
+        max={MAX_AGE}
+        value={value}
+        aria-label="Idade"
+        aria-valuetext={value >= MAX_AGE ? `${MAX_AGE} ou mais anos` : `${value} anos`}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="nuvi-range nuvi-range-fill mt-8 w-full"
+        style={{ "--fill": `${pct}%` } as React.CSSProperties}
+      />
+      <div aria-hidden className="mt-2 flex justify-between text-[12.5px] font-semibold text-(--nv-text-3)">
+        <span>{MIN_AGE}</span>
+        <span>30</span>
+        <span>45</span>
+        <span>{MAX_AGE}+</span>
+      </div>
+    </div>
+  );
+}
+
+export function NichePicker({ value, onChange }: { value: NicheId[]; onChange: (v: NicheId[]) => void }) {
+  const full = value.length >= MAX_NICHES;
+  return (
+    <div role="group" aria-label="Nichos" className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2">
+      {NICHES.map((n) => {
+        const sel = value.includes(n.id);
+        return (
+          <button
+            key={n.id}
+            type="button"
+            aria-pressed={sel}
+            disabled={!sel && full}
+            onClick={() => onChange(sel ? value.filter((x) => x !== n.id) : [...value, n.id])}
+            className={`${choiceCls(sel)} disabled:cursor-not-allowed disabled:opacity-45`}
+          >
+            <ChoiceIcon icon={NICHE_ICON[n.id]} selected={sel} />
+            <span className="truncate">{n.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- Como funciona ---------------- */
+
+function Explainer({
+  title,
+  points,
+  art,
+  headingRef,
+}: {
+  title: string;
+  points: string[];
+  art: ReactNode;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  return (
+    <section className="flex flex-col items-center gap-8">
+      <div aria-hidden className="w-full max-w-[360px]">
+        {art}
+      </div>
+      <div className="w-full">
+        <h1 ref={headingRef} tabIndex={-1} className="text-center text-[30px] leading-[1.12] font-bold tracking-[-0.03em] text-balance outline-none sm:text-[34px]">
+          {title}
+        </h1>
+        <ul className="mt-5 flex flex-col gap-2.5">
+          {points.map((p) => (
+            <li key={p} className="lg-surface sq flex items-start gap-3 rounded-[18px] px-4 py-3 text-[14.5px] font-medium text-(--nv-text-2)">
+              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} strokeWidth={2} className="mt-px shrink-0 text-[#0076E8] dark:text-[#60B5FF]" />
+              {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+const artCard = "lg-surface sq rounded-[24px] p-4 shadow-[0_24px_50px_-28px_rgba(0,80,160,0.55)]";
+
+/** Um vídeo aprovado e o valor ganho. Ilustração: não são dados reais. */
+function ArtApproved() {
+  return (
+    <div className="relative flex items-end justify-center gap-3">
+      <div className="sq relative h-[190px] w-[128px] -rotate-3 overflow-hidden rounded-[26px] bg-[linear-gradient(165deg,#9fd3ff,#2f8fe0_55%,#0b4f9c)] shadow-[0_24px_50px_-24px_rgba(0,80,160,0.7)] ring-4 ring-white/80 dark:ring-white/10">
+        <span className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-1.5 rounded-full bg-white py-1.5 text-[12px] font-bold text-[#1a7f37]">
+          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.4} />
+          Aprovado
+        </span>
+      </div>
+      <div className={`${artCard} w-[170px] rotate-2`}>
+        <p className="text-[12px] font-semibold text-(--nv-text-3)">Por vídeo</p>
+        <p className="mt-1 text-[22px] font-bold tracking-[-0.02em] tabular-nums">15 000 Kz</p>
+        <p className="mt-3 inline-flex rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-[#1a7f37] dark:text-[#5fd17a]">+ 3 aprovados</p>
+      </div>
+    </div>
+  );
+}
+
+/** Um mês com dias publicados. Ilustração. */
+function ArtCalendar() {
+  const posted = new Set([1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15, 16, 17, 19, 20]);
+  return (
+    <div className={`${artCard} mx-auto max-w-[300px]`}>
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FF9500]/15 text-[#FF9500]">
+          <HugeiconsIcon icon={Calendar03Icon} size={20} strokeWidth={2} />
+        </span>
+        <p className="text-[26px] font-bold tabular-nums">15</p>
+        <p className="text-[13px] font-semibold text-(--nv-text-3)">dias publicados</p>
+      </div>
+      <div className="mt-3 grid grid-cols-7 gap-1.5">
+        {Array.from({ length: 21 }, (_, i) => i + 1).map((d) => (
+          <span
+            key={d}
+            className={`flex aspect-square items-center justify-center rounded-[8px] text-[10.5px] font-bold ${
+              posted.has(d) ? "bg-[linear-gradient(160deg,#5DB6F5,#0076E8)] text-white" : "bg-(--nv-fill) text-(--nv-text-3)"
+            }`}
+          >
+            {d}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A Carteira em Kwanzas e os meios de pagamento angolanos. Ilustração. */
+function ArtWallet() {
+  return (
+    <div className={`${artCard} mx-auto max-w-[320px]`}>
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-(--nv-text-3)">
+        <HugeiconsIcon icon={Wallet01Icon} size={17} strokeWidth={2} />
+        Carteira
+      </p>
+      <p className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-[#1a7f37] tabular-nums dark:text-[#5fd17a]">85 000 Kz</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <span className="rounded-full bg-(--nv-accent-soft) px-2.5 py-1 text-[12px] font-bold text-[#0076E8] dark:text-[#60B5FF]">Vídeos + 60 000 Kz</span>
+        <span className="rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-[#1a7f37] dark:text-[#5fd17a]">Visualizações + 25 000 Kz</span>
+      </div>
+      <div className="mt-4 flex items-center gap-2 border-t border-(--nv-line) pt-3">
+        <AppIcon id="multicaixa-express" size={24} />
+        <AppIcon id="unitel-money" size={24} />
+        <AppIcon id="afrimoney" size={24} />
+        <span className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-(--nv-text-3)">
+          <HugeiconsIcon icon={Clock01Icon} size={13} strokeWidth={2} />
+          Levantamentos em breve
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Fim: campanhas ---------------- */
+
+function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
+  const { data, error, loading } = useOpenCampaigns();
+  const open = (data?.items ?? []).filter((c) => !c.applied).slice(0, 8);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
+
+  const submit = async () => {
+    if (picked.length === 0 || busy) return;
+    setBusy(true);
+    const r = await applyTo(picked);
+    setBusy(false);
+    if (!r.ok) return setFailed(r.error);
+    onDone();
+  };
+
+  return (
+    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[600px] flex-col px-4 pt-14 pb-6 sm:pt-20">
+      <Confetti />
+      <div className="nuvi-step">
+        <p className="text-[13px] font-bold text-[#0076E8] dark:text-[#60B5FF]">Bem-vindo à Nuvi</p>
+        <h1 className="mt-1 text-[32px] leading-[1.1] font-bold tracking-[-0.03em] sm:text-[38px]">Estás dentro, {name}</h1>
+
+        <h2 className="mt-9 text-[19px] font-bold tracking-[-0.02em]">Campanhas abertas agora</h2>
+        <p className="mt-0.5 text-[14px] text-(--nv-text-2)">{open.length > 0 ? "Escolhe as que quiseres." : " "}</p>
+
+        <div className="mt-4">
+          {loading ? (
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="lg-surface sq h-[104px] animate-pulse rounded-[22px] motion-reduce:animate-none" />
+              ))}
+            </div>
+          ) : open.length > 0 ? (
+            <div role="group" aria-label="Campanhas abertas" className="grid gap-2.5 sm:grid-cols-2">
+              {open.map((c) => (
+                <PickCard key={c.id} campaign={c} selected={picked.includes(c.id)} onToggle={() => setPicked((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id]))} />
+              ))}
+            </div>
+          ) : (
+            <div className="lg-surface sq flex flex-col items-center rounded-[24px] px-6 py-10 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[#0076E8] dark:text-[#60B5FF]">
+                <HugeiconsIcon icon={Clock01Icon} size={26} strokeWidth={2} />
+              </span>
+              <p className="mt-4 text-[16px] font-bold">{error ? "Não foi possível carregar as campanhas" : "As marcas ainda estão a preparar as campanhas"}</p>
+              <p className="mt-1 max-w-[340px] text-[14px] text-(--nv-text-2)">
+                {error ? "Vais encontrá-las em Explorar." : "Quando abrirem, aparecem no teu Início e em Explorar."}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {failed && (
+        <div className="mt-4">
+          <Notice>{failed}</Notice>
+        </div>
+      )}
+      <div className="sticky bottom-4 mt-auto flex flex-col items-center gap-3 pt-8">
+        {open.length > 0 ? (
+          <>
+            <PrimaryButton type="button" onClick={submit} loading={busy} loadingText="A enviar…" aria-disabled={picked.length === 0} className={picked.length ? "" : "!opacity-60"}>
+              {picked.length === 0 ? "Escolhe uma campanha" : picked.length === 1 ? "Candidatar-me a 1 campanha" : `Candidatar-me a ${picked.length} campanhas`}
+            </PrimaryButton>
+            <button type="button" onClick={onDone} className="cursor-pointer text-[14px] font-semibold text-[#0076E8] hover:underline dark:text-[#60B5FF]">
+              Saltar por agora
+            </button>
+          </>
+        ) : (
+          <PrimaryButton type="button" onClick={onDone}>
+            Ir para o Início
+          </PrimaryButton>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PickCard({ campaign, selected, onToggle }: { campaign: OpenCampaign; selected: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" aria-pressed={selected} onClick={onToggle} className={`${choiceCls(selected)} !items-center !gap-3.5 !p-3.5`}>
+      <CampaignThumb campaign={campaign} size={56} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[12px] font-semibold text-(--nv-text-3)">{campaign.brand}</span>
+        <span className="line-clamp-2 block text-[15px] leading-snug font-bold">{campaign.name}</span>
+        <Pay campaign={campaign} className="mt-0.5 !text-[13px]" />
+      </span>
+      <span
+        aria-hidden
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
+          selected ? "bg-[#0076E8] text-white" : "shadow-[inset_0_0_0_2px_var(--nv-line-strong)]"
+        }`}
+      >
+        {selected && <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={2.6} />}
+      </span>
+    </button>
+  );
+}

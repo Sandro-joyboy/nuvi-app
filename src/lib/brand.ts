@@ -53,7 +53,7 @@ export const isKey = (v: unknown): v is string => typeof v === "string" && KEY.t
 export const isUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
 
 /** Erros do Postgres que são culpa do pedido, e não do servidor. */
-function fromDatabase(error: unknown): ApiError | null {
+export function fromDatabase(error: unknown): ApiError | null {
   const code = (error as { code?: unknown } | null)?.code;
   if (code === "23503" || code === "23001") return new ApiError(409, "Há dados ligados a isto, por isso não pode ser alterado.");
   if (code === "23505") return new ApiError(409, "Já existe.");

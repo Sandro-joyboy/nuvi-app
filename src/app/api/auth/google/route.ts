@@ -21,7 +21,7 @@ export function GET(request: NextRequest) {
     intent === "login"
       ? safeNext(params.get("next"), role)
       : role === "criador"
-        ? "/criador?conta=criada"
+        ? "/criador/onboarding"
         : safeNext(params.get("next"), role, "/onboarding");
 
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");

@@ -117,7 +117,7 @@ export function SignupScreen({ role }: { role: Role }) {
         onVerified={(twoFactor) => {
           // Só uma conta que já existia pode ter dois passos: vai para a sua área.
           if (twoFactor) enter(homeOf(role), true);
-          else open(role === "marca" ? "/onboarding" : "/criador?conta=criada");
+          else open(role === "marca" ? "/onboarding" : "/criador/onboarding");
         }}
         onStepChange={(s) => setCodeStep(s === "code")}
         below={
