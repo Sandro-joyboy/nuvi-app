@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import Analytics from "./components/Analytics";
 import SessionKeeper from "./components/auth/SessionKeeper";
+import ConsentNotice from "./components/ConsentNotice";
 import { THEME_BOOT_SCRIPT } from "./components/dashboard/theme-boot";
 
 const gtMechanik = localFont({
@@ -75,6 +77,10 @@ export default function RootLayout({
       <body className="antialiased font-sans text-white">
         {children}
         <SessionKeeper />
+        {/* Lê o caminho (usePathname): com cacheComponents, tem de ficar dentro de Suspense. */}
+        <Suspense fallback={null}>
+          <ConsentNotice />
+        </Suspense>
         {/* Só na Vercel: noutro sítio os scripts /_vercel/... não existem. */}
         {process.env.VERCEL && <Analytics />}
       </body>

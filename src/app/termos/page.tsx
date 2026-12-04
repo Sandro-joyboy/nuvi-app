@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import LegalPage from "@/app/components/auth/LegalPage";
+import { TERMS } from "@/app/components/auth/legal-texts";
 
-export const metadata: Metadata = { title: "Termos de Uso" };
+export const metadata: Metadata = { title: "Termos de Utilização" };
 
 export default function TermosPage() {
-  return <LegalPage title="Termos de Uso" />;
+  return <LegalPage doc={TERMS} other={{ href: "/privacidade", label: "Política de Privacidade" }} />;
 }
