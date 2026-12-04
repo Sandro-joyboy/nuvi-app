@@ -1,8 +1,9 @@
 "use client";
 
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Building03Icon, Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { addCompany, currentCompany, listCompanies, openCompany } from "./companies";
 import { CompanyLogo } from "./ui";
 import { useDialog } from "./useDialog";
@@ -56,8 +57,8 @@ export default function CompanyDialog({ onClose }: { onClose: () => void }) {
         </button>
 
         {(adding || alone) && (
-          <span aria-hidden className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[#4EA7EB]">
-            <HugeiconsIcon icon={Building03Icon} size={22} strokeWidth={1.8} />
+          <span className="mb-4 flex justify-center">
+            <GlassIcon name="building" size={56} />
           </span>
         )}
         <h2 id="company-title" className={`text-[20px] leading-tight font-bold tracking-[-0.025em] ${adding || alone ? "text-center" : "pr-10"}`}>

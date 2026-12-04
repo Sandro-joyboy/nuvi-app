@@ -1,9 +1,8 @@
 "use client";
 
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { UserGroupIcon } from "@hugeicons/core-free-icons";
 import { COMPANIES_KEY, readCompanies, userKey } from "@/app/components/account-storage";
 import { api } from "@/app/components/sync/api";
 import { openCompany } from "./companies";
@@ -45,8 +44,8 @@ export default function TeamInvite() {
 
   return (
     <div className="nuvi-ui mx-auto flex min-h-[60dvh] max-w-[420px] flex-col items-center justify-center px-4 text-center">
-      <span aria-hidden className="nuvi-tick flex h-16 w-16 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[#0076E8] dark:text-[#60B5FF]">
-        <HugeiconsIcon icon={UserGroupIcon} size={28} strokeWidth={1.8} />
+      <span className="nuvi-tick">
+        <GlassIcon name="handshake" size={74} />
       </span>
       {token === "" ? (
         <>

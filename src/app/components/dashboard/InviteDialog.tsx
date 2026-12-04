@@ -2,6 +2,7 @@
 
 // Convidar um criador para uma campanha aberta. O criador recebe o aviso na Nuvi e por e-mail
 // e candidata-se como a qualquer outra campanha.
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -80,9 +81,7 @@ export default function InviteDialog({
 
         {done ? (
           <div role="status" className="mt-5 flex flex-col items-center gap-3 py-4 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-(--nv-success-soft) text-[#1B7F3A] dark:text-[#34C759]">
-              <HugeiconsIcon icon={Tick02Icon} size={24} strokeWidth={2.4} />
-            </span>
+            <GlassIcon name="send" size={56} />
             <p className="text-[15px] font-semibold">Convite enviado para {done}.</p>
             <p className="text-[13px] text-(--nv-text-3)">Quando se candidatar, aparece em Candidatos.</p>
             <button type="button" onClick={onClose} className="nuvi-btn-sm sq mt-2 !h-11 !px-6">

@@ -1,9 +1,8 @@
 "use client";
 
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { SquareLock02Icon } from "@hugeicons/core-free-icons";
 import {
   closePrompt,
   mountGate,
@@ -117,9 +116,7 @@ function PlanDialog({ prompt }: { prompt: PlanPrompt }) {
         aria-describedby="plan-body"
         className="nuvi-step sq flex w-full max-w-[400px] flex-col items-center rounded-[28px] bg-(--nv-glass-strong) p-6 text-center text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_30px_80px_-20px_var(--nv-shadow)]"
       >
-        <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[#4EA7EB]">
-          <HugeiconsIcon icon={SquareLock02Icon} size={22} strokeWidth={1.8} />
-        </span>
+        <GlassIcon name="key" size={56} />
         <h2 id="plan-title" className="mt-4 text-[22px] leading-tight font-bold tracking-[-0.025em]">
           {ended ? "O teu teste terminou" : "Ainda não tens um plano"}
         </h2>

@@ -1,5 +1,6 @@
 "use client";
 
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, Cancel01Icon, CheckmarkCircle02Icon, Copy01Icon, InformationCircleIcon, Invoice01Icon } from "@hugeicons/core-free-icons";
@@ -297,9 +298,7 @@ function Waiting({ charge, onUpdate, onBack, onClose }: { charge: Charge; onUpda
     return (
       <>
         <div className={`flex flex-col items-center p-6 text-center ${card}`}>
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-(--nv-success-soft) text-[#34C759]">
-            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={28} strokeWidth={2} />
-          </span>
+          <GlassIcon name="kwanza" size={65} />
           <p className="font-title mt-4 text-[32px] leading-none font-bold tracking-[-0.035em] tabular-nums">{fmtKz(charge.amountKz)}</p>
           <p className="mt-2 text-[13.5px] text-(--nv-text-2)">Já está na tua carteira. Podes pagar os criadores.</p>
         </div>

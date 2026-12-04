@@ -12,7 +12,6 @@ import {
   Cancel01Icon,
   Edit02Icon,
   Link01Icon,
-  SparklesIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import { NICHES } from "@/lib/creator-model";
@@ -434,8 +433,8 @@ function Reading({ domain, stage, headingRef }: { domain: string; stage: number;
       className="nuvi-step relative z-10 mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center px-4 pt-10 pb-16 text-center sm:pt-16"
       aria-live="polite"
     >
-      <span aria-hidden className="nuvi-tick flex h-14 w-14 items-center justify-center rounded-[18px] bg-nuvi text-white">
-        <HugeiconsIcon icon={SparklesIcon} size={26} strokeWidth={2} />
+      <span className="nuvi-tick">
+        <GlassIcon name="globe" size={65} />
       </span>
       <h1 ref={headingRef} tabIndex={-1} className="mt-5 text-[24px] font-bold tracking-[-0.025em] outline-none">
         A montar o teu perfil
