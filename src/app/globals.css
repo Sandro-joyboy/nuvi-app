@@ -554,11 +554,31 @@ html[data-theme="dark"] .nuvi-dash .nuvi-scroll::-webkit-scrollbar-thumb {
 }
 .nuvi-step { animation: nuvi-step-in 0.36s cubic-bezier(0.16, 1, 0.3, 1); }
 .nuvi-pop { animation: nuvi-pop-in 0.24s cubic-bezier(0.16, 1, 0.3, 1); transform-origin: bottom left; }
+/* Ilustrações do onboarding: sobem, aparecem com um saltinho e flutuam. --d = atraso. */
+@keyframes nuvi-rise-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nuvi-tick-in {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes nuvi-float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+.nuvi-rise { animation: nuvi-rise-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both; }
+.nuvi-tick { animation: nuvi-tick-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0ms) both; }
+.nuvi-float { animation: nuvi-float-y 4.5s ease-in-out var(--d, 0ms) infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .nuvi-sheet,
   .nuvi-pop,
   .nuvi-welcome,
+  .nuvi-rise,
+  .nuvi-tick,
+  .nuvi-float,
   .nuvi-step { animation: none; }
 }
 
@@ -707,7 +727,7 @@ html[data-theme="dark"] input.nuvi-check:focus-visible {
 /* Slider com a parte escolhida a azul (idade do criador). Usa --fill: 0%–100%. */
 .nuvi-range-fill {
   height: 10px;
-  background: linear-gradient(to right, #2684e6 var(--fill, 0%), color-mix(in srgb, #4ea7eb 22%, transparent) var(--fill, 0%));
+  background: linear-gradient(to right, #4ea7eb var(--fill, 0%), color-mix(in srgb, #4ea7eb 18%, transparent) var(--fill, 0%));
 }
 .nuvi-range-fill::-webkit-slider-thumb {
   width: 30px;

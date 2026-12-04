@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -11,6 +10,7 @@ import {
   Clock01Icon,
   Edit02Icon,
   Location01Icon,
+  PlayIcon,
   Search01Icon,
   Tick02Icon,
   UserGroupIcon,
@@ -288,14 +288,11 @@ function Wizard({ defaultName }: { defaultName: string }) {
 /** Botão principal ainda sem efeito: cinzento, para não parecer avariado. */
 const idleBtn = "!cursor-not-allowed !bg-none !bg-(--nv-fill) !text-(--nv-text-2) !shadow-none";
 
-/** O cartão do onboarding sobre o céu da Nuvi: logótipo em cima, conteúdo e botão dentro do cartão. */
+/** O cartão do onboarding sobre o céu da Nuvi: conteúdo e botão dentro do cartão. */
 function Frame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
   return (
     <div className="relative z-10 flex min-h-dvh flex-col px-3 pt-4 pb-3 sm:px-6 sm:pt-7 sm:pb-10">
-      <div className="mx-auto w-full max-w-[600px] px-2">
-        <Image src="/Logo-icon.svg" alt="Nuvi" width={250} height={167} priority unoptimized className="h-10 w-auto sm:h-11" />
-      </div>
-      <div className="sq mx-auto mt-4 flex w-full max-w-[600px] flex-1 flex-col rounded-[32px] bg-(--nv-solid)/92 p-5 shadow-[0_0_0_0.5px_rgba(15,23,42,0.08),0_30px_80px_-30px_rgba(0,70,150,0.45)] backdrop-blur-xl sm:mt-8 sm:flex-none sm:p-9">
+      <div className="sq mx-auto mt-2 flex w-full max-w-[600px] flex-1 flex-col rounded-[32px] bg-(--nv-solid)/92 p-5 shadow-[0_0_0_0.5px_rgba(15,23,42,0.08),0_30px_80px_-30px_rgba(0,70,150,0.45)] backdrop-blur-xl sm:mt-10 sm:flex-none sm:p-9">
         <div className="flex flex-1 flex-col">{children}</div>
         <div className="mt-6 flex flex-col items-center gap-3">{footer}</div>
       </div>
@@ -309,7 +306,7 @@ const choiceCls = (sel: boolean) =>
   `sq flex min-h-[58px] cursor-pointer items-center gap-3 rounded-[18px] px-3.5 text-left text-[14.5px] font-semibold transition-all ${
     sel
       ? "bg-(--nv-accent-soft) text-(--nv-text) shadow-[0_0_0_2px_#4EA7EB]"
-      : "bg-(--nv-bg) text-(--nv-text) shadow-[0_0_0_1px_var(--nv-line)] hover:bg-(--nv-fill)"
+      : "bg-white text-(--nv-text) shadow-[0_1px_2px_rgba(15,40,80,0.05),0_6px_18px_-8px_rgba(0,70,150,0.22)] hover:shadow-[0_1px_2px_rgba(15,40,80,0.06),0_10px_24px_-8px_rgba(0,70,150,0.3)] dark:bg-(--nv-fill) dark:shadow-none"
   }`;
 
 function ChoiceIcon({ icon, selected }: { icon: typeof UserIcon; selected: boolean }) {
@@ -329,7 +326,7 @@ function RoundIcon({ icon }: { icon: typeof UserIcon }) {
   return (
     <span
       aria-hidden
-      className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[linear-gradient(180deg,#5DB6F5,#0076E8)] text-white shadow-[inset_0_-4px_0_rgba(0,0,0,0.12),0_14px_30px_-12px_rgba(0,118,232,0.7)]"
+      className="nuvi-tick mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-nuvi text-white shadow-[0_14px_30px_-12px_rgba(78,167,235,0.85)]"
     >
       <HugeiconsIcon icon={icon} size={30} strokeWidth={2} />
     </span>
@@ -440,8 +437,12 @@ function Explainer({
           {title}
         </h1>
         <ul className="mt-5 flex flex-col gap-2.5">
-          {points.map((p) => (
-            <li key={p} className="flex items-start gap-3 rounded-[16px] bg-(--nv-bg) px-4 py-3 text-[14.5px] font-medium text-(--nv-text-2)">
+          {points.map((p, i) => (
+            <li
+              key={p}
+              className="nuvi-rise flex items-start gap-3 rounded-[16px] bg-white px-4 py-3 text-[14.5px] font-medium text-(--nv-text-2) shadow-[0_1px_2px_rgba(15,40,80,0.05),0_6px_18px_-8px_rgba(0,70,150,0.22)] dark:bg-(--nv-fill) dark:shadow-none"
+              style={{ "--d": `${450 + i * 110}ms` } as React.CSSProperties}
+            >
               <HugeiconsIcon icon={CheckmarkCircle02Icon} size={20} strokeWidth={2} className="mt-px shrink-0 text-(--nv-accent)" />
               {p}
             </li>
@@ -454,20 +455,60 @@ function Explainer({
 
 const artCard = "lg-surface sq rounded-[24px] p-4 shadow-[0_24px_50px_-28px_rgba(0,80,160,0.55)]";
 
+/** Conta de 0 até `target` (as ilustrações ganham vida). Com "reduzir movimento", mostra logo o fim. */
+function useCountUp(target: number, ms: number, delay = 0) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setTimeout(() => {
+      if (reduce) return setN(target);
+      const start = performance.now();
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - start) / ms);
+        setN(Math.round(target * (1 - Math.pow(1 - p, 3))));
+        if (p < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }, reduce ? 0 : delay);
+    return () => {
+      clearTimeout(t);
+      cancelAnimationFrame(raf);
+    };
+  }, [target, ms, delay]);
+  return n;
+}
+
 /** Um vídeo aprovado e o valor ganho. Ilustração: não são dados reais. */
 function ArtApproved() {
+  const kz = useCountUp(15000, 900, 350);
   return (
     <div className="relative flex items-end justify-center gap-3">
-      <div className="sq relative h-[190px] w-[128px] -rotate-3 overflow-hidden rounded-[26px] bg-[linear-gradient(165deg,#9fd3ff,#2f8fe0_55%,#0b4f9c)] shadow-[0_24px_50px_-24px_rgba(0,80,160,0.7)] ring-4 ring-white/80 dark:ring-white/10">
-        <span className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-1.5 rounded-full bg-white py-1.5 text-[12px] font-bold text-(--nv-success)">
-          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.4} />
-          Aprovado
-        </span>
+      <div className="nuvi-rise">
+        <div className="nuvi-float sq relative h-[190px] w-[128px] -rotate-3 overflow-hidden rounded-[26px] bg-[linear-gradient(165deg,#9fd3ff,#4EA7EB_55%,#1f78c8)] shadow-[0_24px_50px_-24px_rgba(0,80,160,0.7)] ring-4 ring-white/80 dark:ring-white/10">
+          <span className="absolute top-1/2 left-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/30 text-white backdrop-blur-sm">
+            <HugeiconsIcon icon={PlayIcon} size={20} strokeWidth={2.2} />
+          </span>
+          <span
+            className="nuvi-tick absolute inset-x-3 bottom-3 flex items-center justify-center gap-1.5 rounded-full bg-white py-1.5 text-[12px] font-bold text-(--nv-success)"
+            style={{ "--d": "650ms" } as React.CSSProperties}
+          >
+            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.4} />
+            Aprovado
+          </span>
+        </div>
       </div>
-      <div className={`${artCard} w-[170px] rotate-2`}>
-        <p className="text-[12px] font-semibold text-(--nv-text-2)">Por vídeo</p>
-        <p className="mt-1 text-[22px] font-bold tracking-[-0.02em] tabular-nums">15 000 Kz</p>
-        <p className="mt-3 inline-flex rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-(--nv-success)">+ 3 aprovados</p>
+      <div className="nuvi-rise" style={{ "--d": "180ms" } as React.CSSProperties}>
+        <div className={`${artCard} nuvi-float w-[170px] rotate-2`} style={{ "--d": "1.2s" } as React.CSSProperties}>
+          <p className="text-[12px] font-semibold text-(--nv-text-2)">Por vídeo</p>
+          <p className="mt-1 text-[22px] font-bold tracking-[-0.02em] tabular-nums">{kz.toLocaleString("pt-PT")} Kz</p>
+          <p
+            className="nuvi-tick mt-3 inline-flex rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-(--nv-success)"
+            style={{ "--d": "1000ms" } as React.CSSProperties}
+          >
+            + 3 aprovados
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -475,25 +516,31 @@ function ArtApproved() {
 
 /** Um mês com dias publicados. Ilustração. */
 function ArtCalendar() {
-  const posted = new Set([1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15, 16, 17, 19, 20]);
+  const order = [1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15, 16, 17, 19, 20];
+  const posted = new Set(order);
+  const STEP = 70;
+  const count = useCountUp(order.length, order.length * STEP, 250);
   return (
-    <div className={`${artCard} mx-auto max-w-[300px]`}>
+    <div className={`${artCard} nuvi-rise mx-auto max-w-[300px]`}>
       <div className="flex items-center gap-2.5">
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FF9500]/15 text-[#FF9500]">
           <HugeiconsIcon icon={Calendar03Icon} size={20} strokeWidth={2} />
         </span>
-        <p className="text-[26px] font-bold tabular-nums">15</p>
+        <p className="w-8 text-[26px] font-bold tabular-nums">{count}</p>
         <p className="text-[13px] font-semibold text-(--nv-text-2)">dias publicados</p>
       </div>
       <div className="mt-3 grid grid-cols-7 gap-1.5">
         {Array.from({ length: 21 }, (_, i) => i + 1).map((d) => (
-          <span
-            key={d}
-            className={`flex aspect-square items-center justify-center rounded-[8px] text-[10.5px] font-bold ${
-              posted.has(d) ? "bg-[linear-gradient(160deg,#5DB6F5,#0076E8)] text-white" : "bg-(--nv-fill) text-(--nv-text-2)"
-            }`}
-          >
+          <span key={d} className="relative flex aspect-square items-center justify-center rounded-[8px] bg-(--nv-fill) text-[10.5px] font-bold text-(--nv-text-2)">
             {d}
+            {posted.has(d) && (
+              <span
+                className="nuvi-tick absolute inset-0 flex items-center justify-center rounded-[8px] bg-nuvi text-white"
+                style={{ "--d": `${250 + order.indexOf(d) * STEP}ms` } as React.CSSProperties}
+              >
+                {d}
+              </span>
+            )}
           </span>
         ))}
       </div>
@@ -520,7 +567,7 @@ function ArtWallet() {
         <AppIcon id="afrimoney" size={24} />
         <span className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-(--nv-text-2)">
           <HugeiconsIcon icon={Clock01Icon} size={13} strokeWidth={2} />
-          Levantamentos em breve
+          Levantas quando quiseres
         </span>
       </div>
     </div>
