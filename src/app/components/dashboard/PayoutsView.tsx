@@ -267,7 +267,7 @@ export default function PayoutsView() {
             </ul>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center px-4 py-14 text-center">
-              <GlassIcon name={tab === "pendentes" ? "wallet" : tab === "historico" ? "tick" : "info"} />
+              <GlassIcon name={tab === "pendentes" ? "wallet" : tab === "historico" ? "receipt" : "info"} />
               <h2 className="mt-5 text-[20px] font-bold tracking-[-0.025em] text-(--nv-text)">
                 {noMatch
                   ? "Nada encontrado"

@@ -52,7 +52,7 @@ export default function LevelView({ tab }: { tab: "perfil" | "progresso" }) {
   const badges: Badge[] = [
     { icon: "profile", title: "Perfil completo", text: "Foto, nichos, redes e província", done: profileDone },
     { icon: "megaphone", title: "Primeira candidatura", text: "Candidata-te a uma campanha", done: apps.length > 0 },
-    { icon: "tick", title: "Escolhido por uma marca", text: "Uma marca aceita-te", done: apps.some((a) => a.status === "aceite") },
+    { icon: "handshake", title: "Escolhido por uma marca", text: "Uma marca aceita-te", done: apps.some((a) => a.status === "aceite") },
     { icon: "video", title: "Primeiro vídeo aprovado", text: "A marca aprova o teu vídeo", done: approved > 0 },
     { icon: "clock", title: "3 dias seguidos", text: "Entrega vídeos 3 dias seguidos", done: earnings.streakDays >= 3 },
     { icon: "kwanza", title: "Primeiro pagamento", text: "Recebe pela Nuvi", done: earnings.paidKz > 0 },
