@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -112,22 +112,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     const t = setTimeout(markCampaignSeen, 6000);
     return () => clearTimeout(t);
   }, [campaign?.justCreated]);
-  const topRef = useRef<HTMLDivElement>(null);
-  const [scrolled, setScrolled] = useState(false);
-
-  // Estado de scroll: a tab bar mobile passa a liquid glass ao rolar.
-  useEffect(() => {
-    const scroller = topRef.current?.parentElement;
-    if (!scroller) return;
-    const onScroll = () => setScrolled(scroller.scrollTop > 4 || window.scrollY > 4);
-    onScroll();
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      scroller.removeEventListener("scroll", onScroll);
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, []);
 
   // ⌘K / Ctrl+K abre e fecha a pesquisa
   useEffect(() => {
@@ -218,7 +202,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             />
 
             <div className="nuvi-scroll relative flex flex-1 flex-col lg:min-h-0 lg:overflow-y-auto">
-              <div ref={topRef} aria-hidden className="h-px" />
               {/* Header */}
               <header className="relative z-30 -mt-px px-4 py-4 sm:px-6 lg:px-8">
                 <div className="relative mx-auto flex max-w-[1360px] items-center gap-4">
@@ -274,7 +257,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           </div>
         </div>
 
-        <MobileTabBar active={active} scrolled={scrolled} onTrial={() => setTrialOpen(true)} />
+        <MobileTabBar active={active} onTrial={() => setTrialOpen(true)} />
 
         {campaign?.justCreated && (
           <div

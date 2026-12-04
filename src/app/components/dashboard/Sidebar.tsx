@@ -275,7 +275,7 @@ export function Sidebar({
 }
 
 /** Tab bar flutuante em vidro (mobile): o essencial + "Mais". */
-export function MobileTabBar({ active, scrolled = false, onTrial }: SidebarProps & { scrolled?: boolean; onTrial: () => void }) {
+export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () => void }) {
   const items = useNavItems();
   const trial = useTrial();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -301,7 +301,7 @@ export function MobileTabBar({ active, scrolled = false, onTrial }: SidebarProps
 
   const tab = (isActive: boolean) =>
     `relative flex h-12 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors ${
-      isActive ? "bg-[#4EA7EB]/10 text-[#0076E8]" : "text-(--nv-text-2)"
+      isActive ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_10px_rgba(255,255,255,0.4)]" : "text-(--nv-text)"
     }`;
 
   return (
@@ -360,16 +360,12 @@ export function MobileTabBar({ active, scrolled = false, onTrial }: SidebarProps
       <nav
         aria-label="Navegação principal"
         className="flex items-center gap-1 rounded-full px-1.5 py-1.5"
+        // Igual à barra da área do criador.
         style={{
-          // Em repouso: vidro claro. Ao rolar: liquid glass mais transparente,
-          // com mais desfoque e saturação, deixando ver o conteúdo por baixo.
-          background: scrolled ? "linear-gradient(180deg, var(--nv-tab-a), var(--nv-tab-b))" : "var(--nv-tab-rest)",
-          backdropFilter: scrolled ? "blur(22px) saturate(200%)" : "blur(16px) saturate(160%)",
-          WebkitBackdropFilter: scrolled ? "blur(22px) saturate(200%)" : "blur(16px) saturate(160%)",
-          boxShadow: scrolled
-            ? "inset 0 1px 0 var(--nv-glass-edge), 0 0 0 0.5px var(--nv-line), 0 12px 30px -10px var(--nv-shadow)"
-            : "inset 0 1px 0 var(--nv-glass-edge), 0 0 0 0.5px var(--nv-hairline), 0 8px 24px -12px var(--nv-shadow)",
-          transition: "background 300ms ease, box-shadow 300ms ease",
+          background: "var(--nv-tab-rest)",
+          backdropFilter: "blur(16px) saturate(160%)",
+          WebkitBackdropFilter: "blur(16px) saturate(160%)",
+          boxShadow: "inset 0 1px 0 var(--nv-glass-edge), 0 0 0 0.5px var(--nv-hairline), 0 8px 24px -12px var(--nv-shadow)",
         }}
       >
         {primary.map((item) => {
@@ -378,7 +374,11 @@ export function MobileTabBar({ active, scrolled = false, onTrial }: SidebarProps
             <Link key={item.key} href={hrefOf(item.key)} aria-current={isActive ? "page" : undefined} className={tab(isActive)}>
               <HugeiconsIcon icon={item.icon} size={21} strokeWidth={isActive ? 1.9 : 1.6} />
               {item.label}
-              {item.count && <span className={`${cornerBadge} top-0.5 left-[calc(50%+5px)]`}>{item.badge}</span>}
+              {item.count && item.badge && (
+                <span className="absolute top-1 right-[calc(50%-20px)] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10.5px] font-bold text-white tabular-nums ring-2 ring-(--nv-solid)">
+                  {item.badge}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -392,7 +392,7 @@ export function MobileTabBar({ active, scrolled = false, onTrial }: SidebarProps
         >
           <HugeiconsIcon icon={MoreHorizontalIcon} size={21} strokeWidth={1.9} />
           Mais
-          {moreBadge && <span className="absolute top-1.5 right-[calc(50%-14px)] h-2 w-2 rounded-full bg-[#4EA7EB] ring-2 ring-(--nv-solid)" />}
+          {moreBadge && <span className="absolute top-1.5 right-[calc(50%-14px)] h-2 w-2 rounded-full bg-[#FF3B30] ring-2 ring-(--nv-solid)" />}
         </button>
       </nav>
     </div>
