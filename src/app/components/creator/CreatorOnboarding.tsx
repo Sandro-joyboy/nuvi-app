@@ -8,13 +8,8 @@ import {
   Calendar03Icon,
   CheckmarkCircle02Icon,
   Clock01Icon,
-  Edit02Icon,
-  Location01Icon,
   PlayIcon,
-  Search01Icon,
   Tick02Icon,
-  UserGroupIcon,
-  UserIcon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import AppIcon, { type AppId } from "@/app/components/AppIcon";
@@ -25,7 +20,28 @@ import { Notice, PrimaryButton } from "@/app/components/auth/ui";
 import { MAX_AGE, MAX_NICHES, MIN_AGE, NICHES, SOURCES, type NicheId, type OpenCampaign, type SourceId } from "@/lib/creator-model";
 import { useHydrated } from "@/app/components/onboarding/campaign";
 import { applyTo, saveProfile, useOpenCampaigns } from "./data";
-import { CampaignThumb, NICHE_ICON, Pay } from "./parts";
+import { CampaignThumb, Pay } from "./parts";
+import GlassIcon from "@/app/components/dashboard/GlassIcon";
+import type { JiggiconComponent } from "jiggicons-react";
+import Airplane from "jiggicons-react/icons/airplane";
+import Book from "jiggicons-react/icons/book";
+import Briefcase from "jiggicons-react/icons/briefcase";
+import Camera from "jiggicons-react/icons/camera";
+import Confetti3 from "jiggicons-react/icons/confetti";
+import Diamond from "jiggicons-react/icons/diamond";
+import Feather from "jiggicons-react/icons/feather";
+import Food from "jiggicons-react/icons/food";
+import Globe from "jiggicons-react/icons/globe";
+import Handshake from "jiggicons-react/icons/handshake";
+import Heart from "jiggicons-react/icons/heart";
+import Home from "jiggicons-react/icons/home";
+import Laptop from "jiggicons-react/icons/laptop";
+import Megaphone from "jiggicons-react/icons/megaphone";
+import Money from "jiggicons-react/icons/money";
+import MusicNote2 from "jiggicons-react/icons/music-note-2";
+import Phone from "jiggicons-react/icons/phone";
+import Pin from "jiggicons-react/icons/pin";
+import Star from "jiggicons-react/icons/star";
 
 const STEPS = ["nome", "idade", "nichos", "marcas", "rotina", "kwanzas", "origem", "campanhas"] as const;
 const LAST_QUESTION = STEPS.indexOf("origem");
@@ -37,12 +53,30 @@ const APP_SOURCES: Partial<Record<SourceId, AppId>> = {
   youtube: "youtube",
   whatsapp: "whatsapp",
 };
-const OTHER_SOURCE_ICON: Partial<Record<SourceId, typeof UserIcon>> = {
-  amigo: UserGroupIcon,
-  marca: Wallet01Icon,
-  google: Search01Icon,
-  evento: Location01Icon,
-  outro: Edit02Icon,
+const OTHER_SOURCE_ICON: Partial<Record<SourceId, JiggiconComponent>> = {
+  amigo: Handshake,
+  marca: Briefcase,
+  google: Globe,
+  evento: Pin,
+  outro: Feather,
+};
+
+// Ícones de vidro da Jiggicons para os nichos.
+const NICHE_GLASS: Record<NicheId, JiggiconComponent> = {
+  social: Phone,
+  financas: Money,
+  entretenimento: Confetti3,
+  musica: MusicNote2,
+  saude: Heart,
+  educacao: Book,
+  viagens: Airplane,
+  estilo: Star,
+  tecnologia: Laptop,
+  foto: Camera,
+  comida: Food,
+  familia: Home,
+  moda: Diamond,
+  outros: Megaphone,
 };
 
 interface Answers {
@@ -310,15 +344,15 @@ const choiceCls = (sel: boolean) =>
       : "bg-white text-(--nv-text) shadow-[0_1px_2px_rgba(15,40,80,0.05),0_6px_18px_-8px_rgba(0,70,150,0.22)] hover:shadow-[0_1px_2px_rgba(15,40,80,0.06),0_10px_24px_-8px_rgba(0,70,150,0.3)] dark:bg-(--nv-fill) dark:shadow-none"
   }`;
 
-function ChoiceIcon({ icon, selected }: { icon: typeof UserIcon; selected: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
-        selected ? "bg-nuvi text-white" : "bg-(--nv-accent-soft) text-[#4EA7EB]"
-      }`}
-    >
-      <HugeiconsIcon icon={selected ? Tick02Icon : icon} size={16} strokeWidth={2.1} />
+/** Ícone de vidro da Jiggicons; escolhido, passa a um visto no círculo azul. */
+function ChoiceIcon({ icon: Icon, selected }: { icon: JiggiconComponent; selected: boolean }) {
+  return selected ? (
+    <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-nuvi text-white">
+      <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2.1} />
+    </span>
+  ) : (
+    <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center">
+      <Icon variant="glass" size={28} />
     </span>
   );
 }
@@ -400,7 +434,7 @@ export function NichePicker({ value, onChange }: { value: NicheId[]; onChange: (
             onClick={() => onChange(sel ? value.filter((x) => x !== n.id) : [...value, n.id])}
             className={`${choiceCls(sel)} disabled:cursor-not-allowed disabled:opacity-70 disabled:[&_span:first-child]:bg-(--nv-fill) disabled:[&_span:first-child]:text-(--nv-text-2)`}
           >
-            <ChoiceIcon icon={NICHE_ICON[n.id]} selected={sel} />
+            <ChoiceIcon icon={NICHE_GLASS[n.id]} selected={sel} />
             <span className="truncate">{n.label}</span>
           </button>
         );
@@ -665,9 +699,7 @@ function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
             </div>
           ) : (
             <div className="lg-surface sq flex flex-col items-center rounded-[24px] px-6 py-10 text-center">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-(--nv-accent-soft) text-(--nv-accent)">
-                <HugeiconsIcon icon={Clock01Icon} size={26} strokeWidth={2} />
-              </span>
+              <GlassIcon name="clock" size={65} />
               <p className="mt-4 text-[16px] font-bold">
                 {error ? "Não foi possível carregar as campanhas" : "As marcas ainda estão a preparar as campanhas"}
               </p>

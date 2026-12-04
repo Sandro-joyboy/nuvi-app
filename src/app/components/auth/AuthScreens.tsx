@@ -22,14 +22,13 @@ const ROLES: { id: Role; label: string }[] = [
 ];
 
 export function LoginScreen() {
-  const [codeStep, setCodeStep] = useState(false);
   const [picked, setPicked] = useState<Role | null>(null);
   const next = useQueryParam("next");
   // Quem vinha de uma página do criador já encontra "Criador" escolhido.
   const role: Role = picked ?? (safeNext(next, "criador", "") ? "criador" : "marca");
 
   return (
-    <AuthShell back={{ href: "/" }} logo={!codeStep} corner={<ThemeToggle />} sky>
+    <AuthShell back={{ href: "/" }} logo corner={<ThemeToggle />} sky>
       <EmailCodeFlow
         title="Entrar na Nuvi"
         subtitle="Entra com o Google ou recebe um código no teu e-mail. Sem senhas."
@@ -59,7 +58,6 @@ export function LoginScreen() {
             <GoogleButton intent="login" role={role} />
           </div>
         }
-        onStepChange={(s) => setCodeStep(s === "code")}
         below={
           <p className="text-center text-[13.5px] text-(--nv-text-3)">
             Novo na Nuvi?{" "}
@@ -95,11 +93,10 @@ const COPY = {
 } as const;
 
 export function SignupScreen({ role }: { role: Role }) {
-  const [codeStep, setCodeStep] = useState(false);
   const c = COPY[role];
 
   return (
-    <AuthShell back={{ href: "/" }} logo={!codeStep} corner={<ThemeToggle />} sky>
+    <AuthShell back={{ href: "/" }} logo corner={<ThemeToggle />} sky>
       <EmailCodeFlow
         eyebrow={c.eyebrow}
         title={c.title}
@@ -119,7 +116,6 @@ export function SignupScreen({ role }: { role: Role }) {
           if (twoFactor) enter(homeOf(role), true);
           else open(role === "marca" ? "/onboarding" : "/criador/onboarding");
         }}
-        onStepChange={(s) => setCodeStep(s === "code")}
         below={
           <div className="flex flex-col items-center gap-1.5 text-[13.5px] text-(--nv-text-3)">
               <p>

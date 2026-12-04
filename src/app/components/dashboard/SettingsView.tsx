@@ -827,7 +827,7 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
             alt="Moco"
             width={56}
             height={56}
-            className="sq h-14 w-14 shrink-0 rounded-[16px] shadow-[0_8px_20px_-8px_rgba(10,92,255,0.6)]"
+            className="sq h-14 w-14 shrink-0 rounded-[16px]"
           />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
