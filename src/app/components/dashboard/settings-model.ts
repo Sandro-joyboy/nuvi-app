@@ -44,6 +44,8 @@ export interface WorkspaceSettings {
   twoFactor: boolean;
   companyName: string;
   companyLogo: string | null;
+  /** O que a marca faz, em poucas linhas (os criadores veem). */
+  companyAbout: string;
   companyStage: CompanyStage;
   website: string;
   phone: string;
@@ -76,6 +78,7 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   twoFactor: false,
   companyName: "",
   companyLogo: null,
+  companyAbout: "",
   companyStage: "",
   website: "",
   phone: "",

@@ -58,7 +58,7 @@ export async function getProfile(accountId: string): Promise<CreatorProfileData 
   };
 }
 
-/** O que o browser pode mudar no perfil, já validado. `avatar` undefined = não mexer. */
+/** O que o browser pode mudar no perfil, já validado. `avatar` e `platforms` undefined = não mexer. */
 function cleanProfile(body: Record<string, unknown>) {
   const name = text(body.name, 60).replace(/\s+/g, " ").trim();
   if (name.length < 2) throw new ApiError(400, "Escreve o teu nome.");
@@ -68,7 +68,8 @@ function cleanProfile(body: Record<string, unknown>) {
   if (niches.length === 0 || niches.length > MAX_NICHES) throw new ApiError(400, `Escolhe de 1 a ${MAX_NICHES} nichos.`);
   const source = SOURCES.some((s) => s.id === body.source) ? (body.source as string) : null;
   const province = PROVINCES.includes(body.province as string) ? (body.province as string) : "";
-  const platforms = PLATFORMS.map((p) => p.id).filter((id) => Array.isArray(body.platforms) && body.platforms.includes(id));
+  // As redes vêm das ligações oficiais (Conectar); o formulário só as muda se as mandar.
+  const platforms = Array.isArray(body.platforms) ? PLATFORMS.map((p) => p.id).filter((id) => (body.platforms as unknown[]).includes(id)) : undefined;
   const avatar = body.avatar === undefined ? undefined : image(body.avatar, 1_400_000);
   return { name, birthYear: new Date().getFullYear() - Math.min(age, MAX_AGE), niches, source, province, platforms, avatar };
 }
@@ -103,7 +104,7 @@ export async function saveProfile(accountId: string, body: Record<string, unknow
            niches = excluded.niches,
            source = coalesce(c.source, excluded.source),
            location = excluded.location,
-           platforms = excluded.platforms,
+           platforms = case when $12 then excluded.platforms else c.platforms end,
            avatar = case when $11 then excluded.avatar else c.avatar end,
            card = c.card || excluded.card,
            listed = true,
@@ -117,10 +118,11 @@ export async function saveProfile(accountId: string, body: Record<string, unknow
           p.niches,
           p.source,
           p.province,
-          p.platforms,
+          p.platforms ?? [],
           p.avatar ?? null,
           JSON.stringify(card),
           p.avatar !== undefined,
+          p.platforms !== undefined,
         ],
       );
       return;
@@ -378,6 +380,7 @@ export async function earnings(accountId: string) {
     unreadMessages: number;
     waitingRequests: number;
     toPublish: number;
+    invites: number;
     rating: number;
     ratings: number;
     withdrawn: string;
@@ -399,6 +402,9 @@ export async function earnings(accountId: string) {
           where c.creator_id = $1 and c.creator_hidden_at is null and m.sender = 'marca' and m.created_at > c.creator_read_at) as "unreadMessages",
        (select count(*)::int from nuvi.creator_requests r where r.creator_id = $1 and r.status = 'criador') as "waitingRequests",
        (select count(*)::int from nuvi.submissions s where s.creator_id = $1 and s.status = 'aprovada' and s.post_url is null) as "toPublish",
+       (select count(*)::int from nuvi.campaign_invites i join nuvi.campaigns ca on ca.id = i.campaign_id
+          where i.creator_id = $1 and ca.ready and not ca.archived and ${CAMPAIGN_LIVE}
+            and not exists (select 1 from nuvi.applications a where a.campaign_id = ca.id and a.creator_id = $1)) as invites,
        (select coalesce(avg(rating), 0)::float8 from nuvi.submissions where creator_id = $1 and rating is not null) as rating,
        (select count(*)::int from nuvi.submissions where creator_id = $1 and rating is not null) as ratings,
        (select coalesce(sum(amount_kz), 0) from nuvi.withdrawals where creator_id = $1 and status <> 'recusado') as withdrawn`,
@@ -422,6 +428,8 @@ export async function earnings(accountId: string) {
     unread: r.unread,
     unreadMessages: r.unreadMessages,
     toPublish: r.toPublish,
+    /** Convites de marcas ainda por responder (o número em Explorar). */
+    invites: r.invites,
     rating: Math.round(r.rating * 10) / 10,
     ratings: r.ratings,
   };

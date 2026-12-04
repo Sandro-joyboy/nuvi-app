@@ -79,6 +79,8 @@ export interface Earnings {
   unread: number;
   unreadMessages: number;
   toPublish: number;
+  /** Convites de marcas ainda por responder. */
+  invites: number;
   rating: number;
   ratings: number;
   todo: TodoItem[];
@@ -214,5 +216,18 @@ export interface SocialAccount {
   refreshedAt: string;
 }
 
-export const useSocial = () => useCreatorApi<{ meta: boolean; items: SocialAccount[] }>("/api/creator/social");
+export const useSocial = () =>
+  useCreatorApi<{ meta: boolean; available: Record<SocialAccount["platform"], boolean>; items: SocialAccount[] }>("/api/creator/social");
+/** Uma publicação do Instagram ligado (lida da Meta, nunca guardada). */
+export interface SocialPost {
+  id: string;
+  kind: "imagem" | "video" | "album";
+  image: string | null;
+  url: string;
+  caption: string;
+  at: string;
+  likes: number | null;
+  comments: number | null;
+}
+export const usePosts = () => useCreatorApi<{ meta: boolean; connected: boolean; items: SocialPost[] }>("/api/creator/social/posts");
 export const disconnectSocial = (platform: string) => api<null>("DELETE", `/api/creator/social/${platform}`);

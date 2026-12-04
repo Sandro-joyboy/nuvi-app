@@ -19,7 +19,8 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  // As publicações do Instagram ligado (separador "Postagens" do perfil) vêm do CDN da Meta.
+  "img-src 'self' data: blob: https://*.cdninstagram.com https://*.fbcdn.net",
   `media-src 'self' blob:${storage}`,
   "font-src 'self'",
   `connect-src 'self'${storage}${dev ? " ws: wss:" : ""}`,

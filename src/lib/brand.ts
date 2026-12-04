@@ -111,9 +111,28 @@ export function brandRoute<P extends Params = Params>(
   };
 }
 
+/** A empresa é da conta, ou foi partilhada com ela (equipa) e aparece com a chave do convite. */
 async function findCompany(accountId: string, key: string): Promise<string | null> {
-  const { rows } = await query<{ id: string }>("select id from nuvi.companies where account_id = $1 and key = $2", [accountId, key]);
+  const { rows } = await query<{ id: string }>(
+    `select id from nuvi.companies where account_id = $1 and key = $2
+     union all
+     select company_id from nuvi.team_members where account_id = $1 and member_key = $2
+     limit 1`,
+    [accountId, key]
+  );
   return rows[0]?.id ?? null;
+}
+
+/** Quem é a pessoa nesta empresa: a dona, ou um membro da equipa com a sua função. */
+export async function roleIn(accountId: string, companyId: string): Promise<"dono" | "admin" | "gestor" | null> {
+  const { rows } = await query<{ role: "dono" | "admin" | "gestor" }>(
+    `select 'dono' as role from nuvi.companies where id = $2 and account_id = $1
+     union all
+     select role from nuvi.team_members where company_id = $2 and account_id = $1
+     limit 1`,
+    [accountId, companyId]
+  );
+  return rows[0]?.role ?? null;
 }
 
 /** Limite de linhas por empresa, para uma conta não encher a base de dados. Não conta a própria linha. */

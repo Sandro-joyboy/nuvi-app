@@ -22,11 +22,15 @@ interface AuthShellProps {
   logo?: boolean;
   /** Controlo no canto superior direito (ex.: tema claro/escuro). */
   corner?: ReactNode;
+  /** Fundo do céu da Nuvi (o mesmo da área do criador), com o conteúdo num cartão. */
+  sky?: boolean;
 }
 
 const WIDTHS = { sm: "max-w-[400px]", md: "max-w-[560px]", lg: "max-w-[760px]" };
 
-export function AuthShell({ children, back, aside, width = "sm", footer = true, logo = true, corner }: AuthShellProps) {
+export function AuthShell(props: AuthShellProps) {
+  if (props.sky) return <SkyShell {...props} />;
+  const { children, back, aside, width = "sm", footer = true, logo = true, corner } = props;
   return (
     <div className="nuvi-ui relative flex min-h-dvh flex-col bg-(--nv-panel) font-sans text-(--nv-text)">
       {/* Luz ambiente — a mesma do painel */}
@@ -56,11 +60,70 @@ export function AuthShell({ children, back, aside, width = "sm", footer = true, 
 
       {footer && (
         <footer className="relative z-10 flex items-center justify-center gap-4 pb-6 text-[12.5px] text-(--nv-text-3)">
-          <Link href="/termos" className="hover:text-(--nv-text)">Termos</Link>
-          <span aria-hidden>·</span>
-          <Link href="/privacidade" className="hover:text-(--nv-text)">Privacidade</Link>
+          <LegalLinks />
         </footer>
       )}
+    </div>
+  );
+}
+
+function LegalLinks({ className = "hover:text-(--nv-text)" }: { className?: string }) {
+  return (
+    <>
+      <Link href="/termos" className={className}>
+        Termos
+      </Link>
+      <span aria-hidden>·</span>
+      <Link href="/privacidade" className={className}>
+        Privacidade
+      </Link>
+    </>
+  );
+}
+
+/**
+ * Entrada com o céu da Nuvi (o mesmo da área do criador).
+ * Telemóvel: o céu em cima e o conteúdo numa folha que sobe do fundo, como numa app.
+ * Computador: um cartão ao centro, com a relva à vista por baixo.
+ */
+function SkyShell({ children, back, aside, width = "sm", footer = true, logo = true, corner }: AuthShellProps) {
+  return (
+    <div className="nuvi-ui relative flex min-h-dvh flex-col bg-(--nv-panel) font-sans text-(--nv-text) sm:bg-[#4FA9EE]">
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden">
+        <div className="absolute inset-0 bg-[#4FA9EE] bg-[url(/LP.svg)] bg-cover bg-[50%_100%] bg-no-repeat" />
+        <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,rgba(8,20,36,0.86),rgba(10,24,42,0.78))] dark:block" />
+      </div>
+
+      {back && (
+        <div className="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 z-20 sm:top-6 sm:left-8">
+          <BackButton {...back} />
+        </div>
+      )}
+      {corner && <div className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-20 sm:top-6 sm:right-8">{corner}</div>}
+
+      <main className="relative z-10 flex flex-1 flex-col pt-[max(6.5rem,16dvh)] sm:items-center sm:justify-center sm:px-4 sm:py-24">
+        <div
+          className={`nuvi-rise-sheet sq mt-auto w-full ${WIDTHS[width]} rounded-t-[32px] bg-(--nv-panel) px-5 pt-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-18px_rgba(0,50,110,0.45)] sm:mt-0 sm:rounded-[30px] sm:px-8 sm:py-9 sm:shadow-[0_0_0_0.5px_var(--nv-line),0_30px_70px_-30px_rgba(0,60,130,0.55)]`}
+        >
+          {logo && (
+            <div className="mb-5 sm:mb-7">
+              <Logo wordmark={false} size="lg" />
+            </div>
+          )}
+          {children}
+          {aside && <div className="mt-7 text-center text-[13.5px] text-(--nv-text-3)">{aside}</div>}
+          {footer && (
+            <div className="mt-7 flex items-center justify-center gap-4 text-[12.5px] text-(--nv-text-3) sm:hidden">
+              <LegalLinks />
+            </div>
+          )}
+        </div>
+        {footer && (
+          <footer className="mt-6 hidden items-center justify-center gap-4 text-[12.5px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,40,20,0.5)] sm:flex">
+            <LegalLinks className="hover:underline" />
+          </footer>
+        )}
+      </main>
     </div>
   );
 }

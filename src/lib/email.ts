@@ -1,3 +1,4 @@
+import "server-only";
 import nodemailer from "nodemailer";
 
 // Logotipo completo oficial da Nuvi em branco (@3x Retina PNG em memória) para renderizar inline no topo do e-mail (compatível com Gmail/Outlook/Apple Mail)

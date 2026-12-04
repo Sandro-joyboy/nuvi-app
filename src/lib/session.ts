@@ -1,3 +1,4 @@
+import "server-only";
 import crypto from "crypto";
 import type { NextResponse } from "next/server";
 import { ACCOUNT_COOKIE } from "./account-cookie";

@@ -1,10 +1,12 @@
 "use client";
 
-// A área da equipa da Nuvi: levantamentos, disputas, contas, campanhas e entregas.
+// A área da equipa da Nuvi: levantamentos, disputas, planos, NIF, contas, campanhas e entregas.
 // Cada decisão pede um motivo, avisa quem é afetado e fica registada no servidor.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  CheckmarkBadge01Icon,
+  CrownIcon,
   JusticeScale01Icon,
   LinkSquare02Icon,
   Megaphone01Icon,
@@ -24,12 +26,16 @@ import { SessionExpiredDialog } from "@/app/components/session";
 import { useDialog } from "@/app/components/dashboard/useDialog";
 import { api } from "@/app/components/sync/api";
 import type { AdminAccount, AdminCampaign, AdminDelivery, AdminDispute } from "@/lib/moderation";
+import type { AdminNif } from "@/lib/nif";
+import type { AdminPlanPayment } from "@/lib/plan-payments";
 import AdminWithdrawals from "./AdminWithdrawals";
 
-type View = "levantamentos" | "disputas" | "contas" | "campanhas" | "entregas";
+type View = "levantamentos" | "disputas" | "planos" | "nif" | "contas" | "campanhas" | "entregas";
 const VIEWS: { id: View; label: string; icon: typeof UserGroupIcon }[] = [
   { id: "levantamentos", label: "Levantamentos", icon: MoneyReceive01Icon },
   { id: "disputas", label: "Disputas", icon: JusticeScale01Icon },
+  { id: "planos", label: "Planos", icon: CrownIcon },
+  { id: "nif", label: "NIF", icon: CheckmarkBadge01Icon },
   { id: "contas", label: "Contas", icon: UserGroupIcon },
   { id: "campanhas", label: "Campanhas", icon: Megaphone01Icon },
   { id: "entregas", label: "Entregas", icon: Video01Icon },
@@ -41,7 +47,10 @@ const day = (iso: string) => DAY.format(new Date(iso));
 
 export default function AdminApp() {
   const [view, setView] = useState<View>("levantamentos");
-  const counts = useCreatorApi<{ withdrawals: number; disputes: number; blocked: number; hidden: number }>("/api/admin/counts", 60_000);
+  const counts = useCreatorApi<{ withdrawals: number; disputes: number; blocked: number; hidden: number; plans: number; nifs: number }>(
+    "/api/admin/counts",
+    60_000,
+  );
 
   // ?ver=disputas (vem dos e-mails). Lido depois de montar: o servidor não sabe o endereço.
   useEffect(() => {
@@ -53,7 +62,12 @@ export default function AdminApp() {
     setView(v);
     history.replaceState(null, "", v === "levantamentos" ? "/admin" : `/admin?ver=${v}`);
   };
-  const badge: Partial<Record<View, number>> = { levantamentos: counts.data?.withdrawals, disputas: counts.data?.disputes };
+  const badge: Partial<Record<View, number>> = {
+    levantamentos: counts.data?.withdrawals,
+    disputas: counts.data?.disputes,
+    planos: counts.data?.plans,
+    nif: counts.data?.nifs,
+  };
 
   return (
     <div className="nuvi-ui flex flex-col gap-6">
@@ -81,6 +95,8 @@ export default function AdminApp() {
 
       {view === "levantamentos" && <AdminWithdrawals />}
       {view === "disputas" && <Disputes onChanged={counts.reload} />}
+      {view === "planos" && <Plans onChanged={counts.reload} />}
+      {view === "nif" && <Nifs onChanged={counts.reload} />}
       {view === "contas" && <Accounts />}
       {view === "campanhas" && <Campaigns />}
       {view === "entregas" && <Deliveries />}
@@ -187,6 +203,7 @@ function ReasonDialog({
   confirm,
   danger = false,
   optional = false,
+  min = 5,
   onSubmit,
   onClose,
 }: {
@@ -197,6 +214,8 @@ function ReasonDialog({
   confirm: string;
   danger?: boolean;
   optional?: boolean;
+  /** Letras mínimas (quando não é opcional). */
+  min?: number;
   /** Devolve o erro para mostrar, ou null se correu bem. */
   onSubmit: (note: string) => Promise<string | null>;
   onClose: () => void;
@@ -208,7 +227,7 @@ function ReasonDialog({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState("");
-  const ready = optional || note.trim().length >= 5;
+  const ready = optional || note.trim().length >= min;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -396,6 +415,190 @@ function DisputeRow({ d, onDecide }: { d: AdminDispute; onDecide?: (favor: "cria
         {d.brand.email} · {d.creator.email}
       </p>
     </li>
+  );
+}
+
+/* ---------------- Planos (Nuvi Pro por transferência) ---------------- */
+
+function Plans({ onChanged }: { onChanged: () => void }) {
+  const list = useCreatorApi<{ items: AdminPlanPayment[] }>("/api/admin/plans", 60_000);
+  const [deciding, setDeciding] = useState<{ p: AdminPlanPayment; confirm: boolean } | null>(null);
+  const items = list.data?.items ?? [];
+  const open = items.filter((p) => p.status === "pendente");
+  const done = items.filter((p) => p.status !== "pendente");
+
+  return (
+    <>
+      <PageTitle text="Marcas que pediram o Nuvi Pro. Confere a transferência no extrato (com a referência) e o comprovativo no WhatsApp antes de confirmar.">
+        Planos
+      </PageTitle>
+      <ListState loading={list.loading} error={list.error} retry={list.reload} count={items.length} empty="Nenhum pedido de plano por agora." />
+      {open.length > 0 && <p className="text-[13.5px] font-bold text-(--nv-text-2)">Por confirmar · {open.length}</p>}
+      <ul className="flex flex-col gap-3">
+        {open.map((p) => (
+          <PlanRow key={p.id} p={p} onDecide={(confirm) => setDeciding({ p, confirm })} />
+        ))}
+      </ul>
+      {done.length > 0 && <p className="text-[13.5px] font-bold text-(--nv-text-2)">Decididos</p>}
+      <ul className="flex flex-col gap-3">
+        {done.map((p) => (
+          <PlanRow key={p.id} p={p} />
+        ))}
+      </ul>
+      {deciding && (
+        <ReasonDialog
+          title={deciding.confirm ? "Confirmar o pagamento" : "Recusar o pedido"}
+          body={
+            deciding.confirm
+              ? `Só confirma se ${kz(deciding.p.amountKz)} com a referência ${deciding.p.reference} já entrou na conta. O plano fica ativo por ${deciding.p.months === 12 ? "12 meses" : "1 mês"} e a marca recebe um e-mail.`
+              : "A marca recebe o motivo por e-mail e pode voltar a pedir."
+          }
+          label={deciding.confirm ? "Nota (opcional, fica registada)" : "Motivo (vai para a marca)"}
+          placeholder={deciding.confirm ? "Ex.: transferência de 04/12 no BAI." : "Ex.: não encontrámos a transferência com esta referência."}
+          confirm={deciding.confirm ? "Confirmar e ativar" : "Recusar"}
+          danger={!deciding.confirm}
+          optional={deciding.confirm}
+          onClose={() => setDeciding(null)}
+          onSubmit={async (note) => {
+            const r = await api("PATCH", `/api/admin/plans/${deciding.p.id}`, { decision: deciding.confirm ? "confirmar" : "recusar", note });
+            if (!r.ok) return r.error;
+            setDeciding(null);
+            toast(deciding.confirm ? "Plano ativo. Avisámos a marca." : "Pedido recusado. Avisámos a marca.");
+            list.reload();
+            onChanged();
+            return null;
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function PlanRow({ p, onDecide }: { p: AdminPlanPayment; onDecide?: (confirm: boolean) => void }) {
+  const st =
+    p.status === "pendente" ? <Pill tone="orange">Por confirmar</Pill> : p.status === "confirmado" ? <Pill tone="green">Confirmado</Pill> : <Pill tone="grey">Recusado</Pill>;
+  return (
+    <li className={`${ui.card} p-4 sm:p-5`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[16px] font-bold">{p.company}</p>
+          <p className="text-[12.5px] text-(--nv-text-2)">
+            {p.email} · pedido {day(p.createdAt)}
+            {p.planUntil && ` · plano até ${day(p.planUntil)}`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {st}
+          <span className="text-[20px] font-bold tracking-[-0.02em] tabular-nums">{kz(p.amountKz)}</span>
+        </div>
+      </div>
+      <div className={`${ui.tile} mt-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3`}>
+        <p>
+          <span className="block text-[12px] font-bold text-(--nv-text-2)">Referência</span>
+          <span className="font-mono text-[15px] font-bold tracking-wider">{p.reference}</span>
+        </p>
+        <p>
+          <span className="block text-[12px] font-bold text-(--nv-text-2)">Duração</span>
+          <span className="text-[14px]">{p.months === 12 ? "12 meses" : "1 mês"}</span>
+        </p>
+        {p.decidedAt && (
+          <p className="col-span-2 sm:col-span-1">
+            <span className="block text-[12px] font-bold text-(--nv-text-2)">Decidido</span>
+            <span className="text-[14px]">
+              {day(p.decidedAt)}
+              {p.note && ` · ${p.note}`}
+            </span>
+          </p>
+        )}
+      </div>
+      {onDecide && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" onClick={() => onDecide(true)} className="nuvi-btn h-11 rounded-full px-5 text-[14.5px] font-semibold">
+            Confirmar pagamento
+          </button>
+          <button type="button" onClick={() => onDecide(false)} className={ui.secondaryBtn}>
+            Recusar
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/* ---------------- NIF (verificado no portal da AGT) ---------------- */
+
+function Nifs({ onChanged }: { onChanged: () => void }) {
+  const list = useCreatorApi<{ items: AdminNif[] }>("/api/admin/nifs", 60_000);
+  const [deciding, setDeciding] = useState<{ n: AdminNif; ok: boolean } | null>(null);
+  const items = list.data?.items ?? [];
+
+  return (
+    <>
+      <PageTitle text="Abre o NIF no portal da AGT, confirma que existe e que o nome bate com a marca, e regista o resultado.">NIF</PageTitle>
+      <ListState loading={list.loading} error={list.error} retry={list.reload} count={items.length} empty="Nenhum NIF enviado por agora." />
+      <ul className="flex flex-col gap-3">
+        {items.map((n) => (
+          <li key={n.id} className={`${ui.card} p-4 sm:p-5`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[16px] font-bold">{n.company}</p>
+                <p className="text-[12.5px] text-(--nv-text-2)">
+                  {n.email} · enviado {day(n.sentAt)}
+                </p>
+              </div>
+              {n.status === "pendente" ? (
+                <Pill tone="orange">Por verificar</Pill>
+              ) : n.status === "verificado" ? (
+                <Pill tone="green">Verificado</Pill>
+              ) : (
+                <Pill tone="red">Recusado</Pill>
+              )}
+            </div>
+            <div className={`${ui.tile} mt-4 p-3`}>
+              <p className="text-[12px] font-bold text-(--nv-text-2)">NIF</p>
+              <p className="font-mono text-[16px] font-bold tracking-wider">{n.nif}</p>
+              {(n.name || n.note) && <p className="mt-2 text-[14px]">{n.name ?? n.note}</p>}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={n.agt} target="_blank" rel="noopener noreferrer" className={ui.secondaryBtn}>
+                <HugeiconsIcon icon={LinkSquare02Icon} size={18} strokeWidth={2} /> Abrir na AGT
+              </a>
+              {n.status === "pendente" && (
+                <>
+                  <button type="button" onClick={() => setDeciding({ n, ok: true })} className="nuvi-btn h-11 rounded-full px-5 text-[14.5px] font-semibold">
+                    Verificado
+                  </button>
+                  <button type="button" onClick={() => setDeciding({ n, ok: false })} className={ui.secondaryBtn}>
+                    Recusar
+                  </button>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {deciding && (
+        <ReasonDialog
+          title={deciding.ok ? `Verificar o NIF ${deciding.n.nif}` : "Recusar o NIF"}
+          body={deciding.ok ? "Escreve o nome do contribuinte como aparece no portal da AGT. A marca vê-o em Definições." : "A marca recebe o motivo e pode corrigir o NIF."}
+          label={deciding.ok ? "Nome na AGT" : "Motivo (vai para a marca)"}
+          placeholder={deciding.ok ? "Ex.: MOCO, LDA" : "Ex.: este NIF não existe na AGT."}
+          confirm={deciding.ok ? "Marcar como verificado" : "Recusar"}
+          danger={!deciding.ok}
+          min={deciding.ok ? 2 : 5}
+          onClose={() => setDeciding(null)}
+          onSubmit={async (text) => {
+            const r = await api("PATCH", `/api/admin/nifs/${deciding.n.id}`, deciding.ok ? { decision: "verificar", name: text } : { decision: "recusar", note: text });
+            if (!r.ok) return r.error;
+            setDeciding(null);
+            toast(deciding.ok ? "NIF verificado. Avisámos a marca." : "NIF recusado. Avisámos a marca.");
+            list.reload();
+            onChanged();
+            return null;
+          }}
+        />
+      )}
+    </>
   );
 }
 

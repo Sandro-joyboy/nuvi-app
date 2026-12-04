@@ -306,7 +306,7 @@ async function loadAll(company: string): Promise<Record<string, string | null>> 
     } while (after);
   };
   const [me, all, docs, contacts, conversations] = await Promise.all([
-    get<{ profile: Obj | null; trialStartedAt: number | null }>("/api/brand/profile"),
+    get<{ profile: Obj | null; trialStartedAt: number | null; plan?: string | null; planUntil?: number | null }>("/api/brand/profile"),
     get<{ companies: Company[] }>("/api/brand/companies"),
     get<Record<(typeof DOCS)[number], Obj | null>>(companyPath("", company)),
     get<{ items: Item[] }>(companyPath("/contacts", company)),
@@ -316,6 +316,7 @@ async function loadAll(company: string): Promise<Record<string, string | null>> 
   return {
     [userKey("nuvi-profile")]: json(me.profile),
     [userKey("nuvi-trial-start")]: me.trialStartedAt === null ? null : String(me.trialStartedAt),
+    [userKey("nuvi-plan")]: me.plan === "vitalicio" ? "vitalicio" : me.plan === "pro" && me.planUntil ? `pro:${me.planUntil}` : null,
     [userKey(COMPANIES_KEY)]: json(all.companies.filter((c) => c.id !== "main")),
     ...Object.fromEntries(DOCS.map((d) => [companyKey(KEYS[d], company), json(docs[d])])),
     [companyKey(KEYS.campaigns, company)]: json(campaigns),

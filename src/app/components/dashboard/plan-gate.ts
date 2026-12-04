@@ -1,7 +1,7 @@
 "use client";
 
-// Aviso para quem não tem plano nem teste ativo. É um lembrete, não um bloqueio:
-// o estado vive no browser e só o servidor poderá impor planos pagos.
+// Aviso para quem não tem plano nem teste ativo. Bloqueia as ações (criar campanhas, aceitar,
+// aprovar, pagar): sem teste ativo nem plano, só segue depois de começar o teste.
 import { useSyncExternalStore } from "react";
 import { userKey } from "@/app/components/account-storage";
 import { hasAccess } from "./trial";

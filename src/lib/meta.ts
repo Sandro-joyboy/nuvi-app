@@ -30,6 +30,11 @@ export const metaEnabled = () => metaConfig() !== null;
 export type SocialPlatform = "instagram" | "facebook";
 export const isSocialPlatform = (v: unknown): v is SocialPlatform => v === "instagram" || v === "facebook";
 
+/** Todas as redes que se ligam por OAuth oficial: Meta (Instagram, Facebook), TikTok e YouTube (Google). */
+export type ConnectPlatform = SocialPlatform | "tiktok" | "youtube";
+export const CONNECT_PLATFORMS: ConnectPlatform[] = ["tiktok", "instagram", "facebook", "youtube"];
+export const isConnectPlatform = (v: unknown): v is ConnectPlatform => CONNECT_PLATFORMS.includes(v as ConnectPlatform);
+
 /** Permissões por rede. Páginas e contas de empresa: é o que a Meta permite ler sem revisão da app em testes. */
 const SCOPES: Record<SocialPlatform, string> = {
   instagram: "pages_show_list,instagram_basic,business_management",
@@ -41,7 +46,7 @@ const SCOPES: Record<SocialPlatform, string> = {
 const stateKey = () => crypto.createHmac("sha256", getOtpSecret()).update("meta-state").digest();
 
 /** O estado leva a conta e a rede, assinados: o callback só aceita o que a Nuvi começou. */
-export function makeState(accountId: string, platform: SocialPlatform): string {
+export function makeState(accountId: string, platform: ConnectPlatform): string {
   const payload = Buffer.from(JSON.stringify({ a: accountId, p: platform, t: Date.now(), n: crypto.randomBytes(8).toString("hex") })).toString(
     "base64url",
   );
@@ -49,7 +54,7 @@ export function makeState(accountId: string, platform: SocialPlatform): string {
   return `${payload}.${sig}`;
 }
 
-export function readState(state: string | null): { accountId: string; platform: SocialPlatform } | null {
+export function readState(state: string | null): { accountId: string; platform: ConnectPlatform } | null {
   if (!state) return null;
   const [payload, sig] = state.split(".");
   if (!payload || !sig) return null;
@@ -57,7 +62,7 @@ export function readState(state: string | null): { accountId: string; platform: 
   if (good.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(good), Buffer.from(sig))) return null;
   try {
     const s = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { a: string; p: string; t: number };
-    if (!isSocialPlatform(s.p) || Date.now() - s.t > 15 * 60_000) return null;
+    if (!isConnectPlatform(s.p) || Date.now() - s.t > 15 * 60_000) return null;
     return { accountId: s.a, platform: s.p };
   } catch {
     return null;
@@ -158,14 +163,14 @@ export async function readAccount(token: string, platform: SocialPlatform): Prom
 /* ---------------- Guardar e listar ---------------- */
 
 export interface SocialAccount {
-  platform: SocialPlatform;
+  platform: ConnectPlatform;
   username: string;
   followers: number;
   connectedAt: string;
   refreshedAt: string;
 }
 
-export async function saveConnection(accountId: string, platform: SocialPlatform, c: Connected) {
+export async function saveConnection(accountId: string, platform: ConnectPlatform, c: Connected) {
   await query(
     `insert into nuvi.social_accounts (creator_id, platform, provider_user_id, username, followers, token_enc, token_expires_at)
      values ($1, $2, $3, $4, $5, $6, $7)
@@ -181,7 +186,7 @@ export async function saveConnection(accountId: string, platform: SocialPlatform
 }
 
 export async function listConnections(accountId: string): Promise<SocialAccount[]> {
-  const { rows } = await query<{ platform: SocialPlatform; username: string; followers: string; connected_at: Date; refreshed_at: Date }>(
+  const { rows } = await query<{ platform: ConnectPlatform; username: string; followers: string; connected_at: Date; refreshed_at: Date }>(
     "select platform, username, followers, connected_at, refreshed_at from nuvi.social_accounts where creator_id = $1 order by platform",
     [accountId],
   );
@@ -194,8 +199,11 @@ export async function listConnections(accountId: string): Promise<SocialAccount[
   }));
 }
 
-export async function removeConnection(accountId: string, platform: SocialPlatform) {
+export async function removeConnection(accountId: string, platform: ConnectPlatform) {
   await query("delete from nuvi.social_accounts where creator_id = $1 and platform = $2", [accountId, platform]);
+  // Desligada, a rede deixa de contar no perfil (as marcas filtram por ela).
+  await query("update nuvi.creators set platforms = array_remove(platforms, $2), updated_at = now() where id = $1", [accountId, platform]);
+  if (platform === "instagram") postsCache.delete(accountId);
 }
 
 /** Volta a ler os seguidores (no máximo uma vez por hora por rede). */
@@ -219,4 +227,78 @@ export async function refreshConnection(accountId: string, platform: SocialPlatf
   } catch (error) {
     console.error("[Nuvi] Meta não atualizou:", (error as Error).message);
   }
+}
+
+/* ---------------- Publicações ---------------- */
+
+export interface SocialPost {
+  id: string;
+  kind: "imagem" | "video" | "album";
+  image: string | null;
+  url: string;
+  caption: string;
+  at: string;
+  likes: number | null;
+  comments: number | null;
+}
+
+const httpsFrom = (v: unknown, hosts: RegExp) => {
+  if (typeof v !== "string") return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && hosts.test(u.hostname) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+};
+const CDN = /(^|\.)(cdninstagram\.com|fbcdn\.net)$/;
+const IG = /(^|\.)instagram\.com$/;
+
+// As últimas publicações, guardadas uns minutos por conta para não gastar o limite da Meta.
+const postsCache = new Map<string, { at: number; items: SocialPost[] }>();
+
+/** As últimas publicações do Instagram ligado. Sem ligação (ou sem a Meta ativa), lista vazia. */
+export async function listPosts(accountId: string): Promise<{ connected: boolean; items: SocialPost[] }> {
+  if (!metaEnabled()) return { connected: false, items: [] };
+  const { rows } = await query<{ provider_user_id: string; token_enc: string | null }>(
+    "select provider_user_id, token_enc from nuvi.social_accounts where creator_id = $1 and platform = 'instagram'",
+    [accountId],
+  );
+  const r = rows[0];
+  const token = r?.token_enc ? decrypt(r.token_enc) : null;
+  if (!r || !token) return { connected: false, items: [] };
+  const hit = postsCache.get(accountId);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return { connected: true, items: hit.items };
+  let data: Record<string, unknown>[];
+  try {
+    data = (
+      await graph<{ data: Record<string, unknown>[] }>(`/${encodeURIComponent(r.provider_user_id)}/media`, {
+        access_token: token,
+        fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count",
+        limit: "12",
+      })
+    ).data;
+  } catch {
+    throw new ApiError(502, "Não foi possível ler as publicações do Instagram. Tenta daqui a pouco.");
+  }
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const items = (Array.isArray(data) ? data : []).flatMap((m): SocialPost[] => {
+    const url = httpsFrom(m.permalink, IG);
+    if (!url || typeof m.id !== "string") return [];
+    const video = m.media_type === "VIDEO";
+    return [
+      {
+        id: m.id,
+        kind: video ? "video" : m.media_type === "CAROUSEL_ALBUM" ? "album" : "imagem",
+        image: httpsFrom(video ? m.thumbnail_url : m.media_url, CDN),
+        url,
+        caption: typeof m.caption === "string" ? m.caption.slice(0, 300) : "",
+        at: typeof m.timestamp === "string" && !Number.isNaN(Date.parse(m.timestamp)) ? new Date(m.timestamp).toISOString() : "",
+        likes: num(m.like_count),
+        comments: num(m.comments_count),
+      },
+    ];
+  });
+  postsCache.set(accountId, { at: Date.now(), items });
+  return { connected: true, items };
 }

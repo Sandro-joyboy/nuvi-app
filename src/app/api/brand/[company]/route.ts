@@ -12,6 +12,9 @@ export const GET = brandRoute<{ company: string }>({}, async ({ companyId }) => 
 
 /** Cria a empresa. Se já existir, só muda o nome (e não muda na primeira cópia). */
 export const PUT = brandRoute<{ company: string }>({ body: true, noCompany: true }, async ({ account, params, body, ifAbsent }) => {
+  // Uma empresa partilhada pela equipa não se cria nem se renomeia daqui: é da conta de quem convidou.
+  const shared = await query("select 1 from nuvi.team_members where account_id = $1 and member_key = $2", [account.accountId, params.company]);
+  if (shared.rows.length) return;
   const { rows } = await query<{ full: boolean }>(
     "select count(*) >= $3 as full from nuvi.companies where account_id = $1 and key <> $2",
     [account.accountId, params.company, MAX_COMPANIES]

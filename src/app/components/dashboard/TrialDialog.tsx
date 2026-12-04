@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
-import { startTrial, useTrial } from "./trial";
+import { startTrial, syncTrial, useTrial } from "./trial";
 import { useDialog } from "./useDialog";
 
 const POINTS = [
@@ -15,9 +15,10 @@ const POINTS = [
 ];
 
 const COPY = {
+  plan: { title: "Tens acesso vitalício", body: "Crias campanhas, aceitas criadores e aprovas vídeos sem prazo. Pagas só os conteúdos que aprovas." },
   available: { title: "Testa a Nuvi durante 1 dia", body: "Experimenta a plataforma com a tua marca, sem compromisso." },
-  active: { title: "O teu teste está ativo", body: "Quando terminar, a conta continua aberta e sem plano." },
-  ended: { title: "O teu teste terminou", body: "A conta continua aberta e sem plano. Os planos pagos estão a chegar." },
+  active: { title: "O teu teste está ativo", body: "Quando terminar, precisas de um plano para continuar a criar e aprovar." },
+  ended: { title: "O teu teste terminou", body: "Continuas a ver tudo, mas para criar campanhas, aceitar criadores e aprovar vídeos precisas de um plano." },
 };
 
 export default function TrialDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -30,7 +31,10 @@ function TrialBody({ onClose }: { onClose: () => void }) {
   const trial = useTrial();
   const [failed, setFailed] = useState(false);
   useDialog(true, onClose, ref);
-  const copy = COPY[trial.status];
+  const copy =
+    trial.status === "plan" && trial.plan === "pro"
+      ? { title: "O teu Nuvi Pro está ativo", body: `Crias campanhas, aceitas criadores e aprovas vídeos até ${trial.until}.` }
+      : COPY[trial.status];
 
   return (
     <div
@@ -77,13 +81,17 @@ function TrialBody({ onClose }: { onClose: () => void }) {
         )}
 
         <div className="mt-6 flex flex-col gap-2">
-          {trial.status === "available" ? (
-            <button type="button" onClick={() => setFailed(!startTrial())} className="nuvi-btn-sm sq w-full">
+          {trial.status === "plan" ? null : trial.status === "available" ? (
+            <button type="button" onClick={() => {
+              const ok = startTrial();
+              setFailed(!ok);
+              if (ok) void syncTrial();
+            }} className="nuvi-btn-sm sq w-full">
               Começar teste de 1 dia
             </button>
           ) : (
             <Link href="/painel/definicoes#plano" onClick={onClose} className="nuvi-btn-sm sq w-full">
-              Ver plano
+              {trial.status === "ended" ? "Ativar o Nuvi Pro" : "Ver o Nuvi Pro"}
             </Link>
           )}
           <button

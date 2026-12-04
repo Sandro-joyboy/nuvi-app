@@ -1,12 +1,16 @@
 import { ApiError, brandRoute, checkRoom, isKey, notFound } from "@/lib/brand";
 import { text } from "@/lib/clean";
 import { query } from "@/lib/db";
+import { requirePlan } from "@/lib/plan";
 
 type P = { company: string; id: string };
 
 /** Abre a conversa. Uma conversa apagada antes volta à lista (menos na primeira cópia). */
 export const PUT = brandRoute<P>({ body: true }, async ({ companyId, params, body, ifAbsent }) => {
   if (!isKey(params.id)) throw notFound();
+  // Começar uma conversa precisa de teste ou plano; voltar a abrir uma que já existe, não.
+  const exists = await query("select 1 from nuvi.conversations where company_id = $1 and key = $2", [companyId, params.id]);
+  if (!exists.rows.length) await requirePlan(companyId);
   const name = text(body.name, 120);
   const handle = text(body.handle, 80);
   if (!name || !handle) throw new ApiError(400, "Falta o nome ou o utilizador.");

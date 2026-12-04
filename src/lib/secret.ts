@@ -1,3 +1,4 @@
+import "server-only";
 import crypto from "crypto";
 
 // Chave só para desenvolvimento local. Nunca é usada em produção.

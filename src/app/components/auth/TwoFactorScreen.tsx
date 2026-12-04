@@ -46,7 +46,7 @@ export default function TwoFactorScreen() {
   };
 
   return (
-    <AuthShell back={{ href: "/entrar" }} logo={false} corner={<ThemeToggle />}>
+    <AuthShell back={{ href: "/entrar" }} logo={false} corner={<ThemeToggle />} sky>
       <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-[18px] bg-(--nv-accent-soft) text-[#4EA7EB]">
         <HugeiconsIcon icon={recovery ? Key01Icon : Shield01Icon} size={26} strokeWidth={1.8} />
       </span>

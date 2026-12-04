@@ -18,6 +18,7 @@ import {
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import AppIcon, { type AppId } from "@/app/components/AppIcon";
+import { Avatar } from "@/app/components/dashboard/ui";
 import { currentAccount } from "@/app/components/account-storage";
 import Confetti from "@/app/components/celebration/Confetti";
 import { Notice, PrimaryButton } from "@/app/components/auth/ui";
@@ -198,7 +199,7 @@ function Wizard({ defaultName }: { defaultName: string }) {
           {id === "nome" && (
             <Question
               headingRef={headingRef}
-              icon={<RoundIcon icon={UserIcon} />}
+              icon={<NameAvatar name={a.name} />}
               title="Como te chamas?"
               subtitle="É assim que as marcas te vão ver."
             >
@@ -322,13 +323,11 @@ function ChoiceIcon({ icon, selected }: { icon: typeof UserIcon; selected: boole
   );
 }
 
-function RoundIcon({ icon }: { icon: typeof UserIcon }) {
+/** Como nas marcas: silhueta no círculo azul e, ao escrever, a inicial do nome. */
+function NameAvatar({ name }: { name: string }) {
   return (
-    <span
-      aria-hidden
-      className="nuvi-tick mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-nuvi text-white shadow-[0_14px_30px_-12px_rgba(78,167,235,0.85)]"
-    >
-      <HugeiconsIcon icon={icon} size={30} strokeWidth={2} />
+    <span className="nuvi-tick mx-auto mb-5 block w-fit">
+      <Avatar profile={{ name, photo: null }} size={64} />
     </span>
   );
 }
@@ -548,27 +547,37 @@ function ArtCalendar() {
   );
 }
 
-/** A Carteira em Kwanzas e os meios de pagamento angolanos. Ilustração. */
+/** A Carteira em Kwanzas e os meios de pagamento angolanos. Ilustração: entra, conta e mostra de onde vem. */
 function ArtWallet() {
+  const total = useCountUp(85000, 1100, 300);
+  const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
   return (
-    <div className={`${artCard} mx-auto max-w-[320px]`}>
-      <p className="flex items-center gap-2 text-[13px] font-semibold text-(--nv-text-2)">
-        <HugeiconsIcon icon={Wallet01Icon} size={17} strokeWidth={2} />
-        Carteira
-      </p>
-      <p className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-(--nv-success) tabular-nums">85 000 Kz</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <span className="rounded-full bg-(--nv-accent-soft) px-2.5 py-1 text-[12px] font-bold text-(--nv-accent)">Vídeos + 60 000 Kz</span>
-        <span className="rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-(--nv-success)">Visualizações + 25 000 Kz</span>
-      </div>
-      <div className="mt-4 flex items-center gap-2 border-t border-(--nv-line) pt-3">
-        <AppIcon id="multicaixa-express" size={24} />
-        <AppIcon id="unitel-money" size={24} />
-        <AppIcon id="afrimoney" size={24} />
-        <span className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-(--nv-text-2)">
-          <HugeiconsIcon icon={Clock01Icon} size={13} strokeWidth={2} />
-          Levantas quando quiseres
-        </span>
+    <div className="nuvi-rise">
+      <div className={`${artCard} nuvi-float mx-auto max-w-[320px]`} style={d(1600)}>
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-(--nv-text-2)">
+          <HugeiconsIcon icon={Wallet01Icon} size={17} strokeWidth={2} />
+          Carteira
+        </p>
+        <p className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-(--nv-success) tabular-nums">{total.toLocaleString("pt-PT")} Kz</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <span className="nuvi-tick rounded-full bg-(--nv-accent-soft) px-2.5 py-1 text-[12px] font-bold text-(--nv-accent)" style={d(650)}>
+            Vídeos + 60 000 Kz
+          </span>
+          <span className="nuvi-tick rounded-full bg-[#34C759]/15 px-2.5 py-1 text-[12px] font-bold text-(--nv-success)" style={d(900)}>
+            Visualizações + 25 000 Kz
+          </span>
+        </div>
+        <div className="mt-4 flex items-center gap-2 border-t border-(--nv-line) pt-3">
+          {(["multicaixa-express", "unitel-money", "afrimoney"] as const).map((id, i) => (
+            <span key={id} className="nuvi-tick" style={d(1150 + i * 120)}>
+              <AppIcon id={id} size={24} />
+            </span>
+          ))}
+          <span className="nuvi-rise ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-(--nv-text-2)" style={d(1550)}>
+            <HugeiconsIcon icon={Clock01Icon} size={13} strokeWidth={2} />
+            Levantas quando quiseres
+          </span>
+        </div>
       </div>
     </div>
   );

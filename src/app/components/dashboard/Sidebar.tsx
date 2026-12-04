@@ -18,6 +18,7 @@ import {
   Settings01Icon,
   SidebarLeftIcon,
   StarIcon,
+  CrownIcon,
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
 import NuviLogo from "@/app/components/NuviLogo";
@@ -107,9 +108,12 @@ interface SidebarProps {
 
 /** Texto do botão do teste, conforme o estado. */
 function trialLabel(trial: Trial) {
+  if (trial.status === "plan") return trial.plan === "vitalicio" ? "Plano vitalício" : "Nuvi Pro";
   if (trial.status === "active") return `Teste ativo · ${trial.left}`;
   return trial.status === "ended" ? "Teste terminado" : "Testar 1 dia grátis";
 }
+
+const trialIcon = (trial: Trial) => (trial.status === "plan" ? CrownIcon : trial.status === "available" ? StarIcon : Clock01Icon);
 
 /** Menu lateral: aberto mostra nomes e grupos; fechado mostra só os ícones. */
 export function Sidebar({
@@ -240,7 +244,7 @@ export function Sidebar({
           title={open ? undefined : cta}
           className={`nuvi-btn-sm sq ${open ? "w-full !px-3" : "!h-10 !w-10 !p-0"}`}
         >
-          <HugeiconsIcon icon={trial.status === "available" ? StarIcon : Clock01Icon} size={17} strokeWidth={2} />
+          <HugeiconsIcon icon={trialIcon(trial)} size={17} strokeWidth={2} />
           {open && cta}
         </button>
 
@@ -347,7 +351,7 @@ export function MobileTabBar({ active, scrolled = false, onTrial }: SidebarProps
             }}
             className="nuvi-btn-sm sq mt-1.5 w-full !px-3"
           >
-            <HugeiconsIcon icon={trial.status === "available" ? StarIcon : Clock01Icon} size={17} strokeWidth={2} />
+            <HugeiconsIcon icon={trialIcon(trial)} size={17} strokeWidth={2} />
             {trialLabel(trial)}
           </button>
         </div>

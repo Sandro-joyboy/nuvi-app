@@ -23,10 +23,11 @@ import {
   Settings01Icon,
 } from "@hugeicons/core-free-icons";
 import { LogoutDialog } from "@/app/components/auth/Logout";
-import { levelOf } from "@/lib/creator-model";
-import { useEarnings } from "./data";
-import { LevelGem, Progress } from "./parts";
+import { levelOf, profileSteps } from "@/lib/creator-model";
+import { useEarnings, useProfile } from "./data";
+import { LevelGem, Progress, UpgradeCrown, upgradeCard } from "./parts";
 import Sky from "./Sky";
+import AppTeaser from "./AppTeaser";
 
 type Icon = typeof Home03Icon;
 
@@ -110,6 +111,34 @@ function LevelCard() {
         <span className="mt-1 block truncate text-[11.5px] text-(--nv-text-2)">
           {l.next ? `${l.left} ${l.left === 1 ? "vídeo" : "vídeos"} para ${l.next.label}` : "O nível mais alto"}
         </span>
+      </span>
+      <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} className="shrink-0 text-(--nv-text-2)" />
+    </Link>
+  );
+}
+
+/** Acima do nível: o que falta no perfil, com a percentagem. Some quando o perfil está completo. */
+function ProfileCard({ pathname }: { pathname: string }) {
+  const { data, reload } = useProfile();
+  // Ao voltar de guardar o perfil, a percentagem acompanha.
+  useEffect(() => {
+    reload();
+  }, [pathname, reload]);
+  const profile = data?.profile;
+  if (!profile) return null;
+  const steps = profileSteps(profile);
+  const missing = steps.filter((x) => !x.done);
+  if (!missing.length) return null;
+  return (
+    <Link
+      href="/criador/conta"
+      aria-label={`Melhorar o perfil: falta ${missing[0].label.toLowerCase()}`}
+      className={`${upgradeCard} flex items-center gap-3 p-3.5 transition-shadow hover:shadow-[0_0_0_1px_#EFCB73]`}
+    >
+      <UpgradeCrown />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14.5px] font-bold">Melhora o perfil</span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-(--nv-text-2)">Adiciona {missing[0].label.toLowerCase()}</span>
       </span>
       <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} className="shrink-0 text-(--nv-text-2)" />
     </Link>
@@ -256,83 +285,112 @@ function AvatarMenu({ name, avatar, onLeave }: { name: string; avatar: string | 
   );
 }
 
+/** Grupos do menu lateral, como na área da marca. */
+const GROUPS: { label: string; hrefs: string[] }[] = [
+  { label: "Trabalho", hrefs: ["/criador", "/criador/explorar", "/criador/campanhas", "/criador/mensagens"] },
+  { label: "Tu", hrefs: ["/criador/perfil", "/criador/portfolio", "/criador/conta"] },
+];
+
 export default function CreatorShell({ name, avatar, children }: { name: string; avatar: string | null; children: ReactNode }) {
   const pathname = usePathname() ?? "/criador";
   const [leaving, setLeaving] = useState(false);
   const earnings = useEarnings();
-  const unreadMessages = earnings.data?.unreadMessages ?? 0;
-  const badgeOf = (href: string) => (href === "/criador/mensagens" ? unreadMessages : 0);
+  const d = earnings.data;
+  // O que está à espera do criador, em cada secção: como as mensagens por ler.
+  const counts: Record<string, number> = {
+    "/criador/explorar": d?.invites ?? 0,
+    "/criador/campanhas": d?.todo.length ?? 0,
+    "/criador/mensagens": d?.unreadMessages ?? 0,
+  };
+  const badgeOf = (href: string) => counts[href] ?? 0;
+
+  // No computador o conteúdo desliza dentro do cartão: ao mudar de página, volta ao topo.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   return (
-    <div className="nuvi-dash relative flex min-h-dvh w-full bg-(--nv-panel) font-sans text-(--nv-text)">
-      {/* Menu lateral (computador): branco, como na referência */}
-      <aside
-        aria-label="Menu lateral"
-        className="sticky top-0 z-20 hidden h-dvh w-[256px] shrink-0 flex-col border-r border-(--nv-line) bg-(--nv-solid) px-4 pt-5 pb-5 lg:flex"
-      >
-        <Link href="/criador" aria-label="Nuvi, Início" className="flex h-10 w-fit items-center rounded-xl px-3 text-(--nv-text)">
+    <div className="nuvi-dash relative flex min-h-dvh w-full bg-(--nv-bg) font-sans text-(--nv-text) lg:h-dvh lg:min-h-0 lg:overflow-hidden">
+      {/* Menu lateral (computador): sobre o fundo, com grupos e o que está por fazer */}
+      <aside aria-label="Menu lateral" className="z-20 hidden h-dvh w-[248px] shrink-0 flex-col px-3 pt-4 pb-4 lg:flex">
+        <Link href="/criador" aria-label="Nuvi, Início" className="flex h-11 w-fit items-center rounded-xl px-2">
           <NuviLogo height={17} cloudOnly />
         </Link>
-        <nav aria-label="Navegação principal" className="mt-5 min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
-          <ul className="flex flex-col gap-0.5">
-            {NAV.map((item) => {
-              const active = isActive(pathname, item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={`sq flex h-11 items-center gap-3 rounded-full px-4 text-[15px] whitespace-nowrap transition-colors ${
-                      active
-                        ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_12px_rgba(255,255,255,0.42),inset_0_1.5px_2px_rgba(255,255,255,0.52)] ring-[1.5px] ring-white/40 ring-inset"
-                        : "font-medium text-(--nv-text) hover:bg-(--nv-fill)"
-                    }`}
-                  >
-                    <HugeiconsIcon
-                      icon={item.icon}
-                      size={21}
-                      strokeWidth={active ? 2 : 1.8}
-                      className={`shrink-0 ${active ? "" : "text-(--nv-text-2)"}`}
-                    />
-                    <span className="truncate">{item.label}</span>
-                    {badgeOf(item.href) > 0 && (
-                      <span className="ml-auto flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#FF3B30] px-1.5 text-[11.5px] font-bold text-white tabular-nums">
-                        {badgeOf(item.href) > 99 ? "99+" : badgeOf(item.href)}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+        <nav aria-label="Navegação principal" className="mt-4 min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
+          {GROUPS.map((g, gi) => (
+            <div key={g.label} role="group" aria-label={g.label} className={gi > 0 ? "mt-4" : ""}>
+              <p aria-hidden className="px-3 pb-1.5 text-[12px] font-medium text-(--nv-text-3)">
+                {g.label}
+              </p>
+              <ul className="flex flex-col gap-0.5">
+                {NAV.filter((i) => g.hrefs.includes(i.href)).map((item) => {
+                  const active = isActive(pathname, item.href);
+                  const n = badgeOf(item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        aria-label={n ? `${item.label} (${n})` : undefined}
+                        className={`sq flex h-10 items-center gap-3 rounded-[14px] px-3 text-[14.5px] whitespace-nowrap transition-colors ${
+                          active
+                            ? "bg-(--nv-solid) font-semibold text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_2px_6px_-2px_var(--nv-shadow)]"
+                            : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
+                        }`}
+                      >
+                        <HugeiconsIcon
+                          icon={item.icon}
+                          size={20}
+                          strokeWidth={active ? 2 : 1.7}
+                          className={`shrink-0 ${active ? "text-[#0A84D6] dark:text-[#60B5FF]" : ""}`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                        {n > 0 && (
+                          <span className="ml-auto flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-[#0076E8] px-1.5 text-[11.5px] font-semibold text-white tabular-nums">
+                            {n > 99 ? "99+" : n}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
         <div className="flex shrink-0 flex-col gap-2 pt-3">
+          <ProfileCard pathname={pathname} />
           <LevelCard />
           <button
             type="button"
             onClick={() => setLeaving(true)}
             aria-haspopup="dialog"
-            className="flex h-11 cursor-pointer items-center gap-3 rounded-full px-4 text-[15px] font-medium text-(--nv-text) transition-colors hover:bg-(--nv-fill)"
+            className="flex h-10 cursor-pointer items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium text-(--nv-text-2) transition-colors hover:bg-(--nv-fill) hover:text-(--nv-text)"
           >
-            <HugeiconsIcon icon={Logout01Icon} size={21} strokeWidth={1.7} />
+            <HugeiconsIcon icon={Logout01Icon} size={20} strokeWidth={1.7} />
             Sair
           </button>
         </div>
       </aside>
 
-      {/* Área principal: o céu da Nuvi, parado, com o conteúdo por cima */}
-      <div className="relative min-w-0 flex-1">
-        <Sky />
-        <header className="relative z-30 px-4 py-4 sm:px-6 lg:px-8">
-          <div className="mx-auto flex max-w-[820px] items-center justify-end gap-2">
-            <Link href="/criador" aria-label="Início" className="mr-auto lg:hidden">
-              <Image src="/nuvi-logo-cloud.png" alt="" width={44} height={27} priority className="h-[27px] w-11" />
-            </Link>
-            <TopPills earnings={earnings.data} />
-            <AvatarMenu name={name} avatar={avatar} onLeave={() => setLeaving(true)} />
+      {/* Área principal: no computador, um cartão arredondado com o céu da Nuvi parado por trás */}
+      <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
+        <div className="sq relative flex flex-1 flex-col lg:min-h-0 lg:overflow-hidden lg:rounded-[32px] lg:shadow-[0_0_0_0.5px_rgba(15,23,42,0.08),0_10px_40px_-20px_rgba(15,23,42,0.18)]">
+          <Sky />
+          <div ref={scroller} className="nuvi-scroll relative flex flex-1 flex-col lg:min-h-0 lg:overflow-y-auto">
+            <header className="relative z-30 px-4 py-4 sm:px-6 lg:px-8">
+              <div className="mx-auto flex max-w-[820px] items-center justify-end gap-2">
+                <Link href="/criador" aria-label="Início" className="mr-auto lg:hidden">
+                  <Image src="/nuvi-logo-cloud.png" alt="" width={44} height={27} priority className="h-[27px] w-11" />
+                </Link>
+                <TopPills earnings={earnings.data} />
+                <AvatarMenu name={name} avatar={avatar} onLeave={() => setLeaving(true)} />
+              </div>
+            </header>
+            <main className="relative z-10 mx-auto w-full max-w-[720px] px-4 pt-4 pb-32 sm:px-6 lg:pb-16">{children}</main>
           </div>
-        </header>
-        <main className="relative z-10 mx-auto w-full max-w-[720px] px-4 pt-4 pb-32 sm:px-6 lg:pb-16">{children}</main>
+        </div>
       </div>
 
       {/* Barra em baixo (telemóvel) */}
@@ -366,6 +424,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
       </nav>
 
       {leaving && <LogoutDialog onClose={() => setLeaving(false)} />}
+      <AppTeaser />
       <Toaster />
       <OfflineBanner />
       <SessionExpiredDialog />

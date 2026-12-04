@@ -41,6 +41,12 @@ import {
 } from "./settings";
 import GlassIcon from "./GlassIcon";
 import { useTrial } from "./trial";
+import { requirePlan } from "./plan-gate";
+import { api, companyPath } from "@/app/components/sync/api";
+import { useCreatorApi } from "@/app/components/creator/data";
+import { BANK, PROOF_WHATSAPP_LABEL, PRO_MONTH_KZ, PRO_YEAR_KZ, priceOf, proofLink, type PlanMonths } from "@/lib/billing";
+import type { Team, TeamMember, TeamRole } from "@/lib/team";
+import type { PlanPayment } from "@/lib/plan-payments";
 import DeleteAccountDialog from "@/app/components/auth/DeleteAccount";
 import { TwoFactorDialog, useTwoFactor } from "./TwoFactor";
 import { useDialog } from "./useDialog";
@@ -144,6 +150,21 @@ const ghostBtn =
   "lg-control sq inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-(--nv-text)";
 
 const MAX_IMG_BYTES = 2 * 1024 * 1024;
+
+/** Mesmo formato que o servidor aceita (src/lib/nif.ts). */
+const NIF_FORMAT = /^([0-9]{10}|[0-9]{9}[A-Z]{2}[0-9]{3})$/;
+interface NifState {
+  nif: string | null;
+  status: "pendente" | "verificado" | "recusado" | null;
+  name: string | null;
+  note: string | null;
+}
+interface PlanSummary {
+  plan: "pro" | "vitalicio" | null;
+  planUntil: number | null;
+  pending: PlanPayment | null;
+  history: PlanPayment[];
+}
 const fmtKz = (n: number) => `${n.toLocaleString("pt-PT")} Kz`;
 const cleanDomain = (v: string) =>
   v
@@ -525,12 +546,13 @@ function NotificationsSection() {
    ================================================================ */
 type CompanyForm = Pick<
   ReturnType<typeof useWorkspaceSettings>,
-  "companyName" | "companyLogo" | "companyStage" | "website" | "phone" | "address" | "instagram" | "tiktok" | "linkedin" | "whatsapp"
+  "companyName" | "companyLogo" | "companyAbout" | "companyStage" | "website" | "phone" | "address" | "instagram" | "tiktok" | "linkedin" | "whatsapp"
 >;
 
 const pickCompany = (s: CompanyForm): CompanyForm => ({
   companyName: s.companyName,
   companyLogo: s.companyLogo,
+  companyAbout: s.companyAbout,
   companyStage: s.companyStage,
   website: s.website,
   phone: s.phone,
@@ -649,20 +671,93 @@ function CompanyFormView({ saved, onSaved }: { saved: CompanyForm; onSaved: (msg
           {text("website", "Website", "minhamarca.ao")}
           {text("phone", "Telefone", "+244 923 000 000", { type: "tel" })}
           {text("address", "Endereço", "Ex.: Talatona, Luanda", { className: "sm:col-span-2" })}
+          <Field label="Sobre a marca" className="sm:col-span-2">
+            <textarea
+              value={form.companyAbout}
+              maxLength={500}
+              rows={3}
+              onChange={(e) => set("companyAbout", e.target.value)}
+              placeholder="O que vendes e para quem, em poucas linhas. Os criadores veem isto."
+              className={`${inputCls} !h-auto min-h-[88px] resize-y py-3 leading-relaxed`}
+            />
+          </Field>
         </div>
       </Group>
 
       <Group title="Redes sociais" subtitle="Onde os criadores encontram a tua marca.">
-        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
-          {text("instagram", "Instagram", "@minhamarca")}
-          {text("tiktok", "TikTok", "@minhamarca")}
-          {text("whatsapp", "WhatsApp Business", "+244 923 000 000", { type: "tel" })}
-          {text("linkedin", "LinkedIn", "company/minhamarca")}
-        </div>
+        {SOCIALS.map((n) => (
+          <SocialRow key={n.key} net={n} value={form[n.key]} onChange={(v) => set(n.key, v)} />
+        ))}
       </Group>
 
       <SaveBar dirty={dirty} disabled={!form.companyName.trim()} onDiscard={() => setForm(saved)} />
     </form>
+  );
+}
+
+const SOCIALS: { key: "instagram" | "tiktok" | "whatsapp" | "linkedin"; label: string; app: AppId | null; prefix: string; type: string }[] = [
+  { key: "instagram", label: "Instagram", app: "instagram", prefix: "@", type: "text" },
+  { key: "tiktok", label: "TikTok", app: "tiktok", prefix: "@", type: "text" },
+  { key: "whatsapp", label: "WhatsApp Business", app: "whatsapp-business", prefix: "", type: "tel" },
+  { key: "linkedin", label: "LinkedIn", app: null, prefix: "linkedin.com/", type: "text" },
+];
+
+/** Uma rede: vazia mostra "Adicionar"; com valor (ou a adicionar) mostra o campo, sem exemplos falsos lá dentro. */
+function SocialRow({ net, value, onChange }: { net: (typeof SOCIALS)[number]; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const id = `social-${net.key}`;
+  const shown = open || !!value;
+  const icon = net.app ? (
+    <AppIcon id={net.app} size={36} />
+  ) : (
+    <span aria-hidden className="sq flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#0A66C2] text-[15px] font-bold text-white">
+      in
+    </span>
+  );
+  return (
+    <div className="flex items-center gap-3.5 px-4 py-3 sm:px-5">
+      {icon}
+      <div className="min-w-0 flex-1">
+        <label htmlFor={id} className={`block text-[14px] font-semibold text-(--nv-text) ${shown ? "mb-1" : ""}`}>
+          {net.label}
+        </label>
+        {shown ? (
+          <div className="sq flex h-10 items-center rounded-[12px] border border-(--nv-line-strong) bg-(--nv-solid) pl-3 focus-within:border-[#4EA7EB] focus-within:shadow-[0_0_0_4px_rgba(78,167,235,0.14)]">
+            {net.prefix && <span className="shrink-0 text-[14px] text-(--nv-text-3)">{net.prefix}</span>}
+            <input
+              id={id}
+              type={net.type}
+              value={net.prefix === "@" ? value.replace(/^@+/, "") : value}
+              onChange={(e) => {
+                setOpen(true); // apagar tudo não fecha o campo a meio
+                const v = net.prefix === "@" ? e.target.value.replace(/^@+/, "").trim() : e.target.value;
+                onChange(net.prefix === "@" && v ? `@${v}` : v);
+              }}
+              autoFocus={open && !value}
+              autoComplete="off"
+              className="h-full min-w-0 flex-1 bg-transparent pr-3 text-[14.5px] text-(--nv-text) outline-none"
+            />
+          </div>
+        ) : (
+          <p className="text-[12.5px] text-(--nv-text-3)">Por adicionar</p>
+        )}
+      </div>
+      {shown ? (
+        <IconAction
+          label={`Remover ${net.label}`}
+          icon={Delete02Icon}
+          onClick={() => {
+            onChange("");
+            setOpen(false);
+          }}
+        />
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className={ghostBtn}>
+          <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2.4} className="text-[#0076E8]" />
+          Adicionar
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -833,28 +928,91 @@ function StoresSection({ onSaved }: { onSaved: (msg: string) => void }) {
    ================================================================ */
 function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
   const settings = useWorkspaceSettings();
-  const [nif, setNif] = useState(settings.nif);
+  const state = useCreatorApi<NifState>(companyPath("/nif"));
+  const [typed, setTyped] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const s = state.data;
+  const value = typed ?? s?.nif ?? settings.nif ?? "";
+  const clean = value.replace(/[\s.-]/g, "").toUpperCase();
+  const valid = NIF_FORMAT.test(clean);
+  const same = clean === s?.nif && s?.status !== "recusado";
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid || same || busy) return;
+    setBusy(true);
+    setError("");
+    const r = await api<NifState>("PUT", companyPath("/nif"), { nif: clean });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    updateSettings({ nif: clean });
+    setTyped(null);
+    state.reload();
+    onSaved("NIF enviado para verificação");
+  };
 
   return (
     <>
-      <SectionHeader title="Verificação" subtitle="O NIF da empresa, para as faturas e para confirmarmos que a marca é tua." />
+      <SectionHeader title="Verificação" subtitle="O NIF da empresa, confirmado na AGT. Aparece nas faturas e dá confiança aos criadores." />
+      {s?.nif && s.status && (
+        <Group>
+          <Row
+            icon={CheckmarkBadge01Icon}
+            muted={s.status !== "verificado"}
+            title={
+              s.status === "verificado" ? `NIF ${s.nif} verificado na AGT` : s.status === "pendente" ? `NIF ${s.nif} em verificação` : `NIF ${s.nif} não confirmado`
+            }
+            body={
+              s.status === "verificado"
+                ? (s.name ?? "Confirmado no portal da AGT.")
+                : s.status === "pendente"
+                  ? "Estamos a confirmar no portal da AGT. Recebes um aviso quando estiver feito."
+                  : (s.note ?? "Não encontrámos este NIF na AGT. Confirma e envia de novo.")
+            }
+            control={
+              s.status === "verificado" ? (
+                <StatusPill tone="success">Verificado</StatusPill>
+              ) : s.status === "pendente" ? (
+                <StatusPill tone="warning">Em verificação</StatusPill>
+              ) : (
+                <StatusPill tone="neutral">Recusado</StatusPill>
+              )
+            }
+          />
+        </Group>
+      )}
       <Group>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!nif.trim()) return;
-            updateSettings({ nif: nif.trim() });
-            onSaved("NIF guardado");
-          }}
-          className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5"
-        >
+        <form onSubmit={submit} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:p-5">
           <Field label="NIF da empresa" className="flex-1">
-            <input value={nif} onChange={(e) => setNif(e.target.value)} placeholder="Ex.: 5417000000" inputMode="numeric" className={inputCls} />
+            <input
+              value={value}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                setError("");
+              }}
+              inputMode="text"
+              autoCapitalize="characters"
+              maxLength={20}
+              aria-invalid={!!value && !valid}
+              aria-describedby="nif-help"
+              className={inputCls}
+            />
+            <span id="nif-help" className={`mt-1.5 block text-[12px] ${value && !valid ? "text-[#D70015] dark:text-[#FF6961]" : "text-(--nv-text-3)"}`}>
+              {value && !valid
+                ? "O NIF de uma empresa tem 10 algarismos. Em nome individual, é o n.º do BI (9 algarismos, 2 letras, 3 algarismos)."
+                : "10 algarismos para empresas, ou o n.º do BI para empresários em nome individual."}
+            </span>
           </Field>
-          <button type="submit" disabled={!nif.trim() || nif.trim() === settings.nif} className="nuvi-btn-sm sq !h-11 shrink-0 !px-6">
-            Guardar NIF
+          <button type="submit" disabled={!valid || same || busy} className="nuvi-btn-sm sq !h-11 shrink-0 !px-6 sm:mt-[26px]">
+            {busy ? "A enviar…" : s?.status === "recusado" && clean === s.nif ? "Enviar de novo" : "Verificar NIF"}
           </button>
         </form>
+        {error && (
+          <p role="alert" className="px-4 pb-4 text-[13px] font-medium text-[#D70015] sm:px-5 dark:text-[#FF6961]">
+            {error}
+          </p>
+        )}
       </Group>
     </>
   );
@@ -864,51 +1022,135 @@ function VerificationSection({ onSaved }: { onSaved: (msg: string) => void }) {
    6. EQUIPA
    ================================================================ */
 function TeamSection({ onSaved }: { onSaved: (msg: string) => void }) {
-  const settings = useWorkspaceSettings();
+  const team = useCreatorApi<Team>(companyPath("/team"));
   const profile = useProfile();
-  const ownerName = profile.name;
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<TeamRole>("gestor");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const t = team.data;
+  const canManage = t?.me === "dono" || t?.me === "admin";
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+  const invite = async () => {
+    setBusy(true);
+    setError("");
+    const to = email.trim().toLowerCase();
+    const r = await api("POST", companyPath("/team"), { email: to, role });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setEmail("");
+    team.reload();
+    onSaved(`Convite enviado para ${to}`);
+  };
+
+  const remove = async (m: TeamMember) => {
+    const r = await api("DELETE", companyPath(`/team/${m.id}`));
+    if (!r.ok) return setError(r.error);
+    team.reload();
+    onSaved(m.status === "ativo" ? "Pessoa removida da equipa" : "Convite cancelado");
+  };
 
   return (
     <>
-      <SectionHeader title="Equipa" subtitle="Por agora, só tu tens acesso a esta conta." />
+      <SectionHeader title="Equipa" subtitle="Convida quem trabalha contigo. Cada pessoa entra na Nuvi com o próprio e-mail." />
+
+      {canManage && (
+        <Group title="Convidar pessoa">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (emailOk && !busy) requirePlan(() => void invite());
+            }}
+            className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_200px_auto] sm:items-end sm:p-5"
+          >
+            <Field label="E-mail">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError("");
+                }}
+                autoComplete="off"
+                className={inputCls}
+              />
+            </Field>
+            <Field label="Função">
+              <select value={role} onChange={(e) => setRole(e.target.value as TeamRole)} className={`${inputCls} cursor-pointer`}>
+                <option value="gestor">Gestor</option>
+                <option value="admin">Administrador</option>
+              </select>
+            </Field>
+            <button type="submit" disabled={!emailOk || busy} className="nuvi-btn-sm sq !h-11 !px-6">
+              <HugeiconsIcon icon={Mail01Icon} size={16} strokeWidth={2} />
+              {busy ? "A enviar…" : "Convidar"}
+            </button>
+            <p className="text-[12px] leading-snug text-(--nv-text-3) sm:col-span-3">
+              {role === "admin"
+                ? "Administrador: faz tudo, incluindo convidar e remover pessoas."
+                : "Gestor: campanhas, criadores, vídeos e mensagens. Não mexe na equipa."}{" "}
+              O convite vale 7 dias.
+            </p>
+          </form>
+          {error && (
+            <p role="alert" className="px-4 pb-4 text-[13px] font-medium text-[#D70015] sm:px-5 dark:text-[#FF6961]">
+              {error}
+            </p>
+          )}
+        </Group>
+      )}
 
       <div className="lg-surface sq overflow-hidden rounded-[22px]">
-        <div className="hidden grid-cols-[minmax(0,1fr)_130px_120px_40px] gap-3 border-b border-(--nv-line) px-5 py-2.5 text-[12px] font-semibold text-(--nv-text-3) sm:grid">
+        <div className="hidden grid-cols-[minmax(0,1fr)_130px_140px_40px] gap-3 border-b border-(--nv-line) px-5 py-2.5 text-[12px] font-semibold text-(--nv-text-3) sm:grid">
           <span>Membro</span>
           <span>Função</span>
           <span>Estado</span>
           <span />
         </div>
-        <ul className="divide-y divide-(--nv-line)">
-          <MemberRow
-            avatar={<Avatar profile={profile} />}
-            name={ownerName ? `${ownerName} (tu)` : "Tu"}
-            email={settings.email || "Sem e-mail definido"}
-            role={<StatusPill tone="accent">Proprietário</StatusPill>}
-            status="Acesso total"
-          />
-          {settings.members.map((m) => (
+        {team.loading && !t ? (
+          <div className="flex flex-col gap-3 p-5" aria-busy="true" aria-label="A carregar a equipa">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-10 animate-pulse rounded-[12px] bg-(--nv-fill)" />
+            ))}
+          </div>
+        ) : !t ? (
+          <p className="p-5 text-[13.5px] text-(--nv-text-2)">
+            {team.error || "Não conseguimos carregar a equipa."}{" "}
+            <button type="button" onClick={team.reload} className="cursor-pointer font-semibold text-[#0076E8] underline-offset-2 hover:underline">
+              Tentar de novo
+            </button>
+          </p>
+        ) : (
+          <ul className="divide-y divide-(--nv-line)">
             <MemberRow
-              key={m.id}
-              avatar={<InitialAvatar text={m.email} muted />}
-              name={m.email.split("@")[0]}
-              email={m.email}
-              role={<StatusPill tone="neutral">{m.role === "admin" ? "Administrador" : "Gestor"}</StatusPill>}
-              status="Não enviado"
-              action={
-                <IconAction
-                  label={`Remover ${m.email}`}
-                  icon={Delete02Icon}
-                  onClick={() => {
-                    updateSettings({ members: settings.members.filter((x) => x.id !== m.id) });
-                    onSaved("Pessoa removida");
-                  }}
-                />
-              }
+              avatar={t.me === "dono" ? <Avatar profile={profile} /> : <InitialAvatar text={t.owner.name || t.owner.email} />}
+              name={t.me === "dono" ? `${profile.name || t.owner.name || "Tu"} (tu)` : t.owner.name || t.owner.email.split("@")[0]}
+              email={t.owner.email}
+              role={<StatusPill tone="accent">Proprietário</StatusPill>}
+              status="Acesso total"
             />
-          ))}
-        </ul>
+            {t.members.map((m) => (
+              <MemberRow
+                key={m.id}
+                avatar={<InitialAvatar text={m.name || m.email} muted={m.status !== "ativo"} />}
+                name={m.name || m.email.split("@")[0]}
+                email={m.email}
+                role={<StatusPill tone="neutral">{m.role === "admin" ? "Administrador" : "Gestor"}</StatusPill>}
+                status={m.status === "ativo" ? "Ativo" : m.status === "convidado" ? "Convite enviado" : "Convite expirado"}
+                action={
+                  canManage ? (
+                    <IconAction label={m.status === "ativo" ? `Remover ${m.email}` : `Cancelar o convite a ${m.email}`} icon={Delete02Icon} onClick={() => void remove(m)} />
+                  ) : undefined
+                }
+              />
+            ))}
+          </ul>
+        )}
       </div>
+      {t && t.members.length === 0 && canManage && (
+        <p className="mt-3 px-1 text-[12.5px] text-(--nv-text-3)">Ainda não convidaste ninguém. Quem convidares aparece aqui.</p>
+      )}
     </>
   );
 }
@@ -969,6 +1211,26 @@ function PlanSection() {
   const settings = useWorkspaceSettings();
   const [plansOpen, setPlansOpen] = useState(false);
   const trial = useTrial();
+  const billing = useCreatorApi<PlanSummary>("/api/brand/plan");
+  const pending = billing.data?.pending ?? null;
+
+  // Vindo do aviso "precisas de um plano" (#plano): abre logo o Nuvi Pro.
+  useEffect(() => {
+    if (location.hash !== "#plano" || trial.status === "plan") return;
+    const t = setTimeout(() => setPlansOpen(true), 300);
+    return () => clearTimeout(t);
+  }, [trial.status]);
+
+  const title =
+    trial.status === "plan"
+      ? trial.plan === "vitalicio"
+        ? "Acesso vitalício"
+        : `Nuvi Pro · até ${trial.until}`
+      : trial.status === "active"
+        ? `Teste de 1 dia · tempo restante: ${trial.left}`
+        : trial.status === "ended"
+          ? "O teste terminou"
+          : "Sem plano ativo";
 
   return (
     <>
@@ -986,17 +1248,25 @@ function PlanSection() {
           />
           <div className="min-w-0 flex-1">
             <p id="sub-title" className="truncate text-[15.5px] font-bold tracking-[-0.015em] text-(--nv-text)">
-              {trial.status === "active" ? `Teste de 1 dia · tempo restante: ${trial.left}` : "Sem plano ativo"}
+              {title}
             </p>
             <p className="truncate text-[12.5px] text-(--nv-text-3)">Subscrição da plataforma Nuvi</p>
           </div>
           <p className="shrink-0 text-right">
-            <span className="font-title text-[24px] leading-none font-bold tracking-[-0.03em] text-(--nv-text) tabular-nums">{fmtKz(0)}</span>
-            <span className="block text-[11.5px] text-(--nv-text-3)">por mês</span>
+            <span className="font-title text-[24px] leading-none font-bold tracking-[-0.03em] text-(--nv-text) tabular-nums">
+              {trial.plan === "vitalicio" ? fmtKz(0) : fmtKz(PRO_MONTH_KZ)}
+            </span>
+            <span className="block text-[11.5px] text-(--nv-text-3)">{trial.plan === "vitalicio" ? "para sempre" : "por mês"}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-(--nv-line) bg-(--nv-fill-2) px-4 py-3 sm:px-5">
-          <p className="text-[12.5px] text-(--nv-text-3)">Sem mensalidade. Pagas só os conteúdos que aprovas.</p>
+          <p className="text-[12.5px] text-(--nv-text-3)">
+            {pending
+              ? `Pagamento ${pending.reference} à espera de confirmação.`
+              : trial.plan === "vitalicio"
+                ? "Sem mensalidade. Pagas só os conteúdos que aprovas."
+                : "Sem cartão: pagas por transferência e ativamos quando confirmarmos."}
+          </p>
           <div className="ml-auto flex gap-2">
             <button
               type="button"
@@ -1005,9 +1275,11 @@ function PlanSection() {
             >
               Detalhes de faturação
             </button>
-            <button type="button" onClick={() => setPlansOpen(true)} className="nuvi-btn-sm sq !h-10 !px-5 !text-[13.5px]">
-              Mudar plano
-            </button>
+            {trial.plan !== "vitalicio" && (
+              <button type="button" onClick={() => setPlansOpen(true)} className="nuvi-btn-sm sq !h-10 !px-5 !text-[13.5px]">
+                {pending ? "Ver pagamento" : trial.plan === "pro" ? "Renovar" : "Ativar o Nuvi Pro"}
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -1057,37 +1329,70 @@ function PlanSection() {
           }
         />
       </Group>
-      <PlansModal open={plansOpen} onClose={() => setPlansOpen(false)} />
+      {plansOpen && (
+        <ProDialog
+          summary={billing.data}
+          company={settings.companyName}
+          onChanged={billing.reload}
+          onClose={() => setPlansOpen(false)}
+        />
+      )}
     </>
   );
 }
 
-const PLANS: { name: string; body: string; features: string[] }[] = [
-  {
-    name: "Essencial",
-    body: "Para marcas a começar com criadores.",
-    features: ["Até 3 campanhas ativas", "Mensagens com criadores", "Pagamentos em Kwanzas"],
-  },
-  {
-    name: "Pro",
-    body: "Para marcas que lançam todos os meses.",
-    features: ["Campanhas ilimitadas", "Equipa com várias pessoas", "Relatórios de desempenho"],
-  },
-  {
-    name: "Agência",
-    body: "Para gerir várias marcas num só sítio.",
-    features: ["Vários espaços de trabalho", "Aprovações por cliente", "Apoio dedicado"],
-  },
+const PRO_FEATURES = [
+  "Campanhas, convites e aprovações sem prazo",
+  "Equipa: convida quem trabalha contigo",
+  "Mensagens e pagamentos aos criadores num só sítio",
+  "Pagas os conteúdos à parte, só os que aprovas",
 ];
 
-function PlansModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null;
-  return <PlansModalBody onClose={onClose} />;
-}
-
-function PlansModalBody({ onClose }: { onClose: () => void }) {
+/** Nuvi Pro: escolher mensal ou anual e pagar por transferência, com o comprovativo por WhatsApp. */
+function ProDialog({
+  summary,
+  company,
+  onChanged,
+  onClose,
+}: {
+  summary: PlanSummary | null;
+  company: string;
+  onChanged: () => void;
+  onClose: () => void;
+}) {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialog(true, onClose, panelRef);
+  const [months, setMonths] = useState<PlanMonths>(summary?.pending?.months ?? 1);
+  const [payment, setPayment] = useState<PlanPayment | null>(summary?.pending ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
+
+  const start = async () => {
+    setBusy(true);
+    setError("");
+    const r = await api<{ payment: PlanPayment }>("POST", "/api/brand/plan", { months });
+    setBusy(false);
+    if (!r.ok || !r.data) return setError(r.error);
+    setPayment(r.data.payment);
+    onChanged();
+  };
+  const cancel = async () => {
+    setBusy(true);
+    const r = await api("DELETE", "/api/brand/plan");
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setPayment(null);
+    onChanged();
+  };
+  const copy = (label: string, value: string) => {
+    void navigator.clipboard?.writeText(value.replace(/\s/g, label === "Titular" ? " " : "")).then(() => {
+      setCopied(label);
+      setTimeout(() => setCopied((c) => (c === label ? "" : c)), 1600);
+    });
+  };
+
+  const price = priceOf(months);
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-(--nv-scrim) backdrop-blur-[3px] sm:items-center sm:p-4"
@@ -1097,15 +1402,17 @@ function PlansModalBody({ onClose }: { onClose: () => void }) {
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="plans-title"
-        className="nuvi-step sq nuvi-scroll max-h-[90dvh] w-full max-w-[640px] overflow-y-auto rounded-t-[28px] bg-(--nv-glass-strong) p-6 shadow-[inset_0_1px_0_var(--nv-glass-edge),0_0_0_0.5px_var(--nv-line),0_30px_80px_-20px_var(--nv-shadow)] backdrop-blur-2xl sm:rounded-[28px]"
+        aria-labelledby="pro-title"
+        className="nuvi-step sq nuvi-scroll max-h-[92dvh] w-full max-w-[480px] overflow-y-auto rounded-t-[28px] bg-(--nv-glass-strong) p-6 shadow-[inset_0_1px_0_var(--nv-glass-edge),0_0_0_0.5px_var(--nv-line),0_30px_80px_-20px_var(--nv-shadow)] backdrop-blur-2xl sm:rounded-[28px]"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 id="plans-title" className="text-[20px] font-bold tracking-[-0.022em] text-(--nv-text)">
-              Planos da Nuvi
+            <h3 id="pro-title" className="text-[22px] font-bold tracking-[-0.025em] text-(--nv-text)">
+              {payment ? "Falta só a transferência" : "Nuvi Pro"}
             </h3>
-            <p className="mt-0.5 text-[13px] text-(--nv-text-3)">Os planos pagos estão a chegar. Até lá, usas a Nuvi sem mensalidade.</p>
+            <p className="mt-0.5 text-[13px] text-(--nv-text-3)">
+              {payment ? "Ativamos o plano assim que confirmarmos o pagamento." : "Tudo o que a Nuvi faz, sem prazo. Depois do teste de 1 dia."}
+            </p>
           </div>
           <button
             type="button"
@@ -1117,41 +1424,133 @@ function PlansModalBody({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="sq mt-5 flex items-center justify-between gap-3 rounded-[18px] border border-[#4EA7EB]/40 bg-(--nv-accent-soft) px-4 py-3">
-          <div>
-            <p className="text-[14px] font-semibold text-(--nv-text)">Sem plano · {fmtKz(0)} por mês</p>
-            <p className="text-[12.5px] text-(--nv-text-2)">Lança campanhas e paga só os conteúdos que aprovas.</p>
-          </div>
-          <StatusPill tone="accent">Atual</StatusPill>
-        </div>
-
-        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {PLANS.map((p) => (
-            <li key={p.name} className="sq flex flex-col rounded-[20px] border border-(--nv-line) bg-(--nv-solid) p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[15px] font-bold text-(--nv-text)">{p.name}</p>
-                <StatusPill tone="neutral">Em breve</StatusPill>
-              </div>
-              <p className="mt-1 text-[12.5px] leading-snug text-(--nv-text-3)">{p.body}</p>
-              <ul className="mt-3 flex flex-col gap-1.5">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-1.5 text-[12.5px] text-(--nv-text-2)">
-                    <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2.4} className="mt-px shrink-0 text-[#4EA7EB]" />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-5 flex justify-end">
-          <button type="button" onClick={onClose} className="nuvi-btn-sm sq !h-10 !px-6 !text-[13.5px]">
-            Entendido
-          </button>
-        </div>
+        {!payment ? (
+          <>
+            <div role="radiogroup" aria-label="Duração" className="sq mt-5 grid grid-cols-2 gap-1 rounded-full bg-(--nv-fill) p-1">
+              {([1, 12] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={months === m}
+                  onClick={() => setMonths(m)}
+                  className={`sq h-10 cursor-pointer rounded-full text-[13.5px] font-semibold transition-colors ${
+                    months === m ? "bg-(--nv-solid) text-(--nv-text) shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-(--nv-text-2)"
+                  }`}
+                >
+                  {m === 1 ? "Mensal" : "Anual · 2 meses grátis"}
+                </button>
+              ))}
+            </div>
+            <p className="mt-5 flex items-end gap-1.5">
+              <span className="font-title text-[40px] leading-none font-bold tracking-[-0.04em] text-(--nv-text) tabular-nums">{fmtKz(price)}</span>
+              <span className="pb-1 text-[13px] text-(--nv-text-3)">{months === 12 ? "por ano" : "por mês"}</span>
+            </p>
+            {months === 12 && <p className="mt-1 text-[12.5px] text-(--nv-text-3)">Equivale a {fmtKz(Math.round(PRO_YEAR_KZ / 12))} por mês.</p>}
+            <ul className="mt-5 flex flex-col gap-2.5">
+              {PRO_FEATURES.map((f) => (
+                <li key={f} className="flex items-start gap-2 text-[13.5px] text-(--nv-text-2)">
+                  <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2.4} className="mt-0.5 shrink-0 text-[#4EA7EB]" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            {error && (
+              <p role="alert" className="mt-4 text-[13px] font-medium text-[#D70015] dark:text-[#FF6961]">
+                {error}
+              </p>
+            )}
+            <button type="button" onClick={() => void start()} disabled={busy} className="nuvi-btn-sm sq mt-6 w-full !h-12 !text-[15px]">
+              {busy ? "A preparar…" : "Pagar por transferência"}
+            </button>
+            <p className="mt-2.5 text-center text-[12px] text-(--nv-text-3)">Sem cartão e sem renovação automática.</p>
+          </>
+        ) : (
+          <>
+            <ol className="mt-5 flex flex-col gap-4">
+              <li className="flex gap-3">
+                <Step n={1} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold text-(--nv-text)">Transfere {fmtKz(payment.amountKz)} para esta conta</p>
+                  <div className="sq mt-2 divide-y divide-(--nv-line) rounded-[16px] bg-(--nv-solid) shadow-[0_0_0_1px_var(--nv-line)]">
+                    {[
+                      { label: "IBAN", value: BANK.iban, mono: true },
+                      { label: "Titular", value: BANK.holder },
+                      { label: "Valor", value: fmtKz(payment.amountKz) },
+                      { label: "Descritivo", value: payment.reference, mono: true },
+                    ].map((r) => (
+                      <div key={r.label} className="flex items-center gap-3 px-3.5 py-2.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11.5px] font-semibold text-(--nv-text-3)">{r.label}</p>
+                          <p className={`truncate text-[14px] font-semibold text-(--nv-text) ${r.mono ? "font-mono tracking-wide" : ""}`}>{r.value}</p>
+                        </div>
+                        {r.label !== "Valor" && (
+                          <button type="button" onClick={() => copy(r.label, r.value)} className={`${ghostBtn} !h-8 !px-3 !text-[12px]`} aria-label={`Copiar ${r.label}`}>
+                            {copied === r.label ? "Copiado" : "Copiar"}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[12px] text-(--nv-text-3)">Escreve a referência {payment.reference} no descritivo: é assim que encontramos o teu pagamento.</p>
+                </div>
+              </li>
+              <li className="flex gap-3">
+                <Step n={2} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold text-(--nv-text)">Envia o comprovativo por WhatsApp</p>
+                  <p className="mt-0.5 text-[12.5px] text-(--nv-text-3)">Para o {PROOF_WHATSAPP_LABEL}. A mensagem já vai com a referência.</p>
+                  <a
+                    href={proofLink({ reference: payment.reference, amountKz: payment.amountKz, company: company.trim() || "A minha marca" })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sq mt-2.5 inline-flex h-11 items-center gap-2 rounded-full bg-[#25D366] px-5 text-[14px] font-semibold text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)] transition-transform active:scale-[0.98]"
+                  >
+                    <AppIcon id="whatsapp" size={20} />
+                    Enviar comprovativo
+                  </a>
+                </div>
+              </li>
+              <li className="flex gap-3">
+                <Step n={3} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold text-(--nv-text)">Confirmamos e ativamos</p>
+                  <p className="mt-0.5 text-[12.5px] text-(--nv-text-3)">
+                    Recebes um e-mail quando o Nuvi Pro estiver ativo ({payment.months === 12 ? "12 meses" : "1 mês"}).
+                  </p>
+                </div>
+              </li>
+            </ol>
+            {error && (
+              <p role="alert" className="mt-4 text-[13px] font-medium text-[#D70015] dark:text-[#FF6961]">
+                {error}
+              </p>
+            )}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => void cancel()}
+                disabled={busy}
+                className="cursor-pointer text-[13px] font-semibold text-(--nv-text-3) hover:text-[#D70015] disabled:opacity-50"
+              >
+                Cancelar este pedido
+              </button>
+              <button type="button" onClick={onClose} className="nuvi-btn-sm sq !h-10 !px-6 !text-[13.5px]">
+                Já transferi
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+function Step({ n }: { n: number }) {
+  return (
+    <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-(--nv-accent-soft) text-[13px] font-bold text-[#0076E8] dark:text-[#60B5FF]">
+      {n}
+    </span>
   );
 }
 

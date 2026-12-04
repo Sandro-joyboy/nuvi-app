@@ -426,9 +426,11 @@ export async function openDispute(companyId: string, id: string, body: Record<st
 /* ---------------- Resumo ---------------- */
 
 export async function adminCounts() {
-  const { rows } = await query<{ withdrawals: number; disputes: number; blocked: number; hidden: number }>(
+  const { rows } = await query<{ withdrawals: number; disputes: number; blocked: number; hidden: number; plans: number; nifs: number }>(
     `select (select count(*)::int from nuvi.withdrawals where status in ('pedido', 'processamento')) as withdrawals,
        (select count(*)::int from nuvi.payouts where status = 'disputa') as disputes,
+       (select count(*)::int from nuvi.plan_payments where status = 'pendente') as plans,
+       (select count(*)::int from nuvi.companies where nif_status = 'pendente') as nifs,
        (select count(*)::int from nuvi.accounts where blocked_at is not null) as blocked,
        (select count(*)::int from nuvi.campaigns where hidden_at is not null) as hidden`,
   );

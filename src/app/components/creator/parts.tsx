@@ -10,6 +10,7 @@ import {
   ArrowRight01Icon,
   Camera01Icon,
   Coffee02Icon,
+  CrownIcon,
   FavouriteIcon,
   Home01Icon,
   LaptopIcon,
@@ -329,4 +330,12 @@ export function ProfileTabs({ current }: { current: (typeof PROFILE_TABS)[number
       })}
     </nav>
   );
+}
+
+/** Fundo creme e coroa laranja: o convite para melhorar o perfil (barra lateral e Conta). */
+export const upgradeCard =
+  "sq rounded-[18px] bg-[linear-gradient(180deg,#FFFCF3,#FFF5DC)] shadow-[0_0_0_1px_#F6E2AE] dark:bg-[linear-gradient(180deg,rgba(255,170,40,0.12),rgba(255,170,40,0.06))] dark:shadow-[0_0_0_1px_rgba(255,179,64,0.28)]";
+
+export function UpgradeCrown({ size = 26 }: { size?: number }) {
+  return <HugeiconsIcon icon={CrownIcon} size={size} strokeWidth={2} className="shrink-0 text-[#FF8A00]" aria-hidden />;
 }

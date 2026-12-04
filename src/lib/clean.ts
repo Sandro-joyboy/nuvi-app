@@ -88,6 +88,10 @@ export function cleanOnboarding(v: unknown) {
     createdAt: pastDate(o.createdAt) ?? new Date().toISOString(),
     justCreated: o.justCreated === true,
     invitedCreators: strings(o.invitedCreators, 500, 64),
+    kind: pick(o.kind, ["site", "app"]) ?? "site",
+    description: text(o.description, 500),
+    niches: strings(o.niches, 5, 40),
+    learned: o.learned === true,
   };
 }
 

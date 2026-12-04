@@ -165,7 +165,7 @@ async function Card({ params }: Props) {
         <p className="text-[13px] text-(--nv-text-2)">
           Queres trabalhar com {p.name.split(" ")[0]}? Cria a tua campanha na Nuvi e convida criadores como este.
         </p>
-        <Link href="/cadastro" className="nuvi-btn sq !h-11 !px-6">
+        <Link href="/cadastro/marca" className="nuvi-btn sq !h-11 !px-6">
           Sou uma marca
         </Link>
       </footer>

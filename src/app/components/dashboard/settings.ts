@@ -23,7 +23,7 @@ function subscribe(cb: () => void) {
 let cacheRaw: string | null = null;
 let cacheVal: WorkspaceSettings = DEFAULT_SETTINGS;
 
-function readSettings(): WorkspaceSettings {
+export function readSettings(): WorkspaceSettings {
   try {
     const raw = window.localStorage.getItem(accountKey(SETTINGS_KEY));
     if (raw === cacheRaw) return cacheVal;

@@ -14,7 +14,7 @@ import {
   usePlanPrompt,
   type PlanPrompt,
 } from "./plan-gate";
-import { hasAccess, startTrial, useTrial } from "./trial";
+import { hasAccess, startTrial, syncTrial, useTrial } from "./trial";
 import { useDialog } from "./useDialog";
 
 /** Depois da última tecla, espera isto antes de mostrar o aviso. */
@@ -80,6 +80,7 @@ function PlanDialog({ prompt }: { prompt: PlanPrompt }) {
   const router = useRouter();
   const trial = useTrial();
   const [failed, setFailed] = useState(false);
+  const [starting, setStarting] = useState(false);
   useDialog(true, closePrompt, ref);
   const ended = trial.status === "ended";
 
@@ -93,8 +94,14 @@ function PlanDialog({ prompt }: { prompt: PlanPrompt }) {
       closePrompt();
       return router.push("/painel/definicoes#plano");
     }
-    if (startTrial()) proceed();
-    else setFailed(true);
+    if (!startTrial()) return setFailed(true);
+    if (starting) return;
+    setStarting(true);
+    // O servidor tem de saber do teste antes de a ação lhe chegar.
+    void syncTrial().then(() => {
+      setStarting(false);
+      proceed();
+    });
   };
 
   return (
@@ -118,23 +125,24 @@ function PlanDialog({ prompt }: { prompt: PlanPrompt }) {
         </h2>
         <p id="plan-body" className="mt-1.5 max-w-[300px] text-[14px] leading-relaxed text-(--nv-text-2)">
           {ended
-            ? "Os planos pagos estão a chegar. Até lá, podes continuar a usar a Nuvi."
-            : "Testa a Nuvi grátis durante 1 dia. Sem cartão e sem cobrança no fim."}
+            ? "Para continuares a criar campanhas, aceitar criadores e aprovar vídeos, precisas de um plano."
+            : "Para fazer isto, começa o teste grátis de 1 dia. Sem cartão e sem cobrança no fim."}
         </p>
         {failed && (
           <p role="alert" className="mt-3 text-[13px] font-medium text-[#D70015] dark:text-[#FF6961]">
             O browser não deixou guardar o teste. Desativa a navegação privada e tenta de novo.
           </p>
         )}
-        <button type="button" onClick={primary} className="nuvi-btn-sm sq mt-6 w-full !h-11">
-          {ended ? "Ver plano" : "Começar teste grátis"}
+        <button type="button" onClick={primary} disabled={starting} className="nuvi-btn-sm sq mt-6 w-full !h-11 disabled:opacity-70">
+          {ended ? "Ativar o Nuvi Pro" : starting ? "A começar o teste…" : "Começar teste grátis"}
         </button>
+        {/* Sem plano nem teste, a ação não avança: este botão só fecha o aviso. */}
         <button
           type="button"
-          onClick={proceed}
+          onClick={closePrompt}
           className="mt-1.5 h-11 w-full cursor-pointer rounded-full text-[14px] font-semibold text-(--nv-text-2) hover:bg-(--nv-fill)"
         >
-          {prompt.run ? "Continuar sem plano" : "Agora não"}
+          Agora não
         </button>
       </div>
     </div>

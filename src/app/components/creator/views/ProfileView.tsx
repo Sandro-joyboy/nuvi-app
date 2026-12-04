@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle02Icon, Link04Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { BubbleChatIcon, CheckmarkCircle02Icon, FavouriteIcon, Link04Icon, PencilEdit02Icon, PlayIcon, SquareArrowUpRight02Icon } from "@hugeicons/core-free-icons";
 import AppIcon from "@/app/components/AppIcon";
 import { PrimaryButton } from "@/app/components/auth/ui";
 import { PLATFORMS, PROVINCES, type PlatformId } from "@/app/components/campaigns/campaign-model";
@@ -14,8 +14,13 @@ import { profileSteps, type CreatorProfileData, type NicheId } from "@/lib/creat
 import { AgePicker, NichePicker } from "../CreatorOnboarding";
 import { CreatorAvatar } from "../CreatorShell";
 import { fmtNum } from "@/app/components/campaigns/campaign-model";
-import { disconnectSocial, saveProfile, usePortfolio, useProfile, useSocial } from "../data";
-import { NuviEmpty, Panel, TabMark, tabCls, ui } from "../parts";
+import { disconnectSocial, saveProfile, usePortfolio, usePosts, useProfile, useSocial, type SocialAccount } from "../data";
+import { NuviEmpty, Panel, TabMark, UpgradeCrown, tabCls, ui, upgradeCard } from "../parts";
+
+/** As redes com ligação oficial (OAuth). O WhatsApp não tem ligação oficial para contas pessoais. */
+const CONNECTABLE = PLATFORMS.filter((p): p is (typeof PLATFORMS)[number] & { id: SocialAccount["platform"] } =>
+  ["tiktok", "instagram", "facebook", "youtube"].includes(p.id),
+);
 
 /** Reduz a foto para 320 px em JPEG: fica leve e sem metadados (localização, câmara…). */
 function shrinkPhoto(file: File): Promise<string> {
@@ -60,7 +65,7 @@ export default function ProfileView() {
 const labelCls = ui.label;
 const fieldCls = ui.field;
 
-type Tab = "redes" | "videos" | "pessoal";
+type Tab = "redes" | "videos" | "posts" | "pessoal";
 
 function ProfileForm({ profile }: { profile: CreatorProfileData }) {
   const router = useRouter();
@@ -71,14 +76,15 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
   const [age, setAge] = useState(profile.age ?? 21);
   const [niches, setNiches] = useState<NicheId[]>(profile.niches);
   const [province, setProvince] = useState(profile.province);
-  const [platforms, setPlatforms] = useState<PlatformId[]>(profile.platforms);
   const [avatar, setAvatar] = useState(profile.avatar);
   const videos = usePortfolio().data?.videos ?? [];
   const social = useSocial();
   const connected = social.data?.items ?? [];
+  // As redes do perfil são as ligadas pela própria rede (Conectar); enquanto carrega, as guardadas.
+  const platforms: PlatformId[] = social.data ? connected.map((c) => c.platform) : profile.platforms;
   // /criador/conta?ver=videos abre logo esse separador (o lápis do Portfólio vem para aqui).
   const ver = useSearchParams().get("ver");
-  const [tab, setTab] = useState<Tab>(ver === "videos" || ver === "pessoal" ? ver : "redes");
+  const [tab, setTab] = useState<Tab>(ver === "videos" || ver === "posts" || ver === "pessoal" ? ver : "redes");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // Desligar uma rede pede confirmação: os seguidores deixam de aparecer às marcas.
@@ -95,21 +101,25 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
     toast(`${unlink.label} desligado`);
     setUnlink(null);
     social.reload();
+    router.refresh();
   };
-  // Ao voltar do Facebook/Instagram, a rota traz ?rede=... com o resultado.
+  // Ao voltar da rede (Meta, TikTok ou Google), a rota traz ?rede=... com o resultado.
   const rede = useSearchParams().get("rede");
   useEffect(() => {
     if (!rede) return;
     const text: Record<string, string> = {
       instagram: "Instagram ligado.",
       facebook: "Facebook ligado.",
+      tiktok: "TikTok ligado.",
+      youtube: "YouTube ligado.",
+      "sem-canal": "Não encontrámos um canal de YouTube nessa conta Google.",
       recusada: "Não autorizaste a ligação. Podes tentar outra vez quando quiseres.",
       "sem-conta": "Não encontrámos uma página de Facebook ou conta Instagram profissional ligada a esse login.",
-      desligada: "A ligação às redes está desligada de momento.",
+      desligada: "A ligação com esta rede ainda não está ativa.",
       invalida: "A ligação expirou. Tenta outra vez.",
       erro: "Não foi possível ligar. Tenta outra vez.",
     };
-    const ok = rede === "instagram" || rede === "facebook";
+    const ok = rede === "instagram" || rede === "facebook" || rede === "tiktok" || rede === "youtube";
     // Fora do render: a mensagem aparece logo a seguir à primeira pintura.
     const t = setTimeout(() => {
       setMsg({ ok, text: text[rede] ?? text.erro });
@@ -140,8 +150,7 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
     age !== (base.age ?? 21) ||
     province !== base.province ||
     avatar !== base.avatar ||
-    !same(niches, base.niches) ||
-    !same(platforms, base.platforms);
+    !same(niches, base.niches);
   const valid = name.trim().length >= 2 && niches.length > 0;
 
   const pickPhoto = async (file?: File) => {
@@ -165,7 +174,6 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
     setAge(base.age ?? 21);
     setNiches(base.niches);
     setProvince(base.province);
-    setPlatforms(base.platforms);
     setAvatar(base.avatar);
     setMsg(null);
   };
@@ -179,7 +187,6 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
       age,
       niches,
       province,
-      platforms,
       avatar: avatar === base.avatar ? undefined : avatar,
     });
     setBusy(false);
@@ -190,7 +197,6 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
       age,
       niches,
       province,
-      platforms,
       avatar,
     });
     setName((n) => n.trim().replace(/\s+/g, " "));
@@ -201,8 +207,9 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
   };
 
   const TABS: { id: Tab; label: string; count?: number }[] = [
-    { id: "redes", label: "Redes sociais", count: platforms.length },
+    { id: "redes", label: "Redes sociais", count: connected.length },
     { id: "videos", label: "Vídeos em destaque", count: videos.length },
+    { id: "posts", label: "Publicações" },
     { id: "pessoal", label: "Pessoal" },
   ];
 
@@ -271,6 +278,24 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
           <Link href="/criador/conta/gerir" className={`${ui.secondaryBtn} mt-4`}>
             Gerir conta
           </Link>
+          {missing.length > 0 && (
+            <div className={`${upgradeCard} mt-5 flex w-full items-center gap-3 p-4 text-left`}>
+              <UpgradeCrown size={30} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15.5px] font-bold">Melhora o teu perfil</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-(--nv-text-2)">
+                  Adiciona {missing[0].label.toLowerCase()} para as marcas te conhecerem melhor.
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => (missing[0].id === "foto" ? fileRef.current?.click() : setTab(missing[0].id === "redes" ? "redes" : "pessoal"))}
+                className="h-9 shrink-0 cursor-pointer rounded-full bg-[#1C1C1E] px-4 text-[13.5px] font-semibold text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
+              >
+                Melhorar
+              </button>
+            </div>
+          )}
           {avatar && (
             <button
               type="button"
@@ -297,12 +322,13 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
           {tab === "redes" && (
             <div>
               <p className="text-[15px] font-bold">As tuas contas</p>
-              <p className="mt-0.5 text-[12.5px] text-(--nv-text-2)">Onde publicas. As marcas filtram por rede.</p>
+              <p className="mt-0.5 text-[12.5px] text-(--nv-text-2)">
+                Conecta pela própria rede: autorizas lá e a Nuvi só lê o nome da conta e os seguidores. As marcas filtram por rede.
+              </p>
               <ul className="mt-4 overflow-hidden rounded-[18px] shadow-[0_0_0_1px_var(--nv-line)]">
-                {PLATFORMS.map((p, i) => {
-                  const sel = platforms.includes(p.id);
+                {CONNECTABLE.map((p, i) => {
                   const link = connected.find((c) => c.platform === p.id);
-                  const canLink = Boolean(social.data?.meta) && (p.id === "instagram" || p.id === "facebook");
+                  const canLink = Boolean(social.data?.available?.[p.id]);
                   return (
                     <li key={p.id} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? "border-t border-(--nv-line)" : ""}`}>
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-(--nv-bg) shadow-[0_0_0_1px_var(--nv-line)]">
@@ -312,11 +338,16 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
                         <span className="block text-[15px] font-semibold text-(--nv-text)">{p.label}</span>
                         {link ? (
                           <span className="flex items-center gap-1 text-[12.5px] font-medium text-(--nv-success)">
-                            <HugeiconsIcon icon={Link04Icon} size={13} strokeWidth={2.2} />@{link.username} · {fmtNum(link.followers)} seguidores
+                            <HugeiconsIcon icon={Link04Icon} size={13} strokeWidth={2.2} />
+                            <span className="truncate">
+                              @{link.username} · {fmtNum(link.followers)} {p.id === "youtube" ? "subscritores" : "seguidores"}
+                            </span>
                           </span>
-                        ) : canLink ? (
-                          <span className="block text-[12.5px] text-(--nv-text-2)">Liga a conta para as marcas verem os teus seguidores</span>
-                        ) : null}
+                        ) : (
+                          <span className="block text-[12.5px] text-(--nv-text-2)">
+                            {canLink ? "Por ligar" : social.data ? "A ligação oficial chega em breve" : " "}
+                          </span>
+                        )}
                       </span>
                       {link ? (
                         <button
@@ -330,20 +361,12 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
                           Desligar
                         </button>
                       ) : canLink ? (
-                        <a href={`/api/creator/social/meta/start?platform=${p.id}`} className={ui.outlineBtn}>
-                          Ligar
+                        <a href={`/api/creator/social/connect?platform=${p.id}`} className={ui.outlineBtn}>
+                          Conectar
                         </a>
+                      ) : social.data ? (
+                        <span className="rounded-full bg-(--nv-fill) px-3 py-1.5 text-[12.5px] font-semibold text-(--nv-text-2)">Brevemente</span>
                       ) : null}
-                      <button
-                        type="button"
-                        aria-pressed={sel}
-                        aria-label={`${p.label}: ${sel ? "publico aqui" : "não publico aqui"}`}
-                        onClick={() => setPlatforms(sel ? platforms.filter((x) => x !== p.id) : [...platforms, p.id])}
-                        className={sel ? ui.outlineBtnOn : ui.outlineBtn}
-                      >
-                        {sel && <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.2} />}
-                        {sel ? "Adicionada" : "Adicionar"}
-                      </button>
                     </li>
                   );
                 })}
@@ -374,6 +397,8 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
             ) : (
               <NuviEmpty icon="video" title="Ainda sem vídeos em destaque" text="Os vídeos que as marcas aprovarem aparecem aqui." />
             ))}
+
+          {tab === "posts" && <PostsTab onConnect={() => setTab("redes")} />}
 
           {tab === "pessoal" && (
             <div className="flex flex-col gap-6">
@@ -461,5 +486,74 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
         />
       )}
     </form>
+  );
+}
+
+/** As últimas publicações do Instagram ligado: aparecem sozinhas depois de ligar a conta. */
+function PostsTab({ onConnect }: { onConnect: () => void }) {
+  const q = usePosts();
+  if (q.loading && !q.data) return <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 6 }, (_, i) => <span key={i} className="aspect-square animate-pulse rounded-[14px] bg-(--nv-fill)" />)}</div>;
+  if (q.error && !q.data) return <LoadError message={q.error} onRetry={q.reload} />;
+  const d = q.data;
+  if (!d?.connected)
+    return (
+      <NuviEmpty
+        icon="image"
+        title="Liga o Instagram"
+        text={d?.meta ? "As tuas últimas publicações aparecem aqui, para as marcas verem o teu estilo." : "Em breve vais poder ligar o Instagram e as tuas publicações aparecem aqui."}
+        action={
+          d?.meta ? (
+            <button type="button" onClick={onConnect} className={ui.secondaryBtn}>
+              Ligar o Instagram
+            </button>
+          ) : undefined
+        }
+      />
+    );
+  if (!d.items.length) return <NuviEmpty icon="image" title="Ainda sem publicações" text="Quando publicares no Instagram, as tuas publicações aparecem aqui." />;
+  return (
+    <ul className="grid grid-cols-3 gap-1.5">
+      {d.items.map((p) => (
+        <li key={p.id}>
+          <a
+            href={p.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${p.caption ? p.caption.slice(0, 60) : "Publicação"} (abre no Instagram)`}
+            className="group sq relative block aspect-square overflow-hidden rounded-[14px] bg-(--nv-fill)"
+          >
+            {p.image ? (
+              // Imagem do CDN do Instagram (permitido na CSP).
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-(--nv-text-3)">
+                <AppIcon id="instagram" size={26} />
+              </span>
+            )}
+            {p.kind === "video" && (
+              <span className="absolute top-2 right-2 text-white drop-shadow">
+                <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={2.4} />
+              </span>
+            )}
+            <span className="absolute inset-0 flex items-center justify-center gap-3 bg-black/45 text-[13px] font-bold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              {p.likes !== null && (
+                <span className="inline-flex items-center gap-1">
+                  <HugeiconsIcon icon={FavouriteIcon} size={15} strokeWidth={2.2} />
+                  {fmtNum(p.likes)}
+                </span>
+              )}
+              {p.comments !== null && (
+                <span className="inline-flex items-center gap-1">
+                  <HugeiconsIcon icon={BubbleChatIcon} size={15} strokeWidth={2.2} />
+                  {fmtNum(p.comments)}
+                </span>
+              )}
+              {p.likes === null && p.comments === null && <HugeiconsIcon icon={SquareArrowUpRight02Icon} size={18} strokeWidth={2} />}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }

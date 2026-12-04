@@ -1,15 +1,20 @@
 import { accountRoute } from "@/lib/account";
-import { listConnections, metaEnabled, refreshConnection } from "@/lib/meta";
+import { isSocialPlatform, listConnections, metaEnabled, refreshConnection } from "@/lib/meta";
+import { oauthEnabled } from "@/lib/social-oauth";
 
-/** As redes ligadas por OAuth e se a ligação Meta está ativa. Atualiza os seguidores de hora a hora. */
+/** As redes ligadas por OAuth e quais já se podem ligar. Atualiza os seguidores do Instagram e do Facebook de hora a hora. */
 export const GET = accountRoute(
   async ({ account }) => {
-    const items = await listConnections(account.accountId);
-    if (metaEnabled())
-      await Promise.all(
-        items.filter((i) => i.platform === "instagram" || i.platform === "facebook").map((i) => refreshConnection(account.accountId, i.platform)),
-      );
-    return { meta: metaEnabled(), items: metaEnabled() ? await listConnections(account.accountId) : items };
+    const meta = metaEnabled();
+    if (meta) {
+      const linked = await listConnections(account.accountId);
+      await Promise.all(linked.flatMap((i) => (isSocialPlatform(i.platform) ? [refreshConnection(account.accountId, i.platform)] : [])));
+    }
+    return {
+      meta,
+      available: { instagram: meta, facebook: meta, tiktok: oauthEnabled("tiktok"), youtube: oauthEnabled("youtube") },
+      items: await listConnections(account.accountId),
+    };
   },
   { role: "criador", limit: { reads: 600, writes: 0 } },
 );

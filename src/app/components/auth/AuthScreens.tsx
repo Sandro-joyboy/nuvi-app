@@ -29,7 +29,7 @@ export function LoginScreen() {
   const role: Role = picked ?? (safeNext(next, "criador", "") ? "criador" : "marca");
 
   return (
-    <AuthShell back={{ href: "/" }} logo={!codeStep} corner={<ThemeToggle />}>
+    <AuthShell back={{ href: "/" }} logo={!codeStep} corner={<ThemeToggle />} sky>
       <EmailCodeFlow
         title="Entrar na Nuvi"
         subtitle="Entra com o Google ou recebe um código no teu e-mail. Sem senhas."
@@ -99,7 +99,7 @@ export function SignupScreen({ role }: { role: Role }) {
   const c = COPY[role];
 
   return (
-    <AuthShell back={{ href: "/" }} logo={!codeStep} corner={<ThemeToggle />}>
+    <AuthShell back={{ href: "/" }} logo={!codeStep} corner={<ThemeToggle />} sky>
       <EmailCodeFlow
         eyebrow={c.eyebrow}
         title={c.title}

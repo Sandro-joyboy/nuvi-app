@@ -1,15 +1,21 @@
 import { brandRoute } from "@/lib/brand";
 import { image, text } from "@/lib/clean";
 import { query } from "@/lib/db";
+import { planOfAccount } from "@/lib/plan";
 
-/** A pessoa (nome e foto) e o início do teste. Iguais em todas as empresas. */
+/** A pessoa (nome e foto), o início do teste e o plano. Iguais em todas as empresas. */
 export const GET = brandRoute({}, async ({ account }) => {
-  const { rows } = await query<{ name: string | null; photo: string | null; trial: Date | null }>(
-    "select display_name as name, photo, trial_started_at as trial from nuvi.accounts where id = $1",
-    [account.accountId]
-  );
-  const { name, photo, trial } = rows[0];
-  return { profile: name === null ? null : { name, photo }, trialStartedAt: trial?.getTime() ?? null };
+  const [{ rows }, plan] = await Promise.all([
+    query<{ name: string | null; photo: string | null }>("select display_name as name, photo from nuvi.accounts where id = $1", [account.accountId]),
+    planOfAccount(account.accountId),
+  ]);
+  const { name, photo } = rows[0];
+  return {
+    profile: name === null ? null : { name, photo },
+    trialStartedAt: plan.trialStartedAt?.getTime() ?? null,
+    plan: plan.plan,
+    planUntil: plan.planUntil?.getTime() ?? null,
+  };
 });
 
 export const PUT = brandRoute({ body: true }, async ({ account, body, ifAbsent }) => {

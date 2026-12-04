@@ -91,9 +91,19 @@ export interface CampaignDraft {
   source: string | null;
   budget: Budget | null;
   plannedPosts: number | null;
+  /** Site ou app (loja), colado no primeiro passo. */
+  kind: "site" | "app";
+  /** O que a marca faz (lido do site e corrigido pela marca). */
+  description: string;
+  /** Nichos da marca (os mesmos dos criadores). */
+  niches: string[];
+  /** Logótipo já ajustado (data URL PNG), só até acabar: depois vai para as definições. */
+  logo: string | null;
+  /** Os dados vieram do site (true) ou foram escritos à mão. */
+  learned: boolean;
 }
 
-export interface Campaign extends Omit<CampaignDraft, "step"> {
+export interface Campaign extends Omit<CampaignDraft, "step" | "logo"> {
   createdAt: string;
   /** Mostrar a confirmação no painel uma vez. */
   justCreated: boolean;
@@ -118,6 +128,11 @@ export const EMPTY_DRAFT: CampaignDraft = {
   source: null,
   budget: null,
   plannedPosts: null,
+  kind: "site",
+  description: "",
+  niches: [],
+  logo: null,
+  learned: false,
 };
 
 function safeParse<T>(raw: string | null): T | null {
@@ -142,8 +157,9 @@ export function saveDraft(d: CampaignDraft) {
 }
 
 export function createCampaign(d: CampaignDraft) {
-  const { step: _step, ...rest } = d;
-  void _step;
+  // O logótipo vai para as definições da empresa, não para as respostas.
+  const { step: _step, logo: _logo, ...rest } = d;
+  void [_step, _logo];
   const c: Campaign = { ...rest, createdAt: new Date().toISOString(), justCreated: true };
   try {
     localStorage.setItem(accountKey(CAMPAIGN_KEY), JSON.stringify(c));
