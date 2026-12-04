@@ -22,7 +22,7 @@ type Props = { params: Promise<{ handle: string }> };
 /** O cartão de visita público de um criador: /c/ana.costa. Sem login, sem vídeos privados. */
 export default function PublicCreatorPage({ params }: Props) {
   return (
-    <AuthShell corner={<ThemeToggle />} width="md" logo>
+    <AuthShell corner={<ThemeToggle />} width="md" logo={false}>
       <Suspense fallback={<div className="h-80 animate-pulse rounded-[28px] bg-(--nv-fill) motion-reduce:animate-none" />}>
         <Card params={params} />
       </Suspense>
