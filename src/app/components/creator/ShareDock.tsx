@@ -17,7 +17,7 @@ const keyOf = () => `nuvi:share-dock:${currentAccount() ?? "anon"}`;
 function readState(): State {
   try {
     const v = localStorage.getItem(keyOf());
-    return v === "min" || v === "closed" ? v : "open";
+    return v === "open" || v === "closed" ? v : "min";
   } catch {
     return "min";
   }
