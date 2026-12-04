@@ -28,6 +28,7 @@ import { useEarnings, useProfile } from "./data";
 import { LevelGem, Progress, UpgradeCrown, upgradeCard } from "./parts";
 import Sky from "./Sky";
 import AppTeaser from "./AppTeaser";
+import ShareDock from "./ShareDock";
 
 type Icon = typeof Home03Icon;
 
@@ -425,6 +426,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
 
       {leaving && <LogoutDialog onClose={() => setLeaving(false)} />}
       <AppTeaser />
+      <ShareDock />
       <Toaster />
       <OfflineBanner />
       <SessionExpiredDialog />

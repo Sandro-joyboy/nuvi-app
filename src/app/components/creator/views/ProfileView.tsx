@@ -259,23 +259,7 @@ function ProfileForm({ profile }: { profile: CreatorProfileData }) {
             @{profile.handle}
             {province && ` · ${province}`}
           </p>
-          {missing.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => (missing[0].id === "foto" ? fileRef.current?.click() : setTab(missing[0].id === "redes" ? "redes" : "pessoal"))}
-              className="mt-3 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-(--nv-accent-soft) px-3 text-[13px] font-semibold text-[#0A84D6] dark:text-[#7CC4F5]"
-            >
-              <span className="tabular-nums">{pct}% completo</span>
-              <span aria-hidden>·</span>
-              <span>Adiciona {missing[0].label.toLowerCase()}</span>
-            </button>
-          ) : (
-            <span className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#34C759]/14 px-3 text-[13px] font-semibold text-(--nv-success)">
-              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2.2} />
-              Perfil completo
-            </span>
-          )}
-          <Link href="/criador/conta/gerir" className={`${ui.secondaryBtn} mt-4`}>
+          <Link href="/criador/conta/gerir" className={`${ui.secondaryBtn} mt-3`}>
             Gerir conta
           </Link>
           {missing.length > 0 && (
