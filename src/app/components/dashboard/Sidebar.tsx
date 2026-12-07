@@ -4,24 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowDown01Icon,
+  AttachmentIcon,
+  BubbleChatIcon,
+  ChartColumnIcon,
   Clock01Icon,
+  DiscoverCircleIcon,
+  DollarCircleIcon,
+  FileAddIcon,
+  Film01Icon,
+  Globe02Icon,
+  Home03Icon,
   MoreHorizontalIcon,
+  Settings01Icon,
   SidebarLeftIcon,
   StarIcon,
   CrownIcon,
+  UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
-import type { JiggiconComponent } from "jiggicons-react";
-import Camera from "jiggicons-react/icons/camera";
-import Emoji from "jiggicons-react/icons/emoji";
-import Glasses from "jiggicons-react/icons/glasses";
-import Handshake from "jiggicons-react/icons/handshake";
-import Home from "jiggicons-react/icons/home";
-import Key from "jiggicons-react/icons/key";
-import Mail from "jiggicons-react/icons/mail";
-import Megaphone from "jiggicons-react/icons/megaphone";
-import Message from "jiggicons-react/icons/message";
-import Money from "jiggicons-react/icons/money";
-import Rocket from "jiggicons-react/icons/rocket";
 import NuviLogo from "@/app/components/NuviLogo";
 import Link from "next/link";
 import { useInboxCounts } from "./inbox";
@@ -47,8 +46,7 @@ const NAV_GROUPS = ["Visão geral", "Gerir", "Negócio"] as const;
 interface NavItem {
   key: Exclude<NavKey, "definicoes">;
   label: string;
-  /** Ícone de vidro da Jiggicons, no menu lateral e na barra do telemóvel. */
-  glass: JiggiconComponent;
+  icon: typeof DiscoverCircleIcon;
   group: (typeof NAV_GROUPS)[number];
   badge?: string;
   /** O `badge` é um número (por ler ou por decidir), não um texto como "Em breve". */
@@ -58,16 +56,16 @@ interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: "inicio", label: "Início", glass: Home, group: "Visão geral" },
-  { key: "descobrir", label: "Descobrir", glass: Glasses, group: "Visão geral", primary: true },
-  { key: "criadores", label: "Criadores", glass: Emoji, group: "Visão geral" },
-  { key: "campanhas", label: "Campanhas", glass: Megaphone, group: "Gerir", primary: true },
-  { key: "candidatos", label: "Candidatos", glass: Handshake, group: "Gerir" },
-  { key: "pedidos", label: "Pedidos", glass: Mail, group: "Gerir" },
-  { key: "entregas", label: "Entregas", glass: Camera, group: "Gerir" },
-  { key: "mensagens", label: "Mensagens", glass: Message, group: "Visão geral", primary: true },
-  { key: "analises", label: "Análises", glass: Rocket, group: "Negócio" },
-  { key: "pagamentos", label: "Pagamentos", glass: Money, group: "Negócio", primary: true },
+  { key: "inicio", label: "Início", icon: Home03Icon, group: "Visão geral" },
+  { key: "descobrir", label: "Descobrir", icon: DiscoverCircleIcon, group: "Visão geral", primary: true },
+  { key: "criadores", label: "Criadores", icon: UserMultipleIcon, group: "Visão geral" },
+  { key: "campanhas", label: "Campanhas", icon: Globe02Icon, group: "Gerir", primary: true },
+  { key: "candidatos", label: "Candidatos", icon: AttachmentIcon, group: "Gerir" },
+  { key: "pedidos", label: "Pedidos", icon: FileAddIcon, group: "Gerir" },
+  { key: "entregas", label: "Entregas", icon: Film01Icon, group: "Gerir" },
+  { key: "mensagens", label: "Mensagens", icon: BubbleChatIcon, group: "Visão geral", primary: true },
+  { key: "analises", label: "Análises", icon: ChartColumnIcon, group: "Negócio" },
+  { key: "pagamentos", label: "Pagamentos", icon: DollarCircleIcon, group: "Negócio", primary: true },
 ];
 
 /** Cada secção tem a sua rota: /painel/<chave>; o Início é /painel. */
@@ -206,11 +204,16 @@ export function Sidebar({
                           open ? "gap-3 px-3" : "mx-auto w-11 justify-center"
                         } ${
                           isActive
-                            ? "bg-(--nv-solid) font-semibold text-(--nv-accent) shadow-[0_0_0_1px_color-mix(in_srgb,var(--nv-accent)_30%,transparent),0_4px_12px_-4px_color-mix(in_srgb,var(--nv-accent)_35%,transparent)]"
-                            : "font-medium text-(--nv-text) hover:bg-(--nv-fill)"
+                            ? "bg-(--nv-solid) font-semibold text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_2px_6px_-2px_var(--nv-shadow)]"
+                            : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
                         }`}
                       >
-                        <item.glass variant="glass" size={22} className="shrink-0" />
+                        <HugeiconsIcon
+                          icon={item.icon}
+                          size={20}
+                          strokeWidth={isActive ? 2 : 1.6}
+                          className={`shrink-0 ${isActive ? "text-[#0076E8] dark:text-[#60B5FF]" : ""}`}
+                        />
                         {open && <span className="truncate">{item.label}</span>}
                         {item.badge &&
                           (open ? (
@@ -298,7 +301,7 @@ export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () =
 
   const tab = (isActive: boolean) =>
     `relative flex h-12 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors ${
-      isActive ? "bg-(--nv-solid) font-bold text-(--nv-accent) shadow-[0_0_0_1px_color-mix(in_srgb,var(--nv-accent)_30%,transparent),0_4px_12px_-4px_color-mix(in_srgb,var(--nv-accent)_35%,transparent)]" : "text-(--nv-text)"
+      isActive ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_10px_rgba(255,255,255,0.4)]" : "text-(--nv-text)"
     }`;
 
   return (
@@ -321,7 +324,7 @@ export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () =
                 active === item.key ? "bg-[#4EA7EB]/10 text-[#0076E8]" : "text-(--nv-text) hover:bg-(--nv-fill)"
               }`}
             >
-              <item.glass variant="glass" size={22} className="shrink-0" />
+              <HugeiconsIcon icon={item.icon} size={20} strokeWidth={1.7} />
               {item.label}
               <NavBadge item={item} />
             </Link>
@@ -336,7 +339,7 @@ export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () =
               active === "definicoes" ? "bg-[#4EA7EB]/10 text-[#0076E8]" : "text-(--nv-text) hover:bg-(--nv-fill)"
             }`}
           >
-            <Key variant="glass" size={22} className="shrink-0" />
+            <HugeiconsIcon icon={Settings01Icon} size={20} strokeWidth={1.7} />
             Definições
           </Link>
           <button
@@ -369,7 +372,7 @@ export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () =
           const isActive = active === item.key;
           return (
             <Link key={item.key} href={hrefOf(item.key)} aria-current={isActive ? "page" : undefined} className={tab(isActive)}>
-              <item.glass variant="glass" size={22} />
+              <HugeiconsIcon icon={item.icon} size={21} strokeWidth={isActive ? 1.9 : 1.6} />
               {item.label}
               {item.count && item.badge && (
                 <span className="absolute top-1 right-[calc(50%-20px)] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10.5px] font-bold text-white tabular-nums ring-2 ring-(--nv-solid)">

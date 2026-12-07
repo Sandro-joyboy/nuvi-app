@@ -10,22 +10,18 @@ import { usePathname } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowRight01Icon,
+  Briefcase01Icon,
+  BubbleChatIcon,
+  Home03Icon,
   Logout01Icon,
   FireIcon,
   Note01Icon,
   Notification02Icon,
   StarIcon,
+  Search01Icon,
   UserCircleIcon,
   Settings01Icon,
 } from "@hugeicons/core-free-icons";
-import type { JiggiconComponent } from "jiggicons-react";
-import Briefcase from "jiggicons-react/icons/briefcase";
-import Emoji from "jiggicons-react/icons/emoji";
-import Folder from "jiggicons-react/icons/folder";
-import Glasses from "jiggicons-react/icons/glasses";
-import Home from "jiggicons-react/icons/home";
-import Key from "jiggicons-react/icons/key";
-import Message from "jiggicons-react/icons/message";
 import { LogoutDialog } from "@/app/components/auth/Logout";
 import { levelOf, profileSteps } from "@/lib/creator-model";
 import { useEarnings, useProfile } from "./data";
@@ -34,37 +30,38 @@ import Sky from "./Sky";
 import AppTeaser from "./AppTeaser";
 import ShareDock from "./ShareDock";
 
+type Icon = typeof Home03Icon;
+
 const NAV: {
   href: string;
   label: string;
   short?: string;
-  /** Ícone de vidro da Jiggicons, no menu lateral e na barra do telemóvel. */
-  glass: JiggiconComponent;
+  icon: Icon;
   mobile?: boolean;
 }[] = [
-  { href: "/criador", label: "Início", glass: Home, mobile: true },
+  { href: "/criador", label: "Início", icon: Home03Icon, mobile: true },
   {
     href: "/criador/explorar",
     label: "Explorar",
-    glass: Glasses,
+    icon: Search01Icon,
     mobile: true,
   },
   {
     href: "/criador/campanhas",
     label: "As minhas campanhas",
     short: "Campanhas",
-    glass: Briefcase,
+    icon: Briefcase01Icon,
     mobile: true,
   },
-  { href: "/criador/mensagens", label: "Mensagens", glass: Message, mobile: true },
+  { href: "/criador/mensagens", label: "Mensagens", icon: BubbleChatIcon, mobile: true },
   {
     href: "/criador/perfil",
     label: "Perfil",
-    glass: Emoji,
+    icon: UserCircleIcon,
     mobile: true,
   },
-  { href: "/criador/conta", label: "Conta", glass: Key },
-  { href: "/criador/portfolio", label: "Portfólio", glass: Folder },
+  { href: "/criador/conta", label: "Conta", icon: Settings01Icon },
+  { href: "/criador/portfolio", label: "Portfólio", icon: Note01Icon },
 ];
 
 // O Perfil tem três separadores: Perfil, Dinheiro (/criador/carteira) e Progresso (/criador/nivel).
@@ -339,11 +336,16 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
                         aria-label={n ? `${item.label} (${n})` : undefined}
                         className={`sq flex h-10 items-center gap-3 rounded-[14px] px-3 text-[14.5px] whitespace-nowrap transition-colors ${
                           active
-                            ? "bg-(--nv-solid) font-semibold text-(--nv-accent) shadow-[0_0_0_1px_color-mix(in_srgb,var(--nv-accent)_30%,transparent),0_4px_12px_-4px_color-mix(in_srgb,var(--nv-accent)_35%,transparent)]"
-                            : "font-medium text-(--nv-text) hover:bg-(--nv-fill)"
+                            ? "bg-(--nv-solid) font-semibold text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_2px_6px_-2px_var(--nv-shadow)]"
+                            : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
                         }`}
                       >
-                        <item.glass variant="glass" size={22} className="shrink-0" />
+                        <HugeiconsIcon
+                          icon={item.icon}
+                          size={20}
+                          strokeWidth={active ? 2 : 1.7}
+                          className={`shrink-0 ${active ? "text-[#0A84D6] dark:text-[#60B5FF]" : ""}`}
+                        />
                         <span className="truncate">{item.label}</span>
                         {n > 0 && (
                           <span className="ml-auto flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-[#0076E8] px-1.5 text-[11.5px] font-semibold text-white tabular-nums">
@@ -411,10 +413,10 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={`relative flex h-12 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors ${
-                active ? "bg-(--nv-solid) font-bold text-(--nv-accent) shadow-[0_0_0_1px_color-mix(in_srgb,var(--nv-accent)_30%,transparent),0_4px_12px_-4px_color-mix(in_srgb,var(--nv-accent)_35%,transparent)]" : "text-(--nv-text)"
+                active ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_10px_rgba(255,255,255,0.4)]" : "text-(--nv-text)"
               }`}
             >
-              <item.glass variant="glass" size={22} />
+              <HugeiconsIcon icon={item.icon} size={21} strokeWidth={active ? 1.9 : 1.6} />
               {item.short ?? item.label}
               <Count n={badgeOf(item.href)} className="absolute top-1 right-[calc(50%-20px)]" />
             </Link>
