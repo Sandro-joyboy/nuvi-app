@@ -21,6 +21,17 @@ import {
   CrownIcon,
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
+import type { JiggiconComponent } from "jiggicons-react";
+import Camera from "jiggicons-react/icons/camera";
+import Emoji from "jiggicons-react/icons/emoji";
+import Glasses from "jiggicons-react/icons/glasses";
+import Handshake from "jiggicons-react/icons/handshake";
+import Home from "jiggicons-react/icons/home";
+import Mail from "jiggicons-react/icons/mail";
+import Megaphone from "jiggicons-react/icons/megaphone";
+import Message from "jiggicons-react/icons/message";
+import Money from "jiggicons-react/icons/money";
+import Rocket from "jiggicons-react/icons/rocket";
 import NuviLogo from "@/app/components/NuviLogo";
 import Link from "next/link";
 import { useInboxCounts } from "./inbox";
@@ -47,6 +58,8 @@ interface NavItem {
   key: Exclude<NavKey, "definicoes">;
   label: string;
   icon: typeof DiscoverCircleIcon;
+  /** Ícone de vidro da Jiggicons, no menu lateral do computador. */
+  glass: JiggiconComponent;
   group: (typeof NAV_GROUPS)[number];
   badge?: string;
   /** O `badge` é um número (por ler ou por decidir), não um texto como "Em breve". */
@@ -56,16 +69,16 @@ interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: "inicio", label: "Início", icon: Home03Icon, group: "Visão geral" },
-  { key: "descobrir", label: "Descobrir", icon: DiscoverCircleIcon, group: "Visão geral", primary: true },
-  { key: "criadores", label: "Criadores", icon: UserMultipleIcon, group: "Visão geral" },
-  { key: "campanhas", label: "Campanhas", icon: Globe02Icon, group: "Gerir", primary: true },
-  { key: "candidatos", label: "Candidatos", icon: AttachmentIcon, group: "Gerir" },
-  { key: "pedidos", label: "Pedidos", icon: FileAddIcon, group: "Gerir" },
-  { key: "entregas", label: "Entregas", icon: Film01Icon, group: "Gerir" },
-  { key: "mensagens", label: "Mensagens", icon: BubbleChatIcon, group: "Visão geral", primary: true },
-  { key: "analises", label: "Análises", icon: ChartColumnIcon, group: "Negócio" },
-  { key: "pagamentos", label: "Pagamentos", icon: DollarCircleIcon, group: "Negócio", primary: true },
+  { key: "inicio", label: "Início", icon: Home03Icon, glass: Home, group: "Visão geral" },
+  { key: "descobrir", label: "Descobrir", icon: DiscoverCircleIcon, glass: Glasses, group: "Visão geral", primary: true },
+  { key: "criadores", label: "Criadores", icon: UserMultipleIcon, glass: Emoji, group: "Visão geral" },
+  { key: "campanhas", label: "Campanhas", icon: Globe02Icon, glass: Megaphone, group: "Gerir", primary: true },
+  { key: "candidatos", label: "Candidatos", icon: AttachmentIcon, glass: Handshake, group: "Gerir" },
+  { key: "pedidos", label: "Pedidos", icon: FileAddIcon, glass: Mail, group: "Gerir" },
+  { key: "entregas", label: "Entregas", icon: Film01Icon, glass: Camera, group: "Gerir" },
+  { key: "mensagens", label: "Mensagens", icon: BubbleChatIcon, glass: Message, group: "Visão geral", primary: true },
+  { key: "analises", label: "Análises", icon: ChartColumnIcon, glass: Rocket, group: "Negócio" },
+  { key: "pagamentos", label: "Pagamentos", icon: DollarCircleIcon, glass: Money, group: "Negócio", primary: true },
 ];
 
 /** Cada secção tem a sua rota: /painel/<chave>; o Início é /painel. */
@@ -208,12 +221,7 @@ export function Sidebar({
                             : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
                         }`}
                       >
-                        <HugeiconsIcon
-                          icon={item.icon}
-                          size={20}
-                          strokeWidth={isActive ? 2 : 1.6}
-                          className={`shrink-0 ${isActive ? "text-[#0076E8] dark:text-[#60B5FF]" : ""}`}
-                        />
+                        <item.glass variant="glass" size={22} className="shrink-0" />
                         {open && <span className="truncate">{item.label}</span>}
                         {item.badge &&
                           (open ? (

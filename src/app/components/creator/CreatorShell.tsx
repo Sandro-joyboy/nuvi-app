@@ -22,6 +22,14 @@ import {
   UserCircleIcon,
   Settings01Icon,
 } from "@hugeicons/core-free-icons";
+import type { JiggiconComponent } from "jiggicons-react";
+import Briefcase from "jiggicons-react/icons/briefcase";
+import Emoji from "jiggicons-react/icons/emoji";
+import Folder from "jiggicons-react/icons/folder";
+import Glasses from "jiggicons-react/icons/glasses";
+import Home from "jiggicons-react/icons/home";
+import Key from "jiggicons-react/icons/key";
+import Message from "jiggicons-react/icons/message";
 import { LogoutDialog } from "@/app/components/auth/Logout";
 import { levelOf, profileSteps } from "@/lib/creator-model";
 import { useEarnings, useProfile } from "./data";
@@ -37,13 +45,16 @@ const NAV: {
   label: string;
   short?: string;
   icon: Icon;
+  /** Ícone de vidro da Jiggicons, no menu lateral do computador. */
+  glass: JiggiconComponent;
   mobile?: boolean;
 }[] = [
-  { href: "/criador", label: "Início", icon: Home03Icon, mobile: true },
+  { href: "/criador", label: "Início", icon: Home03Icon, glass: Home, mobile: true },
   {
     href: "/criador/explorar",
     label: "Explorar",
     icon: Search01Icon,
+    glass: Glasses,
     mobile: true,
   },
   {
@@ -51,17 +62,19 @@ const NAV: {
     label: "As minhas campanhas",
     short: "Campanhas",
     icon: Briefcase01Icon,
+    glass: Briefcase,
     mobile: true,
   },
-  { href: "/criador/mensagens", label: "Mensagens", icon: BubbleChatIcon, mobile: true },
+  { href: "/criador/mensagens", label: "Mensagens", icon: BubbleChatIcon, glass: Message, mobile: true },
   {
     href: "/criador/perfil",
     label: "Perfil",
     icon: UserCircleIcon,
+    glass: Emoji,
     mobile: true,
   },
-  { href: "/criador/conta", label: "Conta", icon: Settings01Icon },
-  { href: "/criador/portfolio", label: "Portfólio", icon: Note01Icon },
+  { href: "/criador/conta", label: "Conta", icon: Settings01Icon, glass: Key },
+  { href: "/criador/portfolio", label: "Portfólio", icon: Note01Icon, glass: Folder },
 ];
 
 // O Perfil tem três separadores: Perfil, Dinheiro (/criador/carteira) e Progresso (/criador/nivel).
@@ -340,12 +353,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
                             : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
                         }`}
                       >
-                        <HugeiconsIcon
-                          icon={item.icon}
-                          size={20}
-                          strokeWidth={active ? 2 : 1.7}
-                          className={`shrink-0 ${active ? "text-[#0A84D6] dark:text-[#60B5FF]" : ""}`}
-                        />
+                        <item.glass variant="glass" size={22} className="shrink-0" />
                         <span className="truncate">{item.label}</span>
                         {n > 0 && (
                           <span className="ml-auto flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-[#0076E8] px-1.5 text-[11.5px] font-semibold text-white tabular-nums">
