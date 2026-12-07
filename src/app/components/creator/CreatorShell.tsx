@@ -10,15 +10,11 @@ import { usePathname } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowRight01Icon,
-  Briefcase01Icon,
-  BubbleChatIcon,
-  Home03Icon,
   Logout01Icon,
   FireIcon,
   Note01Icon,
   Notification02Icon,
   StarIcon,
-  Search01Icon,
   UserCircleIcon,
   Settings01Icon,
 } from "@hugeicons/core-free-icons";
@@ -38,22 +34,18 @@ import Sky from "./Sky";
 import AppTeaser from "./AppTeaser";
 import ShareDock from "./ShareDock";
 
-type Icon = typeof Home03Icon;
-
 const NAV: {
   href: string;
   label: string;
   short?: string;
-  icon: Icon;
-  /** Ícone de vidro da Jiggicons, no menu lateral do computador. */
+  /** Ícone de vidro da Jiggicons, no menu lateral e na barra do telemóvel. */
   glass: JiggiconComponent;
   mobile?: boolean;
 }[] = [
-  { href: "/criador", label: "Início", icon: Home03Icon, glass: Home, mobile: true },
+  { href: "/criador", label: "Início", glass: Home, mobile: true },
   {
     href: "/criador/explorar",
     label: "Explorar",
-    icon: Search01Icon,
     glass: Glasses,
     mobile: true,
   },
@@ -61,20 +53,18 @@ const NAV: {
     href: "/criador/campanhas",
     label: "As minhas campanhas",
     short: "Campanhas",
-    icon: Briefcase01Icon,
     glass: Briefcase,
     mobile: true,
   },
-  { href: "/criador/mensagens", label: "Mensagens", icon: BubbleChatIcon, glass: Message, mobile: true },
+  { href: "/criador/mensagens", label: "Mensagens", glass: Message, mobile: true },
   {
     href: "/criador/perfil",
     label: "Perfil",
-    icon: UserCircleIcon,
     glass: Emoji,
     mobile: true,
   },
-  { href: "/criador/conta", label: "Conta", icon: Settings01Icon, glass: Key },
-  { href: "/criador/portfolio", label: "Portfólio", icon: Note01Icon, glass: Folder },
+  { href: "/criador/conta", label: "Conta", glass: Key },
+  { href: "/criador/portfolio", label: "Portfólio", glass: Folder },
 ];
 
 // O Perfil tem três separadores: Perfil, Dinheiro (/criador/carteira) e Progresso (/criador/nivel).
@@ -424,7 +414,7 @@ export default function CreatorShell({ name, avatar, children }: { name: string;
                 active ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_10px_rgba(255,255,255,0.4)]" : "text-(--nv-text)"
               }`}
             >
-              <HugeiconsIcon icon={item.icon} size={21} strokeWidth={active ? 1.9 : 1.6} />
+              <item.glass variant="glass" size={22} />
               {item.short ?? item.label}
               <Count n={badgeOf(item.href)} className="absolute top-1 right-[calc(50%-20px)]" />
             </Link>

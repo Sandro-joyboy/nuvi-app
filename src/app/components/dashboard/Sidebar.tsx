@@ -4,22 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowDown01Icon,
-  AttachmentIcon,
-  BubbleChatIcon,
-  ChartColumnIcon,
   Clock01Icon,
-  DiscoverCircleIcon,
-  DollarCircleIcon,
-  FileAddIcon,
-  Film01Icon,
-  Globe02Icon,
-  Home03Icon,
   MoreHorizontalIcon,
-  Settings01Icon,
   SidebarLeftIcon,
   StarIcon,
   CrownIcon,
-  UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
 import type { JiggiconComponent } from "jiggicons-react";
 import Camera from "jiggicons-react/icons/camera";
@@ -27,6 +16,7 @@ import Emoji from "jiggicons-react/icons/emoji";
 import Glasses from "jiggicons-react/icons/glasses";
 import Handshake from "jiggicons-react/icons/handshake";
 import Home from "jiggicons-react/icons/home";
+import Key from "jiggicons-react/icons/key";
 import Mail from "jiggicons-react/icons/mail";
 import Megaphone from "jiggicons-react/icons/megaphone";
 import Message from "jiggicons-react/icons/message";
@@ -57,8 +47,7 @@ const NAV_GROUPS = ["Visão geral", "Gerir", "Negócio"] as const;
 interface NavItem {
   key: Exclude<NavKey, "definicoes">;
   label: string;
-  icon: typeof DiscoverCircleIcon;
-  /** Ícone de vidro da Jiggicons, no menu lateral do computador. */
+  /** Ícone de vidro da Jiggicons, no menu lateral e na barra do telemóvel. */
   glass: JiggiconComponent;
   group: (typeof NAV_GROUPS)[number];
   badge?: string;
@@ -69,16 +58,16 @@ interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: "inicio", label: "Início", icon: Home03Icon, glass: Home, group: "Visão geral" },
-  { key: "descobrir", label: "Descobrir", icon: DiscoverCircleIcon, glass: Glasses, group: "Visão geral", primary: true },
-  { key: "criadores", label: "Criadores", icon: UserMultipleIcon, glass: Emoji, group: "Visão geral" },
-  { key: "campanhas", label: "Campanhas", icon: Globe02Icon, glass: Megaphone, group: "Gerir", primary: true },
-  { key: "candidatos", label: "Candidatos", icon: AttachmentIcon, glass: Handshake, group: "Gerir" },
-  { key: "pedidos", label: "Pedidos", icon: FileAddIcon, glass: Mail, group: "Gerir" },
-  { key: "entregas", label: "Entregas", icon: Film01Icon, glass: Camera, group: "Gerir" },
-  { key: "mensagens", label: "Mensagens", icon: BubbleChatIcon, glass: Message, group: "Visão geral", primary: true },
-  { key: "analises", label: "Análises", icon: ChartColumnIcon, glass: Rocket, group: "Negócio" },
-  { key: "pagamentos", label: "Pagamentos", icon: DollarCircleIcon, glass: Money, group: "Negócio", primary: true },
+  { key: "inicio", label: "Início", glass: Home, group: "Visão geral" },
+  { key: "descobrir", label: "Descobrir", glass: Glasses, group: "Visão geral", primary: true },
+  { key: "criadores", label: "Criadores", glass: Emoji, group: "Visão geral" },
+  { key: "campanhas", label: "Campanhas", glass: Megaphone, group: "Gerir", primary: true },
+  { key: "candidatos", label: "Candidatos", glass: Handshake, group: "Gerir" },
+  { key: "pedidos", label: "Pedidos", glass: Mail, group: "Gerir" },
+  { key: "entregas", label: "Entregas", glass: Camera, group: "Gerir" },
+  { key: "mensagens", label: "Mensagens", glass: Message, group: "Visão geral", primary: true },
+  { key: "analises", label: "Análises", glass: Rocket, group: "Negócio" },
+  { key: "pagamentos", label: "Pagamentos", glass: Money, group: "Negócio", primary: true },
 ];
 
 /** Cada secção tem a sua rota: /painel/<chave>; o Início é /painel. */
@@ -332,7 +321,7 @@ export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () =
                 active === item.key ? "bg-[#4EA7EB]/10 text-[#0076E8]" : "text-(--nv-text) hover:bg-(--nv-fill)"
               }`}
             >
-              <HugeiconsIcon icon={item.icon} size={20} strokeWidth={1.7} />
+              <item.glass variant="glass" size={22} className="shrink-0" />
               {item.label}
               <NavBadge item={item} />
             </Link>
@@ -347,7 +336,7 @@ export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () =
               active === "definicoes" ? "bg-[#4EA7EB]/10 text-[#0076E8]" : "text-(--nv-text) hover:bg-(--nv-fill)"
             }`}
           >
-            <HugeiconsIcon icon={Settings01Icon} size={20} strokeWidth={1.7} />
+            <Key variant="glass" size={22} className="shrink-0" />
             Definições
           </Link>
           <button
@@ -380,7 +369,7 @@ export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () =
           const isActive = active === item.key;
           return (
             <Link key={item.key} href={hrefOf(item.key)} aria-current={isActive ? "page" : undefined} className={tab(isActive)}>
-              <HugeiconsIcon icon={item.icon} size={21} strokeWidth={isActive ? 1.9 : 1.6} />
+              <item.glass variant="glass" size={22} />
               {item.label}
               {item.count && item.badge && (
                 <span className="absolute top-1 right-[calc(50%-20px)] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10.5px] font-bold text-white tabular-nums ring-2 ring-(--nv-solid)">
