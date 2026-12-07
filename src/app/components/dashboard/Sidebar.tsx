@@ -206,8 +206,8 @@ export function Sidebar({
                           open ? "gap-3 px-3" : "mx-auto w-11 justify-center"
                         } ${
                           isActive
-                            ? "bg-(--nv-solid) font-semibold text-(--nv-text) shadow-[0_0_0_0.5px_var(--nv-line),0_2px_6px_-2px_var(--nv-shadow)]"
-                            : "font-medium text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
+                            ? "bg-(--nv-solid) font-semibold text-(--nv-accent) shadow-[0_0_0_1px_color-mix(in_srgb,var(--nv-accent)_30%,transparent),0_4px_12px_-4px_color-mix(in_srgb,var(--nv-accent)_35%,transparent)]"
+                            : "font-medium text-(--nv-text) hover:bg-(--nv-fill)"
                         }`}
                       >
                         <item.glass variant="glass" size={22} className="shrink-0" />
@@ -298,7 +298,7 @@ export function MobileTabBar({ active, onTrial }: SidebarProps & { onTrial: () =
 
   const tab = (isActive: boolean) =>
     `relative flex h-12 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors ${
-      isActive ? "bg-nuvi font-semibold text-white shadow-[inset_0_0_10px_rgba(255,255,255,0.4)]" : "text-(--nv-text)"
+      isActive ? "bg-(--nv-solid) font-bold text-(--nv-accent) shadow-[0_0_0_1px_color-mix(in_srgb,var(--nv-accent)_30%,transparent),0_4px_12px_-4px_color-mix(in_srgb,var(--nv-accent)_35%,transparent)]" : "text-(--nv-text)"
     }`;
 
   return (
