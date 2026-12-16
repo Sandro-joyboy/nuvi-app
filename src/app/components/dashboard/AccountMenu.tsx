@@ -16,6 +16,7 @@ import { useTrial } from "./trial";
 import { CompanyLogo } from "./ui";
 import { useDialog } from "./useDialog";
 import { setThemePref, useThemePref, type ThemePref } from "./prefs";
+import { DARK_MODE } from "./theme-boot";
 
 const THEMES: { key: ThemePref; label: string; icon: typeof Sun03Icon }[] = [
   { key: "light", label: "Claro", icon: Sun03Icon },
@@ -83,33 +84,35 @@ function MenuBody({ sidebarOpen, onClose, onCompanies, onLogout, company }: Acco
           Definições
         </Link>
 
-        {/* Aparência */}
-        <div className="px-3 pt-2.5 pb-2">
-          <p className="flex items-center gap-3 text-[14px] font-medium text-(--nv-text)">
-            <HugeiconsIcon icon={PaintBoardIcon} size={18} strokeWidth={1.8} />
-            Aparência
-          </p>
-          <div role="radiogroup" aria-label="Aparência" className="mt-2 grid grid-cols-3 gap-0.5 rounded-full bg-(--nv-fill) p-[3px]">
-            {THEMES.map((t) => {
-              const sel = theme === t.key;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={sel}
-                  onClick={() => setThemePref(t.key)}
-                  className={`flex h-7 cursor-pointer items-center justify-center gap-1 rounded-full text-[11.5px] font-semibold transition-all ${
-                    sel ? "lg-control text-(--nv-text)" : "text-(--nv-text-3) hover:text-(--nv-text)"
-                  }`}
-                >
-                  <HugeiconsIcon icon={t.icon} size={13} strokeWidth={2} />
-                  {t.label}
-                </button>
-              );
-            })}
+        {/* Aparência (escondida enquanto a Nuvi for só clara) */}
+        {DARK_MODE && (
+          <div className="px-3 pt-2.5 pb-2">
+            <p className="flex items-center gap-3 text-[14px] font-medium text-(--nv-text)">
+              <HugeiconsIcon icon={PaintBoardIcon} size={18} strokeWidth={1.8} />
+              Aparência
+            </p>
+            <div role="radiogroup" aria-label="Aparência" className="mt-2 grid grid-cols-3 gap-0.5 rounded-full bg-(--nv-fill) p-[3px]">
+              {THEMES.map((t) => {
+                const sel = theme === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={sel}
+                    onClick={() => setThemePref(t.key)}
+                    className={`flex h-7 cursor-pointer items-center justify-center gap-1 rounded-full text-[11.5px] font-semibold transition-all ${
+                      sel ? "lg-control text-(--nv-text)" : "text-(--nv-text-3) hover:text-(--nv-text)"
+                    }`}
+                  >
+                    <HugeiconsIcon icon={t.icon} size={13} strokeWidth={2} />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="my-1.5 h-px bg-(--nv-line)" />
 

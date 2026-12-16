@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { userKey } from "@/app/components/account-storage";
 import { USER, markDirty } from "@/app/components/sync/dirty";
-import { THEME_KEY } from "./theme-boot";
+import { DARK_MODE, THEME_KEY } from "./theme-boot";
 
 export type ThemePref = "light" | "dark" | "system";
 
@@ -58,8 +58,9 @@ function readTheme(): ThemePref {
 /** Aplica o tema resolvido no <html> (mesma lógica do script inline do layout). */
 export function applyTheme(pref: ThemePref) {
   const dark =
-    pref === "dark" ||
-    (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    DARK_MODE &&
+    (pref === "dark" ||
+      (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches));
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
 

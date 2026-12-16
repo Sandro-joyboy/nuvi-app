@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { setThemePref } from "@/app/components/dashboard/prefs";
+import { DARK_MODE } from "@/app/components/dashboard/theme-boot";
 
 /* Tema efetivo no <html> (inclui "Sistema" já resolvido). */
 function subscribe(cb: () => void) {
@@ -21,6 +22,7 @@ const OPTIONS = [
 /** Alternar claro/escuro (a mesma preferência do menu da conta no painel). */
 export default function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, read, () => null);
+  if (!DARK_MODE) return null;
 
   return (
     <div role="radiogroup" aria-label="Aparência" className="lg-control flex gap-0.5 rounded-full p-[3px]">

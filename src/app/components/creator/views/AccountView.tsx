@@ -7,6 +7,7 @@ import { Cancel01Icon, Delete02Icon, Logout01Icon, Mail01Icon, Moon02Icon, Notif
 import DeleteAccountDialog from "@/app/components/auth/DeleteAccount";
 import { LogoutDialog } from "@/app/components/auth/Logout";
 import ThemeToggle from "@/app/components/auth/ThemeToggle";
+import { DARK_MODE } from "@/app/components/dashboard/theme-boot";
 import { TwoFactorDialog, useTwoFactor } from "@/app/components/dashboard/TwoFactor";
 import { setEmailAlerts, useProfile } from "../data";
 import { Chevron, RowText, ui } from "../parts";
@@ -82,10 +83,12 @@ export default function AccountView() {
           </button>
         </div>
 
-        <div className={rowCls}>
-          <RowText icon={Moon02Icon} title="Aspeto" body="Claro ou escuro" />
-          <ThemeToggle />
-        </div>
+        {DARK_MODE && (
+          <div className={rowCls}>
+            <RowText icon={Moon02Icon} title="Aspeto" body="Claro ou escuro" />
+            <ThemeToggle />
+          </div>
+        )}
 
         <button type="button" onClick={() => setLeaving(true)} aria-haspopup="dialog" className={rowBtn}>
           <RowText icon={Logout01Icon} tone="#FF9500" title="Sair" body="Termina a sessão neste dispositivo" />
