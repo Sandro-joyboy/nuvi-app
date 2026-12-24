@@ -20,7 +20,8 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   // As publicações do Instagram ligado (separador "Postagens" do perfil) vêm do CDN da Meta.
-  "img-src 'self' data: blob: https://*.cdninstagram.com https://*.fbcdn.net",
+  // As miniaturas dos vídeos de exemplo das campanhas vêm do TikTok, YouTube e Meta (src/lib/example-thumbs.ts).
+  "img-src 'self' data: blob: https://*.cdninstagram.com https://*.fbcdn.net https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com",
   `media-src 'self' blob:${storage}`,
   "font-src 'self'",
   `connect-src 'self'${storage}${dev ? " ws: wss:" : ""}`,

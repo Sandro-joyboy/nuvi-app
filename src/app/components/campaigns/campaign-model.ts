@@ -144,6 +144,8 @@ export interface CampaignForm {
   message: string;
   destination: Destination;
   destinationValue: string;
+  /** Links de vídeos que mostram o estilo pretendido (TikTok, Instagram, YouTube, Facebook). */
+  examples: string[];
   /** Imagem já reduzida e cortada (data URL), ou vazio. */
   cover: string;
 }
@@ -206,6 +208,7 @@ export function emptyForm(): CampaignForm {
     message: "",
     destination: "nenhum",
     destinationValue: "",
+    examples: [],
     cover: "",
   };
 }
@@ -242,6 +245,72 @@ export const withPayModel = (f: CampaignForm, payModel: PayModel): CampaignForm 
   payModel,
   payCycle: paysViews(payModel) && f.payCycle === "aprovacao" ? "quinzenal" : f.payCycle,
 });
+
+/* ---------------- Vídeos de exemplo ---------------- */
+
+export const MAX_EXAMPLES = 6;
+
+const EXAMPLE_HOSTS: Record<string, PlatformId> = {
+  "tiktok.com": "tiktok",
+  "vm.tiktok.com": "tiktok",
+  "vt.tiktok.com": "tiktok",
+  "instagram.com": "instagram",
+  "youtube.com": "youtube",
+  "youtu.be": "youtube",
+  "facebook.com": "facebook",
+  "fb.com": "facebook",
+  "fb.watch": "facebook",
+};
+const IG_PATHS = new Set(["p", "reel", "reels", "tv", "stories"]);
+
+export interface ExampleVideo {
+  url: string;
+  platform: PlatformId;
+  /** "@conta", quando o link a mostra. */
+  handle: string;
+}
+
+/** Um link de vídeo público, já limpo (sempre https, sem rastreio), ou null se não for de uma rede aceite. */
+export function exampleOf(raw: unknown): ExampleVideo | null {
+  if (typeof raw !== "string") return null;
+  const t = raw.trim();
+  if (!t || t.length > 400) return null;
+  let u: URL;
+  try {
+    u = new URL(/^[a-z]+:\/\//i.test(t) ? t : `https://${t}`);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const host = u.hostname.toLowerCase().replace(/^(www|m|mobile|web)\./, "");
+  const platform = EXAMPLE_HOSTS[host];
+  const parts = u.pathname.split("/").filter(Boolean);
+  if (!platform || parts.length === 0) return null;
+  // De /watch (YouTube e Facebook) só interessa o v=; o resto da query é rastreio.
+  const watch = (platform === "youtube" || platform === "facebook") && parts[0] === "watch";
+  const v = watch ? u.searchParams.get("v") : null;
+  if (watch && !v) return null;
+  // O URL já vem com o caminho codificado (o @ fica como está).
+  const path = `/${parts.join("/")}`;
+  const first = parts[0];
+  const handle = first.startsWith("@") ? first : platform === "instagram" && parts.length > 1 && !IG_PATHS.has(first) ? `@${first}` : "";
+  return { url: `https://${host}${path}${v ? `?v=${encodeURIComponent(v)}` : ""}`, platform, handle };
+}
+
+/** Os links guardados, válidos, sem repetidos e no máximo MAX_EXAMPLES. */
+export function examplesOf(v: unknown): ExampleVideo[] {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set<string>();
+  const out: ExampleVideo[] = [];
+  for (const x of v) {
+    const e = exampleOf(x);
+    if (!e || seen.has(e.url)) continue;
+    seen.add(e.url);
+    out.push(e);
+    if (out.length === MAX_EXAMPLES) break;
+  }
+  return out;
+}
 
 /* ---------------- Resumos ---------------- */
 
@@ -450,7 +519,9 @@ export function reviveForm(v: unknown): CampaignForm {
   for (const [key, def] of Object.entries(base)) {
     const val = saved[key];
     const allowed = ALLOWED[key as keyof CampaignForm];
-    if (Array.isArray(def)) {
+    if (key === "examples") {
+      out.examples = examplesOf(val).map((e) => e.url);
+    } else if (Array.isArray(def)) {
       if (Array.isArray(val)) out[key] = val.filter((x) => allowed?.includes(x));
     } else if (key === "posts") {
       const posts = (val && typeof val === "object" ? val : {}) as Record<string, unknown>;

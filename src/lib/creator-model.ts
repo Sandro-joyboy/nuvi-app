@@ -1,7 +1,7 @@
 // Perfil do criador: opções e regras. Sem browser nem base de dados, por isso o servidor
 // valida exatamente com as mesmas listas que o ecrã mostra.
 import type { NicheIconKey } from "@/app/components/onboarding/creators";
-import { fmtKz, type CampaignType, type PayModel, type PlatformId } from "@/app/components/campaigns/campaign-model";
+import { fmtKz, type CampaignType, type ExampleVideo, type PayModel, type PlatformId } from "@/app/components/campaigns/campaign-model";
 
 export const MIN_AGE = 16;
 export const MAX_AGE = 65;
@@ -116,6 +116,8 @@ export interface CampaignBrief {
   endsOn: string;
   payCycle: string;
   viewsCap: number;
+  /** Vídeos que a marca deu como exemplo do estilo que quer. */
+  examples: ExampleVideo[];
 }
 
 export interface MyApplication {

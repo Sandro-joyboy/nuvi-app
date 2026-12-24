@@ -200,7 +200,7 @@ export default function HomeView() {
         {suggestions.length > 0 ? (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
             {suggestions.map((c) => (
-              <Link key={c.id} href={`/criador/explorar#${c.id}`} className={`${ui.card} ${ui.cardHover} flex flex-col gap-3 p-4`}>
+              <Link key={c.id} href={`/criador/explorar?c=${c.id}`} className={`${ui.card} ${ui.cardHover} flex flex-col gap-3 p-4`}>
                 <CampaignThumb campaign={c} size={48} />
                 <span className="min-w-0">
                   <span className="block truncate text-[12px] font-semibold text-(--nv-text-2)">{c.brand}</span>

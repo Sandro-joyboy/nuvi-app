@@ -203,7 +203,7 @@ export async function inviteCreator(companyId: string, rawHandle: string, body: 
     title: "Convite para uma campanha",
     body: `${sent.brand} convidou-te para ${sent.campaign}. Vê o briefing e candidata-te se te interessar.`,
     tag: "Convite",
-    href: `/criador/explorar/${sent.campaignId}`,
+    href: `/criador/explorar?c=${sent.campaignId}`,
     facts: [
       { label: "Campanha", value: sent.campaign },
       { label: "Marca", value: sent.brand },
