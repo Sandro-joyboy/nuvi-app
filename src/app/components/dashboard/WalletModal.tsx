@@ -40,7 +40,7 @@ interface WalletModalProps {
   owed: number;
 }
 
-/** Carregar a carteira pela AppyPay. Montado só quando aberto, para começar sempre no primeiro ecrã. */
+/** Carregar a carteira pela GPayGo. Montado só quando aberto, para começar sempre no primeiro ecrã. */
 export default function WalletModal({ open, ...props }: WalletModalProps) {
   return open ? <WalletBody {...props} /> : null;
 }
@@ -142,8 +142,8 @@ function WalletBody({ onClose, balance, owed }: Omit<WalletModalProps, "open">) 
                 <p role="status" className="mt-4 flex gap-2.5 rounded-[18px] bg-(--nv-accent-soft) p-4 text-[13.5px] leading-snug">
                   <HugeiconsIcon icon={InformationCircleIcon} size={18} strokeWidth={2} className="shrink-0 text-[#0076E8] dark:text-[#60B5FF]" />
                   <span>
-                    <strong className="font-semibold">Os carregamentos abrem muito em breve.</strong> A ligação à AppyPay está pronta e aguarda a
-                    ativação da conta de comerciante. Nada foi cobrado.
+                    <strong className="font-semibold">Os carregamentos abrem muito em breve.</strong> Estamos a terminar a ligação ao
+                    Multicaixa. Nada foi cobrado.
                   </span>
                 </p>
               )}
@@ -383,7 +383,7 @@ function Waiting({ charge, onUpdate, onBack, onClose }: { charge: Charge; onUpda
           </p>
         )}
       </div>
-      <p className="mt-3 text-[12.5px] leading-snug text-(--nv-text-2)">O saldo entra assim que a AppyPay confirmar. Nunca pedimos o teu PIN.</p>
+      <p className="mt-3 text-[12.5px] leading-snug text-(--nv-text-2)">O saldo entra assim que a GPayGo confirmar. Nunca pedimos o teu PIN.</p>
       <Footer>
         <BackButton onClick={onBack} />
         <button type="button" disabled={checking} onClick={check} className="nuvi-btn-sm sq">

@@ -348,7 +348,7 @@ export default function PayoutsView() {
             subtitle="Feitos para marcas em Angola"
             actions={
               <span className="rounded-full bg-(--nv-success-soft) px-2.5 py-1 text-[11.5px] font-semibold text-[#1B7F3A] dark:text-[#34C759]">
-                Via AppyPay
+                Via GPayGo
               </span>
             }
           />

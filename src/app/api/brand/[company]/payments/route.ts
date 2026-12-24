@@ -2,7 +2,7 @@ import { brandRoute } from "@/lib/brand";
 import { query } from "@/lib/db";
 
 /**
- * Saldo e pagamentos, só para ler. O saldo só sobe com um carregamento confirmado pela AppyPay
+ * Saldo e pagamentos, só para ler. O saldo só sobe com um carregamento confirmado pela GPayGo
  * (payments/topup + webhook) e só baixa ao pagar criadores (payments/pay).
  */
 export const GET = brandRoute<{ company: string }>({}, async ({ companyId }) => {
