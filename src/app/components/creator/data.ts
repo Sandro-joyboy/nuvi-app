@@ -57,6 +57,8 @@ export function useCreatorApi<T>(url: string, every = 0): Loaded<T> {
 export const useProfile = () => useCreatorApi<{ profile: CreatorProfileData | null }>("/api/creator/profile");
 export const useOpenCampaigns = () => useCreatorApi<{ items: OpenCampaign[] }>("/api/creator/campaigns");
 export const useCampaign = (id: string) => useCreatorApi<OpenCampaign & { brief: CampaignBrief }>(`/api/creator/campaigns/${encodeURIComponent(id)}`);
+export const useExampleThumbs = (id: string) =>
+  useCreatorApi<{ items: { url: string; thumb: string | null; author: string }[] }>(`/api/creator/campaigns/${encodeURIComponent(id)}/examples`);
 export const useApplications = () => useCreatorApi<{ items: MyApplication[] }>("/api/creator/applications");
 
 export interface TodoItem {

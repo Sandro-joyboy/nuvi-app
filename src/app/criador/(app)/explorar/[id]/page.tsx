@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
-import CampaignDetailView from "@/app/components/creator/views/CampaignDetailView";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Campanha" };
-
+// Links antigos (avisos, e-mails): a campanha abre agora na janela do Explorar.
 export default async function Page({ params }: PageProps<"/criador/explorar/[id]">) {
   const { id } = await params;
-  return <CampaignDetailView id={id} />;
+  redirect(`/criador/explorar?c=${encodeURIComponent(id)}`);
 }

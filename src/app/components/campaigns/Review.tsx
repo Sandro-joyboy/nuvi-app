@@ -133,6 +133,11 @@ export default function Review({ form: f, minDate, onEdit }: { form: CampaignFor
               <Details rows={[[`Levar para: ${dest.label}`, f.destinationValue]]} />
             </div>
           )}
+          {f.examples.length > 0 && (
+            <div className="mt-3.5">
+              <Details rows={[["Vídeos de exemplo", f.examples.map((u) => u.replace(/^https:\/\//, "")).join("\n")]]} />
+            </div>
+          )}
         </Row>
       </div>
 
@@ -215,7 +220,7 @@ function Details({ rows }: { rows: [string, string][] }) {
         .map(([k, v]) => (
           <div key={k} className="min-w-0">
             <dt className="text-[12.5px] text-(--nv-text-3)">{k}</dt>
-            <dd className="text-[14px] font-medium break-words">{v}</dd>
+            <dd className="text-[14px] font-medium break-words whitespace-pre-line">{v}</dd>
           </div>
         ))}
     </dl>

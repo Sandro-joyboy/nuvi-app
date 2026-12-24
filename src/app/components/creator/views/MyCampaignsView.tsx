@@ -79,7 +79,7 @@ export function ApplicationRow({ application: a, onChanged }: { application: MyA
       <div className="flex items-center gap-3">{body}</div>
       {a.status === "pendente" && onChanged && (
         <div className="mt-1 flex items-center gap-3 pl-[58px]">
-          <Link href={`/criador/explorar/${a.campaign.id}`} className={ui.link}>
+          <Link href={`/criador/explorar?c=${a.campaign.id}`} className={ui.link}>
             Ver campanha
           </Link>
           <button

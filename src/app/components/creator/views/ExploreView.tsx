@@ -2,8 +2,9 @@
 
 // Explorar: as campanhas abertas, com separadores (Para ti, Guardadas), pesquisa, filtros num
 // painel próprio, destaques que deslizam e cartões com capa, valor e o coração para guardar.
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowLeft01Icon,
@@ -27,6 +28,7 @@ import { PAY_MODELS, PLATFORMS, TYPES, labelOf, type PlatformId } from "@/app/co
 import { useDialog } from "@/app/components/dashboard/useDialog";
 import { LoadError, toast } from "@/app/components/feedback";
 import { payOf, type OpenCampaign } from "@/lib/creator-model";
+import CampaignSheet from "../CampaignSheet";
 import { saveCampaign, useOpenCampaigns } from "../data";
 import { NuviEmpty, Panel, Section } from "../parts";
 
@@ -63,8 +65,16 @@ function matches(c: OpenCampaign, f: Filters) {
   );
 }
 
+/** Abre a campanha na janela sem sair do Explorar: muda só o endereço (?c=id), e Voltar fecha. */
+function openSheet(e: MouseEvent<HTMLAnchorElement>, id: string) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  e.preventDefault();
+  window.history.pushState({ nuviSheet: true }, "", `/criador/explorar?c=${encodeURIComponent(id)}`);
+}
+
 export default function ExploreView() {
   const { data, error, loading, reload } = useOpenCampaigns();
+  const openId = useSearchParams().get("c");
   const [tab, setTab] = useState<Tab>("para-ti");
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -217,6 +227,21 @@ export default function ExploreView() {
         </Section>
       )}
 
+      {openId && (
+        <CampaignSheet
+          key={openId}
+          id={openId}
+          preview={all.find((c) => c.id === openId)}
+          onSavedChange={(id, v) => setSaved((s) => ({ ...s, [id]: v }))}
+          onApplied={reload}
+          onClose={() => {
+            // Aberta daqui: Voltar tira o ?c=. Aberta por um link: tira-o sem criar outro passo.
+            if (window.history.state?.nuviSheet) window.history.back();
+            else window.history.replaceState(null, "", "/criador/explorar");
+          }}
+        />
+      )}
+
       {filtersOpen && (
         <FiltersDialog
           all={all}
@@ -336,7 +361,7 @@ function CampaignCard({ campaign: c, onSave, featured = false }: { campaign: Ope
           className={c.saved ? "fill-[#FF3B5C] text-[#FF3B5C]" : "text-[#3A3A3C]"}
         />
       </button>
-      <Link href={`/criador/explorar/${c.id}`} className="flex flex-1 flex-col gap-2 p-4 after:absolute after:inset-0 after:content-['']" aria-label={`${c.name}, ${c.brand}`}>
+      <Link href={`/criador/explorar?c=${c.id}`} scroll={false} onClick={(e) => openSheet(e, c.id)} className="flex flex-1 flex-col gap-2 p-4 after:absolute after:inset-0 after:content-['']" aria-label={`${c.name}, ${c.brand}`}>
         <h2 className={`truncate font-bold tracking-[-0.01em] ${featured ? "text-[17px]" : "text-[16px]"}`}>{c.name}</h2>
         <span className="flex flex-wrap gap-1.5">
           {c.invited && !c.applied && (

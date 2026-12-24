@@ -1,6 +1,6 @@
 import "server-only";
 import crypto from "crypto";
-import { PLATFORMS, PROVINCES, isoDay, type CampaignForm, type PlatformId } from "@/app/components/campaigns/campaign-model";
+import { PLATFORMS, PROVINCES, examplesOf, isoDay, type CampaignForm, type PlatformId } from "@/app/components/campaigns/campaign-model";
 import { ApiError, isUuid, notFound } from "./brand";
 import { asObj, image, text } from "./clean";
 import {
@@ -332,6 +332,7 @@ export async function getOpenCampaign(accountId: string, campaignId: string): Pr
       endsOn: f.ongoing === false ? text(f.endsOn, 10) : "",
       payCycle: text(f.payCycle, 20),
       viewsCap: num(f.viewsCap),
+      examples: examplesOf(f.examples),
     },
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 // Os quatro passos com perguntas. O quinto (Rever) está em Review.tsx.
-import { useId } from "react";
+import { useId, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
@@ -44,6 +44,8 @@ import {
 import {
   BRIEF_OUTLINE,
   DESTINATIONS,
+  MAX_EXAMPLES,
+  exampleOf,
   DURATIONS,
   FOLLOWERS,
   LANGUAGES,
@@ -630,6 +632,10 @@ export function BriefStep({ form: f, update, errors }: StepProps) {
         <ErrorText id={`${id}-e`}>{errors.message}</ErrorText>
       </section>
 
+      <Section title="Vídeos de exemplo" tip="Links de vídeos com o estilo que queres. Os criadores veem-nos na campanha." aside={<span className="text-[12.5px] text-(--nv-text-3) tabular-nums">{f.examples.length}/{MAX_EXAMPLES}</span>}>
+        <ExamplesField value={f.examples} onChange={(examples) => update({ examples })} />
+      </Section>
+
       <Section title="Levar o cliente para" tip="O convite que o criador faz no fim do vídeo.">
         <Chips
           label="Levar o cliente para"
@@ -665,6 +671,81 @@ export function BriefStep({ form: f, update, errors }: StepProps) {
         )}
       </Section>
     </>
+  );
+}
+
+const NET_NAME: Record<string, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook" };
+
+/** Colar um link e carregar em Adicionar (ou Enter). Só aceita vídeos do TikTok, Instagram, YouTube e Facebook. */
+function ExamplesField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const full = value.length >= MAX_EXAMPLES;
+  const add = () => {
+    if (!draft.trim()) return;
+    const e = exampleOf(draft);
+    if (!e) return setError("Cola o link de um vídeo do TikTok, Instagram, YouTube ou Facebook.");
+    if (value.includes(e.url)) return setError("Este vídeo já está na lista.");
+    onChange([...value, e.url]);
+    setDraft("");
+    setError("");
+  };
+  return (
+    <div className="flex flex-col gap-2.5">
+      {value.length > 0 && (
+        <ul className={`divide-y divide-(--nv-line) ${cardCls}`}>
+          {value.map((url) => {
+            const e = exampleOf(url);
+            if (!e) return null;
+            return (
+              <li key={url} className="flex items-center gap-3 px-3.5 py-2.5">
+                <AppIcon id={e.platform} size={26} />
+                <a href={e.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 hover:underline">
+                  <span className="block text-[14px] font-semibold">{e.handle || `Vídeo do ${NET_NAME[e.platform]}`}</span>
+                  <span className="block truncate text-[12.5px] text-(--nv-text-3)">{e.url.replace(/^https:\/\//, "")}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onChange(value.filter((x) => x !== url))}
+                  aria-label={`Tirar ${e.handle || "este vídeo"} dos exemplos`}
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--nv-text-2) hover:bg-(--nv-fill) hover:text-(--nv-text)"
+                >
+                  <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2.2} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {!full && (
+        <div className="flex items-start gap-2" onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}>
+          <div className="min-w-0 flex-1">
+            <TextField
+              label="Link do vídeo"
+              value={draft}
+              onChange={(v) => {
+                setDraft(v);
+                if (error) setError("");
+              }}
+              placeholder="tiktok.com/@conta/video/…"
+              inputMode="url"
+              autoComplete="off"
+              maxLength={400}
+              error={error}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={add}
+            disabled={!draft.trim()}
+            className="sq mt-9 inline-flex h-12 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-(--nv-solid) px-4 text-[14px] font-semibold text-[#0076E8] shadow-[inset_0_0_0_1.5px_#4EA7EB] transition-colors hover:bg-(--nv-accent-soft) disabled:cursor-default disabled:opacity-50 dark:text-[#60B5FF]"
+          >
+            <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={2.2} />
+            Adicionar
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
