@@ -1,5 +1,5 @@
 import { brandRoute } from "@/lib/brand";
-import { paymentsEnabled } from "@/lib/appypay";
+import { paymentsEnabled } from "@/lib/gpaygo";
 import { listCharges } from "@/lib/payments";
 
 /** Os carregamentos desta empresa e se os pagamentos estão ligados. */
