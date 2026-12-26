@@ -249,7 +249,7 @@ function Body({ c, full, onPay, paySection }: { c: OpenCampaign; full: Full | nu
           // eslint-disable-next-line @next/next/no-img-element
           <img src={c.cover} alt="" className="h-full w-full object-cover" />
         ) : (
-          <span aria-hidden className="block h-full w-full bg-[#4FA9EE] bg-[url(/LP.svg)] bg-cover bg-[50%_100%]" />
+          <span aria-hidden className="nuvi-sky block h-full w-full" />
         )}
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-(--nv-panel) to-transparent" />
       </div>

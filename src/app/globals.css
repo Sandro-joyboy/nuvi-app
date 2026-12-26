@@ -490,6 +490,12 @@ html[data-theme="dark"] .nuvi-ui {
   }
 }
 
+/* O céu da Nuvi: a mesma nuvem do site (nuvi-lp), mas parada (sem deriva nem parallax).
+   Ancorada em baixo, para as nuvens ficarem sempre à vista; por trás, o azul do topo da foto. */
+.nuvi-sky {
+  background: #4ea7eb url("/nuvem.jpg") 50% 100% / cover no-repeat;
+}
+
 /* ============================================================
    9. Scroll do painel (estilo macOS: fino, discreto, sem trilho)
    ============================================================ */

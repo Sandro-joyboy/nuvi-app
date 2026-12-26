@@ -115,7 +115,7 @@ export default function CreatorOnboarding({ defaultName }: { defaultName: string
       {/* Fundo parado: a altura é a do ecrã inteiro (lvh), por isso não muda nem salta quando a
           barra do browser encolhe ou o teclado abre no telemóvel. */}
       <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-lvh">
-        <div className="absolute inset-0 bg-[url(/criador-bg.jpg)] bg-cover bg-[50%_85%] opacity-95 dark:opacity-30" />
+        <div className="nuvi-sky absolute inset-0 dark:opacity-30" />
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-(--nv-panel)/70 to-transparent" />
       </div>
       {hydrated && <Wizard defaultName={defaultName} />}

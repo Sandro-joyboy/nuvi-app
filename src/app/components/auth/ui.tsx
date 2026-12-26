@@ -84,13 +84,13 @@ function LegalLinks({ className = "hover:text-(--nv-text)" }: { className?: stri
 /**
  * Entrada com o céu da Nuvi (o mesmo da área do criador).
  * Telemóvel: o céu em cima e o conteúdo numa folha que sobe do fundo, como numa app.
- * Computador: um cartão ao centro, com a relva à vista por baixo.
+ * Computador: um cartão ao centro, com as nuvens à vista por baixo.
  */
 function SkyShell({ children, back, aside, width = "sm", footer = true, logo = true, corner }: AuthShellProps) {
   return (
     <div className="nuvi-ui relative flex min-h-dvh flex-col bg-(--nv-panel) font-sans text-(--nv-text) sm:bg-[#4FA9EE]">
       <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden">
-        <div className="absolute inset-0 bg-[#4FA9EE] bg-[url(/LP.svg)] bg-cover bg-[50%_100%] bg-no-repeat" />
+        <div className="nuvi-sky absolute inset-0" />
         <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,rgba(8,20,36,0.86),rgba(10,24,42,0.78))] dark:block" />
       </div>
 
@@ -119,7 +119,7 @@ function SkyShell({ children, back, aside, width = "sm", footer = true, logo = t
           )}
         </div>
         {footer && (
-          <footer className="mt-6 hidden items-center justify-center gap-4 text-[12.5px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,40,20,0.5)] sm:flex">
+          <footer className="mt-6 hidden items-center justify-center gap-4 text-[12.5px] font-semibold text-[#2a6aa3] sm:flex">
             <LegalLinks className="hover:underline" />
           </footer>
         )}
